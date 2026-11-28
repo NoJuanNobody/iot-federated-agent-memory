@@ -1462,15 +1462,23 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
 
         <!-- Shared Screen Stage (Simultaneous with Camera Feeds + Interactive Co-Browsing Pointer Overlay) -->
         <div id="screenShareStage" class="hidden space-y-1">
-          <div class="flex items-center justify-between text-[10px] font-mono text-cyan-300">
-            <span id="screenSharerLabel">🖥️ Live Shared Screen — hover or click to point for peer</span>
-            <button type="button" onclick="toggleScreenFullscreen()" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200">
-              ⛶ Fullscreen
-            </button>
+          <div class="flex items-center justify-between gap-2 text-[10px] font-mono text-cyan-300">
+            <span id="screenSharerLabel" class="truncate">🖥️ Live Shared Screen — hover to point, click to interact</span>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" id="togglePeerClicksBtn" onclick="toggleAllowPeerClicks()" class="px-2 py-0.5 rounded bg-emerald-950/80 hover:bg-emerald-900 border border-emerald-700 text-emerald-300" title="Allow peers viewing your shared TinCan screen to click UI elements">
+                🖱️ Peer Clicks: ON
+              </button>
+              <button type="button" id="unmuteScreenBtn" onclick="unmuteRemoteScreen()" class="hidden px-2 py-0.5 rounded bg-amber-950/80 hover:bg-amber-900 border border-amber-700 text-amber-300">
+                🔊 Unmute
+              </button>
+              <button type="button" onclick="toggleScreenFullscreen()" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200">
+                ⛶ Fullscreen
+              </button>
+            </div>
           </div>
           <div id="screenShareContainer" class="relative bg-black rounded-lg border border-cyan-600/60 overflow-hidden aspect-video flex items-center justify-center">
-            <video id="remoteScreenVideo" autoplay playsinline class="w-full h-full object-contain"></video>
-            <div id="screenPointerOverlay" class="absolute inset-0 z-20 cursor-crosshair"></div>
+            <video id="remoteScreenVideo" autoplay playsinline muted class="w-full h-full object-contain"></video>
+            <div id="screenPointerOverlay" class="absolute inset-0 z-20 cursor-crosshair" style="pointer-events:auto;"></div>
           </div>
         </div>
 
@@ -5423,12 +5431,34 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
         if (!isIdentityVerified()) return;
         const rect = overlay.getBoundingClientRect();
         if (rect.width <= 0 || rect.height <= 0) return;
-        const sx = (e.clientX - rect.left) / rect.width;
-        const sy = (e.clientY - rect.top) / rect.height;
+        const sx = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+        const sy = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
         lastScreenPointerX = sx;
         lastScreenPointerY = sy;
         spawnClickRipple(overlay, e.clientX - rect.left, e.clientY - rect.top, getPeerCursorColor(myPeerId));
         broadcastCursorPayload(buildCursorPacket(e.clientX, e.clientY, true, sx, sy), true);
+        // Send interactive remote click when viewing a peer's shared screen
+        if (remoteScreenStream) {
+          const clickMsg = {
+            type: 'remote_click',
+            peer_id: myPeerId,
+            display_name: getVerifiedDisplayName(),
+            screen_x: Number(sx.toFixed(4)),
+            screen_y: Number(sy.toFixed(4)),
+            color: getPeerCursorColor(myPeerId),
+            room: currentRoom
+          };
+          let sentDc = false;
+          if (typeof cursorChannel !== 'undefined' && cursorChannel && cursorChannel.readyState === 'open') {
+            try {
+              cursorChannel.send(JSON.stringify(clickMsg));
+              sentDc = true;
+            } catch (err) {}
+          }
+          if (!sentDc && typeof sendSignal === 'function') {
+            sendSignal('remote_click', clickMsg, '*');
+          }
+        }
       });
     }
 
@@ -6056,16 +6086,86 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
       }
     }
 
+    let allowPeerClicks = true;
+    function toggleAllowPeerClicks() {
+      allowPeerClicks = !allowPeerClicks;
+      const btn = document.getElementById('togglePeerClicksBtn');
+      if (btn) {
+        btn.innerText = allowPeerClicks ? '🖱️ Peer Clicks: ON' : '🔒 Peer Clicks: OFF';
+        btn.className = allowPeerClicks
+          ? 'px-2 py-0.5 rounded bg-emerald-950/80 hover:bg-emerald-900 border border-emerald-700 text-emerald-300'
+          : 'px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-400';
+      }
+    }
+    window.toggleAllowPeerClicks = toggleAllowPeerClicks;
+
+    function unmuteRemoteScreen() {
+      const vid = document.getElementById('remoteScreenVideo');
+      const btn = document.getElementById('unmuteScreenBtn');
+      if (vid) {
+        vid.muted = false;
+        vid.play().catch(() => {});
+      }
+      if (btn) btn.classList.add('hidden');
+    }
+    window.unmuteRemoteScreen = unmuteRemoteScreen;
+
+    function handleRemoteScreenClick(msg) {
+      if (!msg || msg.peer_id === myPeerId) return;
+      const sx = Number(msg.screen_x);
+      const sy = Number(msg.screen_y);
+      if (isNaN(sx) || isNaN(sy)) return;
+      const color = msg.color || getPeerCursorColor(msg.peer_id);
+      // Always render pointer ripple on the shared screen overlay
+      renderRemoteScreenPointer(msg.peer_id, { ...msg, clicking: true });
+      // If we are sharing our screen and Peer Clicks is ON, dispatch an interactive click on our TinCan UI
+      if (!localScreenStream || !allowPeerClicks) return;
+      const vx = Math.round(Math.max(0, Math.min(1, sx)) * Math.max(1, window.innerWidth));
+      const vy = Math.round(Math.max(0, Math.min(1, sy)) * Math.max(1, window.innerHeight));
+      const layer = document.getElementById('multiplayerCursorsLayer');
+      if (layer) spawnClickRipple(layer, vx, vy, color);
+      const hitEl = document.elementFromPoint(vx, vy);
+      if (hitEl && !hitEl.closest('#screenPointerOverlay') && !hitEl.closest('#multiplayerCursorsLayer')) {
+        const target = hitEl.closest('button, a, input, textarea, select, [onclick], [role="button"]') || hitEl;
+        try {
+          if (typeof target.focus === 'function') target.focus();
+          target.dispatchEvent(new MouseEvent('click', {
+            bubbles: true,
+            cancelable: true,
+            clientX: vx,
+            clientY: vy,
+            view: window
+          }));
+        } catch (e) {}
+        if (typeof showQuickNotification === 'function') {
+          const who = msg.display_name || msg.peer_id || 'Peer';
+          const tag = (target.innerText || target.getAttribute('aria-label') || target.tagName || 'element').trim().slice(0, 28);
+          showQuickNotification(`🖱️ ${who} clicked "${tag}"`);
+        }
+      }
+    }
+
     function showScreenStage(stream, labelText) {
       const stage = document.getElementById('screenShareStage');
       const vid = document.getElementById('remoteScreenVideo');
       const lbl = document.getElementById('screenSharerLabel');
+      const unmuteBtn = document.getElementById('unmuteScreenBtn');
       if (!stage || !vid) return;
       vid.srcObject = stream;
-      vid.muted = (stream === localScreenStream);
+      const isLocal = (stream === localScreenStream);
+      vid.muted = isLocal;
       if (lbl && labelText) lbl.innerText = labelText;
       stage.classList.remove('hidden');
       initScreenPointerOverlay();
+      const playPromise = vid.play();
+      if (playPromise && typeof playPromise.catch === 'function') {
+        playPromise.catch(() => {
+          // Browser blocked unmuted autoplay — fall back to muted autoplay so video ALWAYS shows
+          vid.muted = true;
+          if (!isLocal && unmuteBtn) unmuteBtn.classList.remove('hidden');
+          vid.play().catch(() => {});
+        });
+      }
     }
 
     function hideScreenStageIfIdle() {
@@ -6101,6 +6201,8 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
           if (msg.type === 'workspace_cursor' || msg.type === 'screen_pointer') {
             msg._fromDc = true;
             renderSingleRemoteCursor(msg.peer_id, msg);
+          } else if (msg.type === 'remote_click') {
+            handleRemoteScreenClick(msg);
           }
         } catch (e) {}
       };
@@ -6123,9 +6225,13 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
     }
 
     async function sendStreamMeta(to = '*') {
+      const screenVidTrack = localScreenStream && localScreenStream.getVideoTracks ? localScreenStream.getVideoTracks()[0] : null;
       await sendSignal('stream_meta', {
         camera_stream_id: localCameraStream ? localCameraStream.id : null,
-        screen_stream_id: localScreenStream ? localScreenStream.id : null
+        screen_stream_id: localScreenStream ? localScreenStream.id : null,
+        screen_track_id: screenVidTrack ? screenVidTrack.id : null,
+        has_camera: Boolean(localCameraStream),
+        has_screen: Boolean(localScreenStream)
       }, to);
     }
 
@@ -6167,17 +6273,19 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
         const remoteVideo = document.getElementById('remoteVideo');
         const isScreenStream = (
           (remoteStreamRoles.screen_stream_id && stream.id === remoteStreamRoles.screen_stream_id) ||
+          (remoteStreamRoles.screen_track_id && ev.track.id === remoteStreamRoles.screen_track_id) ||
+          (ev.track.kind === 'video' && remoteStreamRoles.has_screen && !remoteStreamRoles.has_camera) ||
           (ev.track.kind === 'video' && remoteCameraStream && remoteCameraStream.id !== stream.id && stream.id !== remoteStreamRoles.camera_stream_id)
         );
         if (isScreenStream) {
           remoteScreenStream = stream;
           const peerName = (document.getElementById('remotePeerLabel') || {}).innerText || 'Peer';
-          showScreenStage(stream, `🖥️ ${peerName}'s Shared Screen — hover or click to point`);
+          showScreenStage(stream, `🖥️ ${peerName}'s Shared Screen — hover to point, click to interact`);
           ev.track.onended = () => {
             if (remoteScreenStream && remoteScreenStream.id === stream.id) {
               remoteScreenStream = null;
               if (localScreenStream) {
-                showScreenStage(localScreenStream, '🖥️ Your Shared Screen (Peer pointers appear here)');
+                showScreenStage(localScreenStream, '🖥️ Your Shared Screen (Peer pointers & clicks appear here)');
               } else {
                 hideScreenStageIfIdle();
               }
@@ -6185,7 +6293,13 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
           };
         } else {
           remoteCameraStream = stream;
-          if (remoteVideo) remoteVideo.srcObject = stream;
+          if (remoteVideo) {
+            remoteVideo.srcObject = stream;
+            const p = remoteVideo.play();
+            if (p && typeof p.catch === 'function') {
+              p.catch(() => { remoteVideo.muted = true; remoteVideo.play().catch(() => {}); });
+            }
+          }
         }
         setCallStatus('Connected (Live Media)', 'emerald');
       };
@@ -6230,10 +6344,14 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
       await sendStreamMeta(to);
       const offer = await pc.createOffer();
       await pc.setLocalDescription(offer);
+      const screenVidTrack = localScreenStream && localScreenStream.getVideoTracks ? localScreenStream.getVideoTracks()[0] : null;
       await sendSignal('offer', {
         sdp: pc.localDescription,
         camera_stream_id: localCameraStream ? localCameraStream.id : null,
-        screen_stream_id: localScreenStream ? localScreenStream.id : null
+        screen_stream_id: localScreenStream ? localScreenStream.id : null,
+        screen_track_id: screenVidTrack ? screenVidTrack.id : null,
+        has_camera: Boolean(localCameraStream),
+        has_screen: Boolean(localScreenStream)
       }, to);
     }
 
@@ -6327,11 +6445,14 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
         });
 
         ensurePeerConnection(true);
-        // Add screen tracks ALONGSIDE camera tracks (never overwrite camera!)
-        screenStream.getTracks().forEach(t => pc.addTrack(t, screenStream));
+        // Add screen tracks ALONGSIDE camera tracks (deduplicated so ensurePeerConnection doesn't cause InvalidAccessError!)
+        const existingScreenTracks = new Set(pc.getSenders().map(s => s.track).filter(Boolean));
+        screenStream.getTracks().forEach(t => {
+          if (!existingScreenTracks.has(t)) pc.addTrack(t, screenStream);
+        });
         await renegotiateCall('*');
         setCallStatus(localCameraStream ? 'Camera + Screen Active in ' + room : 'Sharing Screen in ' + room, 'cyan');
-        if (!pollTimer) pollTimer = setInterval(pollSignals, 1200);
+        if (!pollTimer) pollTimer = setInterval(() => pollSignals(false), 1200);
       } catch (err) {
         setCallStatus('Screenshare error: ' + err.message, 'rose');
       }
@@ -6450,16 +6571,24 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
               acceptedCallPeers.add(sig.from);
               await renegotiateCall(sig.from);
             }
+          } else if (sig.type === 'remote_click' && sig.payload) {
+            handleRemoteScreenClick(sig.payload);
           } else if (sig.type === 'stream_meta' && sig.payload) {
             remoteStreamRoles = {
               camera_stream_id: sig.payload.camera_stream_id || null,
-              screen_stream_id: sig.payload.screen_stream_id || null
+              screen_stream_id: sig.payload.screen_stream_id || null,
+              screen_track_id: sig.payload.screen_track_id || null,
+              has_camera: Boolean(sig.payload.has_camera),
+              has_screen: Boolean(sig.payload.has_screen)
             };
           } else if (sig.type === 'offer' && sig.payload && sig.payload.sdp) {
-            if (sig.payload.camera_stream_id !== undefined || sig.payload.screen_stream_id !== undefined) {
+            if (sig.payload.camera_stream_id !== undefined || sig.payload.screen_stream_id !== undefined || sig.payload.has_screen !== undefined) {
               remoteStreamRoles = {
-                camera_stream_id: sig.payload.camera_stream_id || remoteStreamRoles.camera_stream_id,
-                screen_stream_id: sig.payload.screen_stream_id || remoteStreamRoles.screen_stream_id
+                camera_stream_id: sig.payload.camera_stream_id !== undefined ? sig.payload.camera_stream_id : remoteStreamRoles.camera_stream_id,
+                screen_stream_id: sig.payload.screen_stream_id !== undefined ? sig.payload.screen_stream_id : remoteStreamRoles.screen_stream_id,
+                screen_track_id: sig.payload.screen_track_id !== undefined ? sig.payload.screen_track_id : remoteStreamRoles.screen_track_id,
+                has_camera: sig.payload.has_camera !== undefined ? Boolean(sig.payload.has_camera) : Boolean(remoteStreamRoles.has_camera),
+                has_screen: sig.payload.has_screen !== undefined ? Boolean(sig.payload.has_screen) : Boolean(remoteStreamRoles.has_screen)
               };
             }
             // Peripheral & Connection Consent Guard: Require explicit human consent on initial call,
@@ -6473,6 +6602,9 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
               acceptedCallPeers.add(sig.from);
             }
             ensurePeerConnection(false);
+            if (pc.signalingState !== 'stable') {
+              try { await pc.setLocalDescription({ type: 'rollback' }); } catch (e) {}
+            }
             await pc.setRemoteDescription(new RTCSessionDescription(sig.payload.sdp));
             await flushPendingIceCandidates();
             const answer = await pc.createAnswer();

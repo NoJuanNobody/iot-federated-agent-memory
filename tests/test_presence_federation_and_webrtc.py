@@ -124,6 +124,13 @@ def test_mesh_os_ui_presence_and_late_joiner_hooks():
     assert "request_offer" in html
     assert "st && st.online_peers" in html
     assert "online: !!u.verified" not in html
+    assert "existingScreenTracks" in html
+    assert "handleRemoteScreenClick" in html
+    assert "toggleAllowPeerClicks" in html
+    assert "unmuteRemoteScreen" in html
+    assert "remote_click" in html
+    assert "screen_track_id" in html
+    assert "type: 'rollback'" in html
 
 
 def test_tui_status_summary_counts_online_peers():
