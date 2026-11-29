@@ -377,7 +377,7 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
       letter-spacing: -0.02em !important;
     }
 
-    .mesh-window .window-controls button {
+    .mesh-window .window-controls button:not(.tc-talk-pip-btn):not(.tc-ctl) {
       background: transparent !important;
       border: none !important;
       color: #111111 !important;
@@ -725,47 +725,7 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
       border-color: #ffffff !important;
     }
 
-    /* Talk Comms & WebRTC Video Studio (#win-comms & #win-call) */
-    html[data-theme="dark"] #win-comms aside,
-    body.tc-dark #win-comms aside,
-    html[data-theme="dark"] #win-comms #chatChannelsList,
-    body.tc-dark #win-comms #chatChannelsList,
-    html[data-theme="dark"] #win-comms #chatPeopleList,
-    body.tc-dark #win-comms #chatPeopleList,
-    html[data-theme="dark"] #win-comms #chatMessagesList,
-    body.tc-dark #win-comms #chatMessagesList,
-    html[data-theme="dark"] #win-call #roomPeersGrid,
-    body.tc-dark #win-call #roomPeersGrid {
-      background: #131313 !important;
-      color: #f5f5f5 !important;
-      border-color: #2e2e2e !important;
-    }
-    html[data-theme="dark"] #win-comms #chatInput,
-    body.tc-dark #win-comms #chatInput,
-    html[data-theme="dark"] #win-comms #chatDirectPeerInput,
-    body.tc-dark #win-comms #chatDirectPeerInput,
-    html[data-theme="dark"] #win-call #localVideo,
-    body.tc-dark #win-call #localVideo,
-    html[data-theme="dark"] #win-call #remoteVideo,
-    body.tc-dark #win-call #remoteVideo,
-    html[data-theme="dark"] #win-call .aspect-video,
-    body.tc-dark #win-call .aspect-video {
-      background: #000000 !important;
-      color: #f5f5f5 !important;
-      border: 1.5px solid #ffffff !important;
-    }
-    html[data-theme="dark"] #win-comms #chatActiveTargetBanner,
-    body.tc-dark #win-comms #chatActiveTargetBanner,
-    html[data-theme="dark"] #win-comms button[onclick*="sendChatMessage"],
-    body.tc-dark #win-comms button[onclick*="sendChatMessage"],
-    html[data-theme="dark"] #win-call button[onclick*="startCall"],
-    body.tc-dark #win-call button[onclick*="startCall"],
-    html[data-theme="dark"] #win-call button[onclick*="startScreenShare"],
-    body.tc-dark #win-call button[onclick*="startScreenShare"] {
-      background: #ffffff !important;
-      color: #000000 !important;
-      border-color: #ffffff !important;
-    }
+    /*TC_TALK_UNIFIED_CSS*/
 
     /* Relay TV Watch Party (#win-tv), Network (#win-network), Quests (#win-quests), Moderator (#win-moderator) */
     html[data-theme="dark"] :is(#win-tv, #win-network, #win-quests, #win-moderator) :is(.card, .stat-card, .panel-card, .stream-card, .quest-card, details, table),
@@ -817,6 +777,64 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
       border-color: #ffffff !important;
     }
   </style>
+  <script>
+    (function () {
+      if (typeof window === 'undefined' || typeof window.fetch !== 'function') return;
+      const origFetch = window.fetch.bind(window);
+      function _isArenaViewVisible() {
+        try {
+          const sp = new URLSearchParams(window.location.search || '');
+          let winParam = (sp.get('window') || '').toLowerCase();
+          if (winParam && !winParam.startsWith('win-')) winParam = 'win-' + winParam;
+          const p = (window.location.pathname || '').toLowerCase();
+          if (winParam === 'win-arena' || winParam === 'win-quests' || p === '/arena' || p === '/quests' || p === '/rewards') {
+            return true;
+          }
+          if (document.documentElement && document.documentElement.classList.contains('zen-boot')) {
+            return false;
+          }
+          const isOpen = (id) => {
+            const el = document.getElementById(id);
+            return Boolean(el && el.style.display !== 'none' && !el.classList.contains('hidden') && !el.classList.contains('minimized'));
+          };
+          return isOpen('win-arena') || isOpen('win-quests');
+        } catch (e) {
+          return false;
+        }
+      }
+      window.fetch = async function (input, init) {
+        try {
+          const url = typeof input === 'string' ? input : (input && input.url ? input.url : '');
+          const method = String((init && init.method) || (input && input.method) || 'GET').toUpperCase();
+          let pathname = '';
+          if (url) {
+            try { pathname = new URL(url, window.location.origin).pathname; } catch (e) { pathname = url.split('?')[0]; }
+          }
+          if (method === 'GET' && pathname === '/api/arena/context/status') {
+            if (!_isArenaViewVisible()) {
+              return new Response(
+                JSON.stringify({ error: 'Sign in to use brain context.', code: 'sign_in_required' }),
+                { status: 401, headers: { 'Content-Type': 'application/json' } }
+              );
+            }
+            try {
+              const sessRes = await origFetch('/api/account/session', { credentials: 'same-origin' });
+              if (sessRes && sessRes.ok) {
+                const sess = await sessRes.json().catch(() => null);
+                if (!sess || !sess.signed_in) {
+                  return new Response(
+                    JSON.stringify({ error: 'Sign in to use brain context.', code: 'sign_in_required' }),
+                    { status: 401, headers: { 'Content-Type': 'application/json' } }
+                  );
+                }
+              }
+            } catch (e) {}
+          }
+        } catch (e) {}
+        return origFetch(input, init);
+      };
+    })();
+  </script>
 </head>
 <body class="theme-slate bg-slate-950 text-slate-100 min-h-screen overflow-x-hidden font-sans select-none">
 
@@ -1411,175 +1429,7 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
       </div>
     </div>
 
-    <!-- ===================================================================== -->
-    <!-- Window 4A: WebRTC Video & Voice Studio.app -->
-    <!-- ===================================================================== -->
-    <div id="win-call" class="mesh-window w-[540px]" data-zen-window="true" data-window-id="win-call" style="top: 720px; right: 24px; z-index: 23;">
-      <!--TC_TITLEBAR {"id": "win-call", "icon": "📹", "title": "WebRTC Video Studio"}-->
-      <div id="call" class="window-body p-4 space-y-3 max-h-[620px] overflow-y-auto">
-        <div class="flex flex-wrap justify-between items-center gap-2">
-          <div>
-            <h2 class="text-xs font-bold text-white uppercase tracking-wider">WebRTC Video &amp; Voice Studio</h2>
-            <p class="text-[11px] text-slate-400">Multi-peer voice calling, H.264 video &amp; desktop screenshare</p>
-          </div>
-          <div class="flex items-center gap-1.5 text-xs font-mono">
-            <span class="text-slate-400 text-[11px]">Room:</span>
-            <input id="roomInput" type="text" value="main" class="bg-slate-950 border border-slate-700 rounded px-2 py-0.5 text-cyan-300 w-20 text-xs">
-            <button onclick="copyInviteLink()" class="px-2 py-0.5 bg-slate-800 hover:bg-slate-700 border border-slate-600 rounded text-slate-200 transition text-[11px]">
-              Copy Link
-            </button>
-            <span id="callStatusBadge" class="px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700 text-[11px]">Idle</span>
-          </div>
-        </div>
-
-        <!-- Call Action Buttons -->
-        <div class="flex flex-wrap items-center gap-1.5 text-xs font-mono">
-          <button onclick="startCall('video')" class="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold rounded transition active:scale-95">
-            🎥 Video + Voice
-          </button>
-          <button onclick="startCall('voice')" class="px-2.5 py-1 bg-teal-600 hover:bg-teal-500 text-white font-semibold rounded transition active:scale-95">
-            🎙️ Voice Call
-          </button>
-          <button id="shareScreenBtn" onclick="startScreenShare()" class="px-2.5 py-1 bg-cyan-600 hover:bg-cyan-500 text-white font-semibold rounded transition active:scale-95">
-            🖥️ Share Screen
-          </button>
-          <button id="stopScreenBtn" onclick="stopScreenShare()" class="hidden px-2.5 py-1 bg-amber-600 hover:bg-amber-500 text-white font-semibold rounded transition active:scale-95">
-            ⏹ Stop Screen
-          </button>
-          <button id="muteBtn" onclick="toggleMute()" class="px-2 py-1 bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold rounded border border-slate-700 transition">
-            🔇 Mute Mic
-          </button>
-          <button id="camBtn" onclick="toggleCamera()" class="px-2 py-1 bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold rounded border border-slate-700 transition">
-            📷 Toggle Cam
-          </button>
-          <span id="cursorSyncBadge" class="px-2 py-0.5 rounded bg-slate-900 text-cyan-300 border border-slate-700 text-[10px]" title="Live peer cursor synchronization transport">
-            🖱️ Cursors: LAN
-          </span>
-          <button onclick="hangupCall()" class="px-2.5 py-1 bg-rose-700 hover:bg-rose-600 text-white font-semibold rounded transition ml-auto active:scale-95">
-            ⏹ End
-          </button>
-        </div>
-
-        <!-- Shared Screen Stage (Simultaneous with Camera Feeds + Interactive Co-Browsing Pointer Overlay) -->
-        <div id="screenShareStage" class="hidden space-y-1">
-          <div class="flex items-center justify-between gap-2 text-[10px] font-mono text-cyan-300">
-            <span id="screenSharerLabel" class="truncate">🖥️ Live Shared Screen — hover to point, click to interact</span>
-            <div class="flex items-center gap-1.5 shrink-0">
-              <button type="button" id="togglePeerClicksBtn" onclick="toggleAllowPeerClicks()" class="px-2 py-0.5 rounded bg-emerald-950/80 hover:bg-emerald-900 border border-emerald-700 text-emerald-300" title="Allow peers viewing your shared TinCan screen to click UI elements">
-                🖱️ Peer Clicks: ON
-              </button>
-              <button type="button" id="unmuteScreenBtn" onclick="unmuteRemoteScreen()" class="hidden px-2 py-0.5 rounded bg-amber-950/80 hover:bg-amber-900 border border-amber-700 text-amber-300">
-                🔊 Unmute
-              </button>
-              <button type="button" onclick="toggleScreenFullscreen()" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200">
-                ⛶ Fullscreen
-              </button>
-            </div>
-          </div>
-          <div id="screenShareContainer" class="relative bg-black rounded-lg border border-cyan-600/60 overflow-hidden aspect-video flex items-center justify-center">
-            <video id="remoteScreenVideo" autoplay playsinline muted class="w-full h-full object-contain"></video>
-            <div id="screenPointerOverlay" class="absolute inset-0 z-20 cursor-crosshair" style="pointer-events:auto;"></div>
-          </div>
-        </div>
-
-        <!-- Bidirectional Camera Viewports (Always visible alongside Shared Screen) -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-          <div class="relative bg-black rounded-lg border border-slate-800 overflow-hidden aspect-video flex items-center justify-center">
-            <video id="localVideo" autoplay playsinline muted class="w-full h-full object-cover"></video>
-            <div class="absolute bottom-1.5 left-1.5 px-1.5 py-0.5 bg-black/75 rounded text-[10px] font-mono text-emerald-300 border border-emerald-900">
-              You (<span id="localPeerLabel">you</span>)
-            </div>
-          </div>
-          <div class="relative bg-black rounded-lg border border-slate-800 overflow-hidden aspect-video flex items-center justify-center">
-            <video id="remoteVideo" autoplay playsinline class="w-full h-full object-cover"></video>
-            <div class="absolute bottom-1.5 left-1.5 px-1.5 py-0.5 bg-black/75 rounded text-[10px] font-mono text-cyan-300 border border-cyan-900">
-              Peer Cam (<span id="remotePeerLabel">waiting for peer...</span>)
-            </div>
-          </div>
-        </div>
-
-        <!-- Active Room Peers -->
-        <div class="pt-2 border-t border-slate-800">
-          <div class="text-[11px] font-semibold text-slate-400 mb-1.5">Active Room &amp; UDP Streams</div>
-          <div id="roomPeersGrid" class="space-y-1.5 text-xs font-mono">
-            <div class="p-2 bg-slate-800/40 rounded border border-slate-700/60 text-slate-400 text-center">
-              No active peers connected to this room yet.
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- ===================================================================== -->
-    <!-- Window 4B: Encrypted Mesh Chat & Comms.app (Separated from Video) -->
-    <!-- ===================================================================== -->
-    <div id="win-comms" class="mesh-window w-[680px] max-w-[96vw]" data-zen-window="true" data-window-id="win-comms" style="top: 720px; left: 620px; z-index: 23;">
-      <!--TC_TITLEBAR {"id": "win-comms", "icon": "💬", "title": "Encrypted Mesh Chat"}-->
-      <div class="window-body p-4 space-y-3 max-h-[620px] overflow-y-auto">
-        <div class="flex items-center justify-between">
-          <div>
-            <h2 class="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-1.5">
-              <span>🔒</span> Zero-Account Blind Relay Chat
-            </h2>
-            <p class="text-[11px] text-slate-400">Ed25519 sealed blind messaging across federated peers</p>
-          </div>
-          <span id="chatCounterBadge" class="text-[10px] font-mono text-cyan-400 bg-cyan-950/80 px-2 py-0.5 rounded border border-cyan-800">0 messages</span>
-        </div>
-
-        <!-- Discord-Style Channels + People Sidebar & Encrypted Message Stream -->
-        <div class="grid grid-cols-1 sm:grid-cols-[185px_minmax(0,1fr)] gap-3 items-stretch">
-          <aside class="bg-slate-950/90 border border-slate-800 rounded-lg p-2.5 flex flex-col gap-3 text-xs font-mono">
-            <div>
-              <div class="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">
-                <span>Channels</span>
-                <button type="button" onclick="promptNewChatChannel()" class="px-1.5 py-0.5 rounded border border-slate-700 text-cyan-300 hover:bg-slate-800" title="Create channel">+</button>
-              </div>
-              <div id="chatChannelsList" class="space-y-1">
-                <button type="button" data-channel="main" onclick="selectChatTarget('channel', 'main', '#main')" class="w-full text-left px-2 py-1 rounded bg-cyan-950/80 border border-cyan-700/70 text-cyan-200 font-bold text-[11px] flex items-center justify-between">#main</button>
-                <button type="button" data-channel="architecture" onclick="selectChatTarget('channel', 'architecture', '#architecture')" class="w-full text-left px-2 py-1 rounded text-slate-300 hover:bg-slate-900 text-[11px] flex items-center justify-between">#architecture</button>
-                <button type="button" data-channel="cyberspace" onclick="selectChatTarget('channel', 'cyberspace', '#cyberspace')" class="w-full text-left px-2 py-1 rounded text-slate-300 hover:bg-slate-900 text-[11px] flex items-center justify-between">#cyberspace</button>
-                <button type="button" data-channel="arena" onclick="selectChatTarget('channel', 'arena', '#arena')" class="w-full text-left px-2 py-1 rounded text-slate-300 hover:bg-slate-900 text-[11px] flex items-center justify-between">#arena</button>
-              </div>
-            </div>
-            <div class="border-t border-slate-800 pt-2 flex-1 min-h-0 flex flex-col">
-              <div class="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">
-                <span>People in Room</span>
-                <button type="button" onclick="refreshCommsPeopleRoster()" class="text-slate-400 hover:text-cyan-300" title="Refresh people roster">↻</button>
-              </div>
-              <div id="chatPeopleList" class="space-y-1 max-h-40 overflow-y-auto">
-                <div class="text-[10px] text-slate-500 italic">Loading room people...</div>
-              </div>
-            </div>
-          </aside>
-
-          <div class="flex flex-col gap-2 min-w-0">
-            <!-- Chat Filter / Recipient Bar -->
-            <div class="bg-slate-950/80 border border-slate-800 rounded-lg p-2 flex flex-wrap items-center gap-2 text-xs font-mono">
-              <span id="chatActiveTargetBanner" class="text-[11px] font-bold text-emerald-300 bg-emerald-950/60 border border-emerald-800/80 rounded px-2 py-0.5">#main · Broadcast</span>
-              <select id="chatChannelSelect" onchange="onChatModeSelectChange(this.value)" class="bg-slate-900 border border-slate-700 rounded px-2 py-1 text-cyan-300 text-xs focus:outline-none">
-                <option value="room">🌐 Room Channel</option>
-                <option value="direct">👤 Direct Sealed P2P</option>
-              </select>
-              <input id="chatDirectPeerInput" type="text" placeholder="Peer ID or @handle (for DM)" class="hidden flex-1 min-w-[140px] bg-slate-900 border border-slate-700 rounded px-2 py-1 text-white text-xs">
-            </div>
-
-            <!-- Message stream -->
-            <div id="chatMessagesList" class="h-64 overflow-y-auto p-3 bg-slate-950/90 border border-slate-800 rounded-lg space-y-2 text-xs font-mono">
-              <div class="text-slate-500 text-[11px] italic">No messages yet. Select a #channel or a person on the left to chat.</div>
-            </div>
-
-            <!-- Message input -->
-            <div class="flex gap-1.5">
-              <input id="chatInput" type="text" placeholder="Message #main or type @peer..." class="flex-1 min-w-0 bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white font-mono placeholder:text-slate-600 focus:border-cyan-400 focus:outline-none" onkeydown="if(event.key==='Enter') sendChatMessage()">
-              <button onclick="sendChatMessage()" class="px-4 py-2 bg-gradient-to-r from-cyan-600 to-indigo-600 hover:brightness-110 text-white rounded-lg text-xs font-bold font-mono transition active:scale-95 shrink-0 flex items-center gap-1 shadow">
-                <span>Send</span>
-                <span>↵</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
+    <!--TC_TALK_UNIFIED_WINDOWS-->
 
     <!-- ===================================================================== -->
     <!-- Window 5: Rewards, Arena & Operator Leaderboard.app -->
@@ -3449,6 +3299,11 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
     function bringToFront(winEl) {
       highestZ += 1;
       winEl.style.zIndex = highestZ;
+      const winCall = document.getElementById('win-call');
+      if (winCall && winEl !== winCall && !winCall.classList.contains('hidden') && winCall.style.display !== 'none' && typeof talkIsPoppedOut !== 'undefined' && talkIsPoppedOut) {
+        highestZ += 1;
+        winCall.style.zIndex = highestZ;
+      }
       document.querySelectorAll('.mesh-window').forEach(w => w.classList.remove('window-focused'));
       winEl.classList.add('window-focused');
       if (typeof syncDockIndicators === 'function') {
@@ -3932,6 +3787,11 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
       if (!win) return;
       const isHidden = win.style.display === 'none' || win.classList.contains('hidden') || win.classList.contains('minimized');
       if (isHidden) {
+        if (winId === 'win-call' && typeof popOutTalkPiP === 'function') {
+          popOutTalkPiP();
+          syncDockIndicators();
+          return;
+        }
         win.style.display = 'flex';
         win.classList.remove('hidden', 'minimized');
         // Clamp initial position inside viewport on smaller laptops/tablets
@@ -3952,6 +3812,13 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
           }
         } catch (e) {}
         bringToFront(win);
+        if (winId === 'win-comms') {
+          if (typeof refreshCommsPeopleRoster === 'function') refreshCommsPeopleRoster();
+          if (typeof syncTalkCallUi === 'function') syncTalkCallUi();
+        }
+        if ((winId === 'win-arena' || winId === 'win-quests') && typeof window.arenaCtxStatus === 'function') {
+          window.arenaCtxStatus();
+        }
         try { window.dispatchEvent(new Event('resize')); } catch (e) {}
       } else {
         if (win.classList.contains('window-focused')) {
@@ -3964,17 +3831,56 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
       syncDockIndicators();
     }
 
-    function focusChatWindow() {
+    function focusChatWindow(opts = null) {
       const win = document.getElementById('win-comms');
       if (!win) return;
       win.style.display = 'flex';
       win.classList.remove('minimized', 'hidden');
       bringToFront(win);
       win.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      const inp = document.getElementById('chatInput');
-      if (inp) inp.focus();
+      const expandStage = Boolean(opts && (opts.expandStage || opts.call || opts.mode));
+      if (!expandStage) {
+        const inp = document.getElementById('chatInput');
+        if (inp) inp.focus();
+      }
+      if (expandStage && typeof expandTalkStage === 'function') {
+        expandTalkStage(opts.mode ? { mode: opts.mode } : null);
+      } else if (typeof syncTalkCallUi === 'function') {
+        syncTalkCallUi();
+      }
       syncDockIndicators();
     }
+    window.focusChatWindow = focusChatWindow;
+
+    function clampOpenWindowsToViewport() {
+      const vw = window.innerWidth || 1280;
+      const vh = window.innerHeight || 820;
+      document.querySelectorAll('.mesh-window').forEach((win) => {
+        if (win.style.display === 'none' || win.classList.contains('hidden') || win.classList.contains('minimized') || win.classList.contains('popout-fullscreen')) {
+          return;
+        }
+        try {
+          const rect = win.getBoundingClientRect();
+          if (rect.width <= 0) return;
+          if (rect.width > vw - 16) {
+            win.style.left = '8px';
+            win.style.right = 'auto';
+            win.style.width = Math.max(280, vw - 16) + 'px';
+          } else if (rect.right > vw - 8) {
+            win.style.left = Math.max(8, vw - rect.width - 8) + 'px';
+            win.style.right = 'auto';
+          }
+          if (rect.left < 0) {
+            win.style.left = '8px';
+            win.style.right = 'auto';
+          }
+          if (rect.top > vh - 120) {
+            win.style.top = Math.max(58, vh - rect.height - 76) + 'px';
+          }
+        } catch (e) {}
+      });
+    }
+    window.addEventListener('resize', clampOpenWindowsToViewport);
 
     function minimizeWindow(winId) {
       if (windowInstances.has(winId)) {
@@ -4204,6 +4110,14 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
             const maxBtn = w.querySelector('button[onclick*="maximizeWindow"]');
             if (maxBtn) maxBtn.style.display = 'none';
 
+            if (id === 'win-call') {
+              const dockBackBtn = document.getElementById('talkDockBackBtn');
+              if (dockBackBtn) {
+                dockBackBtn.classList.add('hidden');
+                dockBackBtn.style.display = 'none';
+              }
+            }
+
             document.body.classList.add('tc-single');
             if (isEmbedInstance) document.body.classList.add('tc-embed');
 
@@ -4252,31 +4166,32 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
     // Passwordless local-node identity hydration (AI-246 / AI-249):
     // When running against a local node (`tincan os` or TinCan Desktop), hydrate
     // from `/api/local/identity` so every tool works offline with zero registration gate.
-    if (isLocalLoopbackHost()) {
-      fetch('/api/local/identity', { headers: { Accept: 'application/json' } })
-        .then((r) => (r.ok ? r.json() : null))
-        .then((info) => {
-          if (!info || !info.local_node) return;
-          _isLocalNodeSession = true;
-          const alias = String(info.alias || 'local-peer').replace(/^@+/, '') || 'local-peer';
-          if (!localStorage.getItem('tincan_registration_epoch')) {
-            localStorage.setItem('tincan_registration_epoch', REGISTRATION_EPOCH);
-            localStorage.setItem('tincan_fullname', alias);
-            localStorage.setItem('tincan_username', alias);
-            localStorage.setItem('tincan_email', `${alias}@local.tincan`);
-            localStorage.setItem('tincan_phone', 'local-node');
-            localStorage.setItem('tincan_consent_pii', 'true');
-          }
-          if (info.tc_address) localStorage.setItem('tincan_local_tc_address', info.tc_address);
-          localStorage.setItem('tincan_local_node_mode', '1');
-          const modal = document.getElementById('accountSetupModal');
-          if (modal) modal.classList.add('hidden');
-          if (typeof registerPresenceHeartbeat === 'function') {
-            registerPresenceHeartbeat(true);
-          }
-        })
-        .catch(() => {});
-    }
+    const _localIdentityPromise = isLocalLoopbackHost()
+      ? fetch('/api/local/identity', { headers: { Accept: 'application/json' } })
+          .then((r) => (r.ok ? r.json() : null))
+          .then((info) => {
+            if (!info || !info.local_node) return null;
+            _isLocalNodeSession = true;
+            const alias = String(info.alias || 'local-peer').replace(/^@+/, '') || 'local-peer';
+            if (!localStorage.getItem('tincan_registration_epoch')) {
+              localStorage.setItem('tincan_registration_epoch', REGISTRATION_EPOCH);
+              localStorage.setItem('tincan_fullname', alias);
+              localStorage.setItem('tincan_username', alias);
+              localStorage.setItem('tincan_email', `${alias}@local.tincan`);
+              localStorage.setItem('tincan_phone', 'local-node');
+              localStorage.setItem('tincan_consent_pii', 'true');
+            }
+            if (info.tc_address) localStorage.setItem('tincan_local_tc_address', info.tc_address);
+            localStorage.setItem('tincan_local_node_mode', '1');
+            const modal = document.getElementById('accountSetupModal');
+            if (modal) modal.classList.add('hidden');
+            if (typeof registerPresenceHeartbeat === 'function') {
+              registerPresenceHeartbeat(true);
+            }
+            return info;
+          })
+          .catch(() => null)
+      : Promise.resolve(null);
 
     function isIdentityVerified() {
       if (_isLocalNodeSession || (isLocalLoopbackHost() && localStorage.getItem('tincan_local_node_mode') === '1')) {
@@ -4777,6 +4692,7 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
     }
 
     async function initAccountState() {
+      await _localIdentityPromise;
       const epochValid = localStorage.getItem('tincan_registration_epoch') === REGISTRATION_EPOCH;
       const savedUser = localStorage.getItem('tincan_username');
       const savedConsent = localStorage.getItem('tincan_consent_pii') === 'true';
@@ -4792,6 +4708,14 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
         if (hudName) hudName.innerText = formatHandle(savedUser);
         const localLbl = document.getElementById('localPeerLabel');
         if (localLbl) localLbl.innerText = getVerifiedDisplayName();
+        const isLocalMode = _isLocalNodeSession ||
+          (isLocalLoopbackHost() && localStorage.getItem('tincan_local_node_mode') === '1') ||
+          localStorage.getItem('tincan_phone') === 'local-node';
+        if (isLocalMode) {
+          refreshBillingWindow();
+          if (typeof syncTalkCallUi === 'function') syncTalkCallUi();
+          return;
+        }
         // Re-sync localStorage identity to server in case container restarted
         fetch('/api/account/register', {
           method: 'POST',
@@ -4891,6 +4815,17 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
     async function refreshBillingWindow() {
       try {
         loadActiveSponsor();
+        await _localIdentityPromise;
+        const isLocalMode = _isLocalNodeSession ||
+          (isLocalLoopbackHost() && localStorage.getItem('tincan_local_node_mode') === '1') ||
+          localStorage.getItem('tincan_phone') === 'local-node';
+        if (isLocalMode || !isIdentityVerified()) {
+          const sessRes = await fetch('/api/account/session', { credentials: 'same-origin' }).catch(() => null);
+          const sess = sessRes && sessRes.ok ? await sessRes.json().catch(() => null) : null;
+          if (!sess || !sess.signed_in) {
+            return;
+          }
+        }
         const resp = await fetch(`/api/account/billing?peer_id=${encodeURIComponent(myPeerId)}`);
         if (resp.ok) {
           const data = await resp.json();
@@ -5940,12 +5875,12 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
               return `
                 <tr class="hover:bg-slate-800/40 transition">
                   <td class="px-2.5 py-1.5 text-white font-bold">${escapeHtml(c.display_name || c.peer_id)} <span class="text-[10px] text-slate-400 font-mono">(${escapeHtml(c.peer_id)})</span> ${isLocal ? '<span class="text-[10px] text-cyan-400">(you)</span>' : ''}</td>
-                  <td class="px-2.5 py-1.5 text-slate-300">${c.room || 'main'}</td>
-                  <td class="px-2.5 py-1.5 text-slate-400">${c.window_id || 'desktop'}</td>
+                  <td class="px-2.5 py-1.5 text-slate-300">${escapeHtml(c.room || 'main')}</td>
+                  <td class="px-2.5 py-1.5 text-slate-400">${escapeHtml(c.window_id || 'desktop')}</td>
                   <td class="px-2.5 py-1.5 text-slate-400 font-mono">(${Math.round(c.x || 0)}, ${Math.round(c.y || 0)})</td>
                   <td class="px-2.5 py-1.5">${badge}</td>
                   <td class="px-2.5 py-1.5 text-right">
-                    ${!isLocal ? `<button onclick="kickPeerNode('${c.peer_id}', '${c.room || 'main'}')" class="px-2 py-0.5 rounded bg-red-950/80 hover:bg-red-800 text-red-300 border border-red-800 text-[10px] font-bold transition">⛔ Kick</button>` : '<span class="text-slate-600 text-[10px]">Host</span>'}
+                    ${!isLocal ? `<button data-peer-id="${escapeHtml(c.peer_id)}" data-room="${escapeHtml(c.room || 'main')}" onclick="kickPeerNode(this.getAttribute('data-peer-id'), this.getAttribute('data-room'))" class="px-2 py-0.5 rounded bg-red-950/80 hover:bg-red-800 text-red-300 border border-red-800 text-[10px] font-bold transition">⛔ Kick</button>` : '<span class="text-slate-600 text-[10px]">Host</span>'}
                   </td>
                 </tr>
               `;
@@ -5967,13 +5902,13 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
               if (caps.length === 0) caps.push('⚡ Signaling');
               return `
                 <tr class="hover:bg-slate-800/40 transition">
-                  <td class="px-2.5 py-1.5 text-cyan-300 font-bold">${s.peer_id} ${isLocal ? '<span class="text-[10px] text-cyan-400">(you)</span>' : ''}</td>
-                  <td class="px-2.5 py-1.5 text-white">${s.display_name || s.peer_id}</td>
-                  <td class="px-2.5 py-1.5 text-slate-300">${s.room || 'main'}</td>
+                  <td class="px-2.5 py-1.5 text-cyan-300 font-bold">${escapeHtml(s.peer_id)} ${isLocal ? '<span class="text-[10px] text-cyan-400">(you)</span>' : ''}</td>
+                  <td class="px-2.5 py-1.5 text-white">${escapeHtml(s.display_name || s.peer_id)}</td>
+                  <td class="px-2.5 py-1.5 text-slate-300">${escapeHtml(s.room || 'main')}</td>
                   <td class="px-2.5 py-1.5 text-slate-400">${caps.join(', ')}</td>
-                  <td class="px-2.5 py-1.5 text-slate-400 font-mono">UDP/${s.udp_port || 'auto'}</td>
+                  <td class="px-2.5 py-1.5 text-slate-400 font-mono">UDP/${escapeHtml(String(s.udp_port || 'auto'))}</td>
                   <td class="px-2.5 py-1.5 text-right">
-                    ${!isLocal ? `<button onclick="kickPeerNode('${s.peer_id}', '${s.room || 'main'}')" class="px-2 py-0.5 rounded bg-red-950/80 hover:bg-red-800 text-red-300 border border-red-800 text-[10px] font-bold transition">⛔ Disconnect</button>` : '<span class="text-slate-600 text-[10px]">Host</span>'}
+                    ${!isLocal ? `<button data-peer-id="${escapeHtml(s.peer_id)}" data-room="${escapeHtml(s.room || 'main')}" onclick="kickPeerNode(this.getAttribute('data-peer-id'), this.getAttribute('data-room'))" class="px-2 py-0.5 rounded bg-red-950/80 hover:bg-red-800 text-red-300 border border-red-800 text-[10px] font-bold transition">⛔ Disconnect</button>` : '<span class="text-slate-600 text-[10px]">Host</span>'}
                   </td>
                 </tr>
               `;
@@ -6069,9 +6004,14 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
 
     function setCallStatus(text, tone = 'slate') {
       const badge = document.getElementById('callStatusBadge');
-      if (!badge) return;
-      badge.innerText = text;
-      badge.className = `px-2 py-0.5 rounded border text-[11px] font-mono bg-${tone}-950 text-${tone}-300 border-${tone}-800`;
+      if (badge) {
+        badge.innerText = text;
+        let mod = '';
+        if (tone === 'emerald' || tone === 'cyan') mod = ' tc-talk-pill-btn--ink';
+        else if (tone === 'amber' || tone === 'rose') mod = ' tc-talk-pill-btn--amber';
+        badge.className = `tc-talk-pill-btn tc-talk-pill-btn--sm${mod}`;
+      }
+      if (typeof syncTalkCallUi === 'function') syncTalkCallUi();
     }
 
     function setCursorSyncBadge(mode) {
@@ -6079,10 +6019,10 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
       if (!el) return;
       if (mode === 'p2p') {
         el.innerText = '🖱️ Cursors: P2P <20ms';
-        el.className = 'px-2 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-700 text-[10px]';
+        el.className = 'tc-talk-pill-btn tc-talk-pill-btn--sm tc-talk-pill-btn--ink';
       } else {
         el.innerText = '🖱️ Cursors: LAN';
-        el.className = 'px-2 py-0.5 rounded bg-slate-900 text-cyan-300 border border-slate-700 text-[10px]';
+        el.className = 'tc-talk-pill-btn tc-talk-pill-btn--sm';
       }
     }
 
@@ -6093,8 +6033,8 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
       if (btn) {
         btn.innerText = allowPeerClicks ? '🖱️ Peer Clicks: ON' : '🔒 Peer Clicks: OFF';
         btn.className = allowPeerClicks
-          ? 'px-2 py-0.5 rounded bg-emerald-950/80 hover:bg-emerald-900 border border-emerald-700 text-emerald-300'
-          : 'px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-400';
+          ? 'tc-talk-pill-btn tc-talk-pill-btn--sm tc-talk-pill-btn--ink'
+          : 'tc-talk-pill-btn tc-talk-pill-btn--sm';
       }
     }
     window.toggleAllowPeerClicks = toggleAllowPeerClicks;
@@ -6166,6 +6106,7 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
           vid.play().catch(() => {});
         });
       }
+      if (typeof syncTalkCallUi === 'function') syncTalkCallUi();
     }
 
     function hideScreenStageIfIdle() {
@@ -6174,6 +6115,7 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
       const vid = document.getElementById('remoteScreenVideo');
       if (vid) vid.srcObject = null;
       if (stage) stage.classList.add('hidden');
+      if (typeof syncTalkCallUi === 'function') syncTalkCallUi();
     }
 
     function toggleScreenFullscreen() {
@@ -6299,6 +6241,7 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
             if (p && typeof p.catch === 'function') {
               p.catch(() => { remoteVideo.muted = true; remoteVideo.play().catch(() => {}); });
             }
+            if (typeof talkAttachAudioAnalyser === 'function') talkAttachAudioAnalyser(stream, 'remote', remoteVideo);
           }
         }
         setCallStatus('Connected (Live Media)', 'emerald');
@@ -6314,8 +6257,12 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
 
     async function joinPeerStream(peerId) {
       if (!requireVerifiedIdentity('view a peer stream')) return;
-      const win = document.getElementById('win-call');
-      if (win && win.classList.contains('hidden')) toggleWindow('win-call');
+      if (typeof expandTalkStage === 'function') {
+        expandTalkStage();
+      } else {
+        const win = document.getElementById('win-call');
+        if (win && win.classList.contains('hidden')) toggleWindow('win-call');
+      }
       const roomEl = document.getElementById('roomInput');
       if (roomEl && !roomEl.value.trim()) roomEl.value = currentRoom || 'main';
       if (peerId) acceptedCallPeers.add(peerId);
@@ -6325,12 +6272,17 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
       setCallStatus('Requesting live stream from ' + (peerId || 'room') + '...', 'cyan');
       if (!pollTimer) pollTimer = setInterval(() => pollSignals(false), 1200);
       pollSignals(true);
+      if (typeof syncTalkCallUi === 'function') syncTalkCallUi();
     }
     window.joinPeerStream = joinPeerStream;
 
     function startDirectCall(peerId) {
-      const win = document.getElementById('win-call');
-      if (win && win.classList.contains('hidden')) toggleWindow('win-call');
+      if (typeof expandTalkStage === 'function') {
+        expandTalkStage();
+      } else {
+        const win = document.getElementById('win-call');
+        if (win && win.classList.contains('hidden')) toggleWindow('win-call');
+      }
       const roomEl = document.getElementById('roomInput');
       if (roomEl && !roomEl.value.trim()) {
         roomEl.value = currentRoom || 'main';
@@ -6372,7 +6324,9 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
           audio: true
         });
         localStream = localCameraStream;
-        document.getElementById('localVideo').srcObject = localCameraStream;
+        const lv = document.getElementById('localVideo');
+        if (lv) lv.srcObject = localCameraStream;
+        if (typeof expandTalkStage === 'function') expandTalkStage();
 
         const regRes = await fetch('/api/webrtc/register', {
           method: 'POST',
@@ -6425,6 +6379,7 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
         if (!remoteScreenStream) {
           showScreenStage(localScreenStream, '🖥️ Your Shared Screen — peer pointers will appear here');
         }
+        if (typeof expandTalkStage === 'function') expandTalkStage();
 
         const videoTrack = screenStream.getVideoTracks()[0];
         if (videoTrack) {
@@ -6491,7 +6446,9 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
       if (!stream) return;
       isMuted = !isMuted;
       stream.getAudioTracks().forEach(t => { t.enabled = !isMuted; });
-      document.getElementById('muteBtn').innerText = isMuted ? '🔊 Unmute Mic' : '🔇 Mute Mic';
+      const mb = document.getElementById('muteBtn');
+      if (mb) mb.innerText = isMuted ? '🔊 Unmute Mic' : '🔇 Mute Mic';
+      if (typeof syncTalkCallUi === 'function') syncTalkCallUi();
     }
 
     function toggleCamera() {
@@ -6499,11 +6456,14 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
       if (!stream) return;
       isCamOff = !isCamOff;
       stream.getVideoTracks().forEach(t => { t.enabled = !isCamOff; });
-      document.getElementById('camBtn').innerText = isCamOff ? '📷 Cam On' : '📷 Toggle Cam';
+      const cb = document.getElementById('camBtn');
+      if (cb) cb.innerText = isCamOff ? '📷 Cam On' : '📷 Toggle Cam';
+      if (typeof syncTalkCallUi === 'function') syncTalkCallUi();
     }
 
     async function hangupCall() {
-      const room = document.getElementById('roomInput').value.trim() || 'main';
+      const roomEl = document.getElementById('roomInput');
+      const room = (roomEl ? roomEl.value.trim() : '') || 'main';
       if (localCameraStream) {
         localCameraStream.getTracks().forEach(t => t.stop());
         localCameraStream = null;
@@ -6518,6 +6478,9 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
       remoteStreamRoles = { camera_stream_id: null, screen_stream_id: null };
       pendingIceCandidates = [];
       acceptedCallPeers.clear();
+      if (typeof talkHuddleActive !== 'undefined') talkHuddleActive = false;
+      if (typeof talkStageExpanded !== 'undefined') talkStageExpanded = false;
+      if (typeof talkHuddleStartedAt !== 'undefined') talkHuddleStartedAt = null;
       if (cursorChannel) {
         try { cursorChannel.close(); } catch (e) {}
         cursorChannel = null;
@@ -6530,9 +6493,17 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
       const stopBtn = document.getElementById('stopScreenBtn');
       if (stopBtn) stopBtn.classList.add('hidden');
       hideScreenStageIfIdle();
-      document.getElementById('localVideo').srcObject = null;
-      document.getElementById('remoteVideo').srcObject = null;
-      document.getElementById('remotePeerLabel').innerText = 'waiting for peer...';
+      const lv = document.getElementById('localVideo');
+      if (lv) lv.srcObject = null;
+      const rv = document.getElementById('remoteVideo');
+      if (rv) rv.srcObject = null;
+      const rpl = document.getElementById('remotePeerLabel');
+      if (rpl) rpl.innerText = 'waiting for peer...';
+      if (typeof dockTalkPiP === 'function' && singleWindowParam !== 'win-call') {
+        dockTalkPiP();
+      } else if (typeof syncTalkCallUi === 'function') {
+        syncTalkCallUi();
+      }
       await fetch('/api/webrtc/leave', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -6557,16 +6528,21 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
         }
         if (data.peers) {
           const grid = document.getElementById('roomPeersGrid');
-          grid.innerHTML = data.peers.map(p => `
-            <div class="p-2 bg-slate-800/60 rounded border border-slate-700 flex justify-between items-center text-xs font-mono">
-              <span class="text-white">${p.display_name}</span>
-              <span class="bg-emerald-900 text-emerald-300 px-1.5 py-0.5 rounded text-[10px]">${p.has_screen && p.has_video ? 'CAM+SCREEN' : (p.has_screen ? 'SCREEN' : (p.has_video ? 'VIDEO+VOICE' : (p.has_audio ? 'VOICE' : 'ONLINE')))} · UDP:${p.udp_port}</span>
-            </div>
-          `).join('');
+          if (grid) {
+            grid.innerHTML = data.peers.map(p => {
+              const badge = p.has_screen && p.has_video ? 'CAM+SCREEN' : (p.has_screen ? 'SCREEN' : (p.has_video ? 'VIDEO+VOICE' : (p.has_audio ? 'VOICE' : 'ONLINE')));
+              const pillCls = (p.has_screen || p.has_video) ? 'tc-talk-peer-pill--cam' : (p.has_audio ? 'tc-talk-peer-pill--mic' : 'tc-talk-peer-pill--idle');
+              return `<div class="tc-talk-peer-row" style="display:flex;justify-content:space-between;align-items:center;padding:4px 8px;border:1px solid var(--tc-talk-hair-soft, rgba(17,17,17,0.18));border-radius:10px;"><span class="tc-talk-peer-name">${escapeHtml(p.display_name || p.peer_id || 'Peer')}</span><span class="tc-talk-peer-pill ${pillCls}" style="font-size:10px;padding:1px 6px;border-radius:9999px;border:1px solid currentColor;">${badge} · UDP:${escapeHtml(String(p.udp_port || 0))}</span></div>`;
+            }).join('');
+          }
         }
         for (const sig of (data.signals || [])) {
-          document.getElementById('remotePeerLabel').innerText = sig.from;
+          const _setRemoteLabel = (lbl) => {
+            const el = document.getElementById('remotePeerLabel');
+            if (el) el.innerText = lbl;
+          };
           if (sig.type === 'request_offer') {
+            _setRemoteLabel(sig.from);
             if (localCameraStream || localScreenStream || pc) {
               acceptedCallPeers.add(sig.from);
               await renegotiateCall(sig.from);
@@ -6574,6 +6550,7 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
           } else if (sig.type === 'remote_click' && sig.payload) {
             handleRemoteScreenClick(sig.payload);
           } else if (sig.type === 'stream_meta' && sig.payload) {
+            _setRemoteLabel(sig.from);
             remoteStreamRoles = {
               camera_stream_id: sig.payload.camera_stream_id || null,
               screen_stream_id: sig.payload.screen_stream_id || null,
@@ -6582,6 +6559,7 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
               has_screen: Boolean(sig.payload.has_screen)
             };
           } else if (sig.type === 'offer' && sig.payload && sig.payload.sdp) {
+            _setRemoteLabel(sig.from);
             if (sig.payload.camera_stream_id !== undefined || sig.payload.screen_stream_id !== undefined || sig.payload.has_screen !== undefined) {
               remoteStreamRoles = {
                 camera_stream_id: sig.payload.camera_stream_id !== undefined ? sig.payload.camera_stream_id : remoteStreamRoles.camera_stream_id,
@@ -6612,6 +6590,7 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
             await sendSignal('answer', { sdp: pc.localDescription }, sig.from);
             setCallStatus('Connected with ' + sig.from, 'emerald');
           } else if (sig.type === 'answer' && sig.payload && sig.payload.sdp && pc) {
+            _setRemoteLabel(sig.from);
             acceptedCallPeers.add(sig.from);
             await pc.setRemoteDescription(new RTCSessionDescription(sig.payload.sdp));
             await flushPendingIceCandidates();
@@ -6629,24 +6608,12 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
             remoteScreenStream = null;
             acceptedCallPeers.delete(sig.from);
             hideScreenStageIfIdle();
-            document.getElementById('remoteVideo').srcObject = null;
-            document.getElementById('remotePeerLabel').innerText = 'peer hung up';
+            const rv = document.getElementById('remoteVideo');
+            if (rv) rv.srcObject = null;
+            _setRemoteLabel('peer hung up');
             setCallStatus('Peer disconnected', 'amber');
-          } else if (sig.type === 'chat' || sig.type === 'message') {
-            const sigKey = `${sig.seq || ''}-${sig.from}-${sig.timestamp || ''}`;
-            if (!seenChatIds.has(sigKey)) {
-              seenChatIds.add(sigKey);
-              const payload = sig.payload && typeof sig.payload === 'object' ? sig.payload : {};
-              const txt = (payload && (payload.text || payload.message)) || (typeof sig.payload === 'string' ? sig.payload : '');
-              const sender = (payload && payload.sender) || sig.from || 'Peer';
-              const targetKey = sig.to && sig.to !== '*'
-                ? `dm:${sig.from === myPeerId ? sig.to : sig.from}`
-                : `channel:${payload.channel || sig.room || 'main'}`;
-              if (txt && sig.from !== myPeerId) {
-                appendChatMessage(sender, txt, false, sig.timestamp ? sig.timestamp * 1000 : null, targetKey);
-                playXpChime();
-              }
-            }
+          } else if (typeof handleTalkSignal === 'function' && handleTalkSignal(sig)) {
+            continue;
           } else if (sig.type === 'admin_broadcast') {
             const sigKey = `admin-${sig.seq || ''}-${sig.from}-${sig.timestamp || ''}`;
             if (!seenChatIds.has(sigKey)) {
@@ -6715,13 +6682,8 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
     pollTimer = setInterval(() => pollSignals(false), 3000);
 
     // =========================================================================
-    // Live Mesh & Peer Chat Engine (Discord-Style Channels + Room People DMs)
+    // TinCan Talk Unified Engine (mounted from talk_unified_ui.py)
     // =========================================================================
-    let chatMsgCount = 0;
-    const seenChatIds = new Set();
-    const chatStreamsByTarget = new Map();
-    const customChatChannels = ['main', 'architecture', 'cyberspace', 'arena'];
-    let activeChatTarget = { mode: 'channel', id: 'main', label: '#main', peerId: '' };
 
     function escapeHtml(str) {
       if (!str) return '';
@@ -6733,254 +6695,7 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
         .replace(/'/g, '&#039;');
     }
 
-    function _activeChatKey() {
-      return activeChatTarget.mode === 'direct'
-        ? `dm:${activeChatTarget.peerId || activeChatTarget.id}`
-        : `channel:${activeChatTarget.id || 'main'}`;
-    }
-
-    function _renderActiveChatStream() {
-      const list = document.getElementById('chatMessagesList');
-      if (!list) return;
-      const key = _activeChatKey();
-      const rows = chatStreamsByTarget.get(key) || [];
-      const counter = document.getElementById('chatCounterBadge');
-      if (counter) counter.innerText = `${rows.length} message${rows.length === 1 ? '' : 's'}`;
-      if (!rows.length) {
-        const emptyLabel = activeChatTarget.mode === 'direct'
-          ? `No direct sealed messages with ${activeChatTarget.label || activeChatTarget.peerId} yet.`
-          : `No messages in #${activeChatTarget.id || 'main'} yet. Say hello to peers in the room.`;
-        list.innerHTML = `<div class="text-slate-500 text-[11px] italic">${escapeHtml(emptyLabel)}</div>`;
-        return;
-      }
-      list.innerHTML = '';
-      for (const m of rows) {
-        const timeStr = new Date(m.timestamp || Date.now()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-        const row = document.createElement('div');
-        row.className = `p-2 rounded text-xs font-mono border transition-all ${m.isMe ? 'bg-cyan-950/40 border-cyan-800/60 ml-4' : 'bg-slate-900/90 border-slate-800 mr-4'}`;
-        row.innerHTML = `
-          <div class="flex items-center justify-between text-[10px] text-slate-400 mb-0.5">
-            <span class="font-bold ${m.isMe ? 'text-cyan-300' : 'text-emerald-400'}">${escapeHtml(m.sender)}${m.isMe ? ' (you)' : ''}</span>
-            <span class="text-[9px] text-slate-500">${timeStr}</span>
-          </div>
-          <div class="text-slate-100 break-words leading-relaxed">${escapeHtml(m.text)}</div>
-        `;
-        list.appendChild(row);
-      }
-      list.scrollTop = list.scrollHeight;
-    }
-
-    function _renderChatChannelsSidebar() {
-      const host = document.getElementById('chatChannelsList');
-      if (!host) return;
-      const curKey = _activeChatKey();
-      host.innerHTML = customChatChannels.map((ch) => {
-        const active = curKey === `channel:${ch}`;
-        const cls = active
-          ? 'bg-cyan-950/80 border border-cyan-700/70 text-cyan-200 font-bold'
-          : 'text-slate-300 hover:bg-slate-900';
-        return `<button type="button" data-channel="${escapeHtml(ch)}" onclick="selectChatTarget('channel', '${escapeHtml(ch)}', '#${escapeHtml(ch)}')" class="w-full text-left px-2 py-1 rounded ${cls} text-[11px] flex items-center justify-between">#${escapeHtml(ch)}</button>`;
-      }).join('');
-    }
-
-    function onChatModeSelectChange(mode) {
-      const dmInput = document.getElementById('chatDirectPeerInput');
-      if (mode === 'direct') {
-        if (dmInput) dmInput.classList.remove('hidden');
-        const targetPeer = (dmInput && dmInput.value.trim()) || activeChatTarget.peerId || '';
-        activeChatTarget = { mode: 'direct', id: targetPeer, peerId: targetPeer, label: targetPeer || 'Direct Peer' };
-      } else {
-        if (dmInput) dmInput.classList.add('hidden');
-        const ch = activeChatTarget.mode === 'channel' ? (activeChatTarget.id || 'main') : 'main';
-        activeChatTarget = { mode: 'channel', id: ch, label: '#' + ch, peerId: '' };
-      }
-      _updateChatBannerAndInputs();
-      _renderChatChannelsSidebar();
-      _renderActiveChatStream();
-    }
-
-    function _updateChatBannerAndInputs() {
-      const banner = document.getElementById('chatActiveTargetBanner');
-      const sel = document.getElementById('chatChannelSelect');
-      const dmInput = document.getElementById('chatDirectPeerInput');
-      const chatInput = document.getElementById('chatInput');
-      const isDirect = activeChatTarget.mode === 'direct';
-      if (sel) sel.value = isDirect ? 'direct' : 'room';
-      if (dmInput) {
-        dmInput.classList.toggle('hidden', !isDirect);
-        if (isDirect && activeChatTarget.peerId) dmInput.value = activeChatTarget.peerId;
-      }
-      if (banner) {
-        banner.innerText = isDirect
-          ? `🔒 DM · ${activeChatTarget.label || activeChatTarget.peerId || 'Select person'}`
-          : `#${activeChatTarget.id || 'main'} · Broadcast`;
-      }
-      if (chatInput) {
-        chatInput.placeholder = isDirect
-          ? `Sealed DM to ${activeChatTarget.label || activeChatTarget.peerId || 'peer'}...`
-          : `Message #${activeChatTarget.id || 'main'}...`;
-      }
-    }
-
-    function selectChatTarget(mode, id, label) {
-      if (mode === 'direct') {
-        activeChatTarget = { mode: 'direct', id, peerId: id, label: label || id };
-      } else {
-        const clean = String(id || 'main').replace(/^#+/, '').toLowerCase() || 'main';
-        if (!customChatChannels.includes(clean)) customChatChannels.push(clean);
-        activeChatTarget = { mode: 'channel', id: clean, label: '#' + clean, peerId: '' };
-      }
-      _updateChatBannerAndInputs();
-      _renderChatChannelsSidebar();
-      _renderActiveChatStream();
-      if (typeof notifyParentInstanceTitle === 'function') {
-        notifyParentInstanceTitle(activeChatTarget.mode === 'direct' ? ('DM ' + (activeChatTarget.label || activeChatTarget.peerId)) : ('#' + activeChatTarget.id));
-      }
-    }
-    window.selectChatTarget = selectChatTarget;
-    window.onChatModeSelectChange = onChatModeSelectChange;
-
-    function promptNewChatChannel() {
-      const name = window.prompt('Create encrypted mesh channel (e.g. research, ops):', 'research');
-      if (!name) return;
-      const slug = name.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '-').replace(/^-+|-+$/g, '');
-      if (!slug) return;
-      selectChatTarget('channel', slug, '#' + slug);
-    }
-    window.promptNewChatChannel = promptNewChatChannel;
-
-    async function refreshCommsPeopleRoster() {
-      const host = document.getElementById('chatPeopleList');
-      if (!host) return;
-      try {
-        const [meshRes, rosterRes] = await Promise.all([
-          fetch(`/api/mesh/state?room=${encodeURIComponent(currentRoom)}`).catch(() => null),
-          fetch('/api/board/roster').catch(() => null),
-        ]);
-        const merged = new Map();
-        if (meshRes && meshRes.ok) {
-          const st = await meshRes.json();
-          const liveList = Array.isArray(st && st.online_peers)
-            ? st.online_peers
-            : [
-                ...(Array.isArray(st && st.active_webrtc_streams) ? st.active_webrtc_streams : []),
-                ...(Array.isArray(st && st.cursors) ? st.cursors : []),
-              ];
-          for (const info of liveList) {
-            const pid = String((info && info.peer_id) || '').trim();
-            if (!pid) continue;
-            merged.set(pid, {
-              peer_id: pid,
-              label: (info && (info.display_name || info.name || info.username)) || pid,
-              online: info.is_online !== false,
-              has_media: Boolean(info.has_live_media || info.has_video || info.has_screen || info.has_audio),
-              role: (info && info.role) || 'Peer',
-            });
-          }
-          const peersObj = (st && st.peers) || {};
-          for (const [pid, info] of Object.entries(peersObj)) {
-            if (!pid || merged.has(pid)) continue;
-            merged.set(pid, {
-              peer_id: pid,
-              label: (info && (info.display_name || info.name || info.username)) || pid,
-              online: info.is_online !== false,
-              has_media: Boolean(info && (info.has_live_media || info.has_video || info.has_screen || info.has_audio)),
-              role: (info && info.role) || 'Peer',
-            });
-          }
-        }
-        if (rosterRes && rosterRes.ok) {
-          const rd = await rosterRes.json();
-          for (const u of (rd.users || [])) {
-            const id = String(u.peer_id || u.username || '').trim();
-            if (!id) continue;
-            const handle = String(u.username || id).replace(/^@+/, '');
-            if (!merged.has(id)) {
-              merged.set(id, {
-                peer_id: id,
-                label: '@' + handle,
-                online: false,
-                has_media: false,
-                role: u.role || 'Peer',
-              });
-            }
-          }
-        }
-        const entries = Array.from(merged.values()).filter((p) => p.peer_id !== myPeerId);
-        if (!entries.length) {
-          host.innerHTML = '<div class="text-[10px] text-slate-500 italic">No other peers in room yet.</div>';
-          return;
-        }
-        const curKey = _activeChatKey();
-        host.innerHTML = entries.map((p) => {
-          const active = curKey === `dm:${p.peer_id}`;
-          const cls = active
-            ? 'bg-emerald-950/80 border border-emerald-600/80 text-emerald-200 font-bold'
-            : 'text-slate-300 hover:bg-slate-900';
-          const dot = p.online ? 'bg-emerald-400' : 'bg-slate-500';
-          return `<button type="button" data-dm-peer="${escapeHtml(p.peer_id)}" onclick="selectChatTarget('direct', '${escapeHtml(p.peer_id)}', '${escapeHtml(p.label)}')" class="w-full text-left px-2 py-1 rounded ${cls} text-[11px] flex items-center gap-1.5 truncate" title="Direct sealed chat with ${escapeHtml(p.peer_id)}"><span class="w-1.5 h-1.5 rounded-full ${dot} shrink-0"></span><span class="truncate">${escapeHtml(p.label)}</span></button>`;
-        }).join('');
-      } catch (e) {}
-    }
-    window.refreshCommsPeopleRoster = refreshCommsPeopleRoster;
-
-    function appendChatMessage(sender, text, isMe = false, timestamp = null, targetKey = null) {
-      chatMsgCount++;
-      const key = targetKey || _activeChatKey();
-      const arr = chatStreamsByTarget.get(key) || [];
-      arr.push({ sender, text, isMe, timestamp: timestamp || Date.now() });
-      chatStreamsByTarget.set(key, arr.slice(-150));
-      if (key === _activeChatKey()) {
-        _renderActiveChatStream();
-      }
-    }
-
-    async function sendChatMessage() {
-      if (!requireVerifiedIdentity('send messages in the room chat')) return;
-      const input = document.getElementById('chatInput');
-      if (!input) return;
-      const text = input.value.trim();
-      if (!text) return;
-      input.value = '';
-      const modeSel = document.getElementById('chatChannelSelect');
-      const dmInp = document.getElementById('chatDirectPeerInput');
-      const isDirect = (modeSel && modeSel.value === 'direct') || activeChatTarget.mode === 'direct';
-      const recipientPeer = isDirect ? ((dmInp && dmInp.value.trim()) || activeChatTarget.peerId || '*').trim() : '*';
-      const channelId = isDirect ? 'direct' : (activeChatTarget.id || 'main');
-      const targetKey = isDirect && recipientPeer !== '*' ? `dm:${recipientPeer}` : `channel:${channelId}`;
-      const room = document.getElementById('roomInput').value.trim() || 'main';
-      const senderLabel = getVerifiedDisplayName();
-
-      appendChatMessage(senderLabel, text, true, Date.now(), targetKey);
-      playXpChime();
-
-      try {
-        await fetch('/api/webrtc/signal', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            from: myPeerId,
-            to: recipientPeer || '*',
-            type: 'chat',
-            room: room,
-            payload: {
-              text: text,
-              sender: senderLabel,
-              channel: channelId,
-              recipient: recipientPeer,
-              timestamp: Date.now()
-            }
-          })
-        });
-      } catch (err) {
-        console.error('Failed to send chat message:', err);
-      }
-    }
-    setTimeout(() => { refreshCommsPeopleRoster(); }, 900);
-    setInterval(() => {
-      const w = document.getElementById('win-comms');
-      if (w && !w.classList.contains('hidden')) refreshCommsPeopleRoster();
-    }, 10000);
+    /*TC_TALK_UNIFIED_JS*/
 
     // =========================================================================
     // OpenRouter Analytics & Model Configuration Engine (Preserved & Synced)
@@ -12174,6 +11889,35 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
     window.applyInstanceContentParams = applyInstanceContentParams;
     setTimeout(applyInstanceContentParams, 120);
 
+    function applyTalkDeepLinks() {
+      try {
+        if (singleWindowParam === 'win-call') {
+          if (typeof popOutTalkPiP === 'function') popOutTalkPiP();
+          return;
+        }
+        const rawHash = String(window.location.hash || '').toLowerCase();
+        const callParam = (urlParams.get('call') || '').toLowerCase();
+        const modeParam = (urlParams.get('mode') || '').toLowerCase();
+        const wantsCallStage = (
+          rawHash === '#call' ||
+          rawHash.startsWith('#call?') ||
+          (callParam && callParam !== '0' && callParam !== 'false') ||
+          ['video', 'voice', 'audio', 'screen', 'huddle', 'call'].includes(modeParam)
+        );
+        if (wantsCallStage) {
+          const roomEl = document.getElementById('roomInput');
+          if (roomEl && !roomEl.value.trim()) roomEl.value = currentRoom || 'main';
+          if (typeof expandTalkStage === 'function') {
+            expandTalkStage(modeParam === 'screen' ? { mode: 'screen' } : null);
+          } else if (typeof focusChatWindow === 'function') {
+            focusChatWindow({ expandStage: true, mode: modeParam || undefined });
+          }
+        }
+      } catch (e) {}
+    }
+    window.applyTalkDeepLinks = applyTalkDeepLinks;
+    setTimeout(applyTalkDeepLinks, 160);
+
     setTimeout(() => {
       const hasPinnedSpace = !!(urlParams.get('scope') || urlParams.get('owner') || urlParams.get('topic') || urlParams.get('file'));
       const ownerInput = document.getElementById('spaceOwnerInput');
@@ -12222,6 +11966,16 @@ except Exception:
             '</div>'
             '</div>'
         )
+
+from .talk_unified_ui import (  # noqa: E402
+    render_talk_unified_html,
+    render_talk_unified_script,
+    render_talk_unified_styles,
+)
+
+MESH_OS_HTML_UI = MESH_OS_HTML_UI.replace("/*TC_TALK_UNIFIED_CSS*/", render_talk_unified_styles(), 1)
+MESH_OS_HTML_UI = MESH_OS_HTML_UI.replace("<!--TC_TALK_UNIFIED_WINDOWS-->", render_talk_unified_html(), 1)
+MESH_OS_HTML_UI = MESH_OS_HTML_UI.replace("/*TC_TALK_UNIFIED_JS*/", render_talk_unified_script(), 1)
 
 MESH_OS_HTML_UI = MESH_OS_HTML_UI.replace("<!--TC_WORKSTATION_WINDOW-->", render_workstation_window_html(), 1)
 MESH_OS_HTML_UI = MESH_OS_HTML_UI.replace("<!--TC_BROWSER_WINDOW-->", render_browser_window_html(), 1)

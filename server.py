@@ -2137,8 +2137,9 @@ def _node_graph_load(
     try:
         rec = sp.read_file(norm_path, as_text=True)
     except FileNotFoundError:
-        return 404, {
+        return 200, {
             "ok": False,
+            "exists": False,
             "error": f"Node graph not found: {norm_path}",
             "path": norm_path,
             "name": norm_name,
@@ -3804,6 +3805,7 @@ class MeshGatewayHandler(BaseHTTPRequestHandler):
         "/api/webrtc/register",
         "/api/webrtc/signal",
         "/api/webrtc/signals",
+        "/api/webrtc/chat/history",
         "/api/webrtc/leave",
         "/api/streams",
         "/api/mesh/state",
@@ -3948,6 +3950,50 @@ class MeshGatewayHandler(BaseHTTPRequestHandler):
         )
         return online_list, merged
 
+    _MAX_SHARED_RELAY_BODY_BYTES = 16 * 1024 * 1024
+
+    def _parse_validated_content_length(self, max_bytes: Optional[int] = None) -> Optional[int]:
+        if max_bytes is None:
+            max_bytes = self._MAX_SHARED_RELAY_BODY_BYTES
+        get_all = getattr(self.headers, "get_all", None)
+        if callable(get_all):
+            cl_values = get_all("Content-Length") or []
+        else:
+            raw_single = self.headers.get("Content-Length")
+            cl_values = [] if raw_single is None else [raw_single]
+        if len(cl_values) > 1:
+            self.close_connection = True
+            self._send_json({"error": "Invalid Content-Length header"}, 400)
+            return None
+        if not cl_values:
+            return 0
+        raw_cl = cl_values[0]
+        trimmed = raw_cl.strip(" \t") if isinstance(raw_cl, str) else ""
+        if not trimmed or not (trimmed.isascii() and trimmed.isdigit()):
+            self.close_connection = True
+            self._send_json({"error": "Invalid Content-Length header"}, 400)
+            return None
+        normalized = trimmed.lstrip("0") or "0"
+        if len(normalized) > len(str(max_bytes)):
+            self.close_connection = True
+            self._send_json({"error": "Payload too large"}, 413)
+            return None
+        if len(trimmed) > 64:
+            self.close_connection = True
+            self._send_json({"error": "Invalid Content-Length header"}, 400)
+            return None
+        try:
+            content_length = int(trimmed)
+        except ValueError:
+            self.close_connection = True
+            self._send_json({"error": "Invalid Content-Length header"}, 400)
+            return None
+        if content_length > max_bytes:
+            self.close_connection = True
+            self._send_json({"error": "Payload too large"}, 413)
+            return None
+        return content_length
+
     def do_POST(self):
         parsed = urlparse(self.path)
         if parsed.path.startswith("/localhost/"):
@@ -3955,13 +4001,16 @@ class MeshGatewayHandler(BaseHTTPRequestHandler):
         if ARENA_CONTEXT_API.handle_post(self, parsed):
             return
         if self._should_proxy_to_upstream(parsed.path):
-            content_length = int(self.headers.get("Content-Length", 0))
+            content_length = self._parse_validated_content_length()
+            if content_length is None:
+                return
             post_body = self.rfile.read(content_length) if content_length > 0 else b""
             if self._proxy_to_upstream_relay("POST", parsed, body=post_body):
                 return
             # Restore buffered body for local fallback if upstream is offline
             import io
             self.rfile = io.BytesIO(post_body)
+            del self.headers["Content-Length"]
             self.headers["Content-Length"] = str(len(post_body))
         if parsed.path == "/api/tincan/send":
             content_length = int(self.headers.get("Content-Length", 0))
@@ -4217,16 +4266,25 @@ class MeshGatewayHandler(BaseHTTPRequestHandler):
             except Exception as e:
                 self._send_json({"error": str(e)}, 500)
         elif parsed.path == "/api/webrtc/signal":
-            content_length = int(self.headers.get("Content-Length", 0))
-            post_data = self.rfile.read(content_length)
+            content_length = self._parse_validated_content_length()
+            if content_length is None:
+                return
+            post_data = self.rfile.read(content_length) if content_length > 0 else b""
             try:
                 data = json.loads(post_data.decode("utf-8")) if post_data else {}
+            except (UnicodeDecodeError, json.JSONDecodeError) as e:
+                self._send_json({"error": f"Invalid JSON payload: {e}"}, 400)
+                return
+            if not isinstance(data, dict):
+                self._send_json({"error": "JSON body must be an object"}, 400)
+                return
+            try:
                 sender_id = data.get("from") or data.get("sender_id")
                 receiver_id = data.get("to") or data.get("receiver_id") or "*"
                 signal_type = data.get("type") or data.get("signal_type")
                 payload = data.get("payload") or {}
-                room = data.get("room", "main")
-                if not sender_id or not signal_type:
+                room = data.get("room") or "main"
+                if not isinstance(sender_id, str) or not sender_id.strip() or not isinstance(signal_type, str) or not signal_type.strip():
                     self._send_json({"error": "Missing 'from' or 'type'"}, 400)
                     return
                 msg = relay.exchange_signal(
@@ -5979,6 +6037,71 @@ class MeshGatewayHandler(BaseHTTPRequestHandler):
                 self._send_json(out, 200 if out.get("status") != "error" else 400)
             except Exception as e:
                 self._send_json({"status": "error", "error": str(e), "output": f"Error: {e}", "lines": [f"Error: {e}"]}, 500)
+        elif parsed.path == "/api/actions":
+            content_length = self._parse_validated_content_length()
+            if content_length is None:
+                return
+            try:
+                from iot_federated_agent_memory.tincan_actions import handle_actions_command
+
+                raw_body = self.rfile.read(content_length) if content_length > 0 else b""
+                if not raw_body:
+                    data = {}
+                else:
+                    data = json.loads(raw_body.decode("utf-8"))
+                    if not isinstance(data, dict):
+                        raise ValueError("JSON body must be an object")
+                if "command" in data or "cmd" in data:
+                    raw_cmd = data.get("command") if data.get("command") is not None else data.get("cmd")
+                    cmd = str(raw_cmd or "").strip()
+                    if not cmd:
+                        self._send_json({"status": "error", "error": "Missing 'command'"}, 400)
+                        return
+                else:
+                    action = str(data.get("action") or "").strip().lower()
+                    if action not in ("trigger", "dismiss"):
+                        self._send_json(
+                            {"status": "error", "error": "Invalid or missing 'action' (expected 'trigger' or 'dismiss')"},
+                            400,
+                        )
+                        return
+                    target = ""
+                    if "seq" in data and data["seq"] is not None:
+                        raw_seq = data["seq"]
+                        if isinstance(raw_seq, bool):
+                            self._send_json({"status": "error", "error": "Invalid 'seq'"}, 400)
+                            return
+                        if isinstance(raw_seq, int):
+                            target = str(raw_seq)
+                        elif isinstance(raw_seq, float):
+                            if not math.isfinite(raw_seq) or not raw_seq.is_integer():
+                                self._send_json({"status": "error", "error": "Invalid 'seq'"}, 400)
+                                return
+                            target = str(int(raw_seq))
+                        elif isinstance(raw_seq, str):
+                            s = raw_seq.strip()
+                            if not s or any(ch.isspace() for ch in s):
+                                self._send_json({"status": "error", "error": "Invalid 'seq'"}, 400)
+                                return
+                            target = s
+                        else:
+                            self._send_json({"status": "error", "error": "Invalid 'seq'"}, 400)
+                            return
+                    elif "id" in data and data["id"] is not None:
+                        target = str(data["id"]).strip()
+                        if not target or any(ch.isspace() for ch in target):
+                            self._send_json({"status": "error", "error": "Invalid 'id'"}, 400)
+                            return
+                    else:
+                        self._send_json({"status": "error", "error": "Missing 'seq' or 'id'"}, 400)
+                        return
+                    cmd = f"{action} {target}"
+                out = handle_actions_command(cmd)
+                self._send_json(out, 200 if out.get("status") != "error" else 400)
+            except (ValueError, UnicodeDecodeError, json.JSONDecodeError) as ve:
+                self._send_json({"status": "error", "error": str(ve)}, 400)
+            except Exception as e:
+                self._send_json({"status": "error", "error": str(e), "output": f"Error: {e}", "lines": [f"Error: {e}"]}, 500)
         elif parsed.path == "/api/terminal/pty/start":
             content_length = int(self.headers.get("Content-Length", 0))
             post_data = self.rfile.read(content_length)
@@ -6750,6 +6873,25 @@ class MeshGatewayHandler(BaseHTTPRequestHandler):
                 self._send_json({"error": "Missing 'peer_id' query parameter"}, 400)
                 return
             self._send_json(relay.poll_signals(receiver_id=peer_id, room=room, since_seq=since_seq), 200)
+        elif parsed.path == "/api/webrtc/chat/history":
+            query = parse_qs(parsed.query)
+            room = (query.get("room", ["main"])[0] or "").strip() or "main"
+            channel = (query.get("channel", ["general"])[0] or "").strip() or "general"
+            limit_raw = (query.get("limit", ["100"])[0] or "").strip()
+            try:
+                limit = int(limit_raw) if limit_raw else 100
+            except (TypeError, ValueError):
+                limit = 100
+            limit = max(0, min(limit, relay.MAX_CHAT_HISTORY))
+            self._send_json(relay.get_chat_history(room=room, channel=channel, limit=limit), 200)
+        elif parsed.path == "/api/actions":
+            try:
+                from iot_federated_agent_memory.tincan_actions import handle_actions_command
+
+                out = handle_actions_command("actions")
+                self._send_json(out, 200 if out.get("status") != "error" else 500)
+            except Exception as e:
+                self._send_json({"status": "error", "error": str(e), "actions": []}, 500)
         elif parsed.path == "/api/thread/files":
             query = parse_qs(parsed.query)
             code, body = api_list_files(
