@@ -680,7 +680,7 @@ def _workstation_css() -> str:
           position: relative;
           flex: 1 1 auto;
           min-height: 200px;
-          resize: vertical;
+          resize: none;
           background: var(--ws-paper);
           background-image:
             linear-gradient(to right, rgba(17, 17, 17, 0.05) 1px, transparent 1px),
@@ -693,6 +693,153 @@ def _workstation_css() -> str:
           flex-direction: column;
           align-items: center;
           justify-content: center;
+        }
+        /* Interactive Aeonik Celadon media/stage resize handles (nwse-resize + ew-resize + ns-resize) */
+        #win-workstation .ws-media-resizable {
+          position: relative;
+          max-width: 100%;
+          box-sizing: border-box;
+        }
+        #win-workstation .ws-media-resizable.is-media-resizing {
+          user-select: none;
+          -webkit-user-select: none;
+          outline: 1.5px solid var(--ws-ink);
+          outline-offset: -1px;
+        }
+        #win-workstation .ws-media-preview-box {
+          position: relative;
+          width: 100%;
+          min-width: 220px;
+          min-height: 160px;
+          height: 210px;
+          max-width: 100%;
+          background: var(--ws-paper);
+          border: var(--ws-hair);
+          border-radius: 10px;
+          overflow: hidden;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          padding-bottom: 24px;
+        }
+        #win-workstation .ws-media-preview-box img,
+        #win-workstation .ws-media-preview-box video {
+          width: 100%;
+          height: 100%;
+          object-fit: contain;
+          display: block;
+        }
+        #win-workstation .ws-media-preview-box.is-media-resizing img,
+        #win-workstation .ws-media-preview-box.is-media-resizing video {
+          pointer-events: none;
+        }
+        #win-workstation .ws-media-resize-handle {
+          position: absolute;
+          z-index: 12;
+          touch-action: none;
+          user-select: none;
+          -webkit-user-select: none;
+          transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
+        }
+        #win-workstation .ws-media-resize-handle--e {
+          top: 10px;
+          bottom: 24px;
+          right: 0;
+          width: 9px;
+          cursor: ew-resize;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+        }
+        #win-workstation .ws-media-resize-handle--e::after {
+          content: "";
+          width: 3px;
+          height: 28px;
+          border-radius: 9999px;
+          background: rgba(17, 17, 17, 0.28);
+          transition: background 120ms ease, height 120ms ease;
+        }
+        #win-workstation .ws-media-resize-handle--s {
+          left: 10px;
+          right: 24px;
+          bottom: 0;
+          height: 9px;
+          cursor: ns-resize;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+        }
+        #win-workstation .ws-media-resize-handle--s::after {
+          content: "";
+          width: 36px;
+          height: 3px;
+          border-radius: 9999px;
+          background: rgba(17, 17, 17, 0.28);
+          transition: background 120ms ease, width 120ms ease;
+        }
+        #win-workstation .ws-media-resize-handle--se {
+          right: 3px;
+          bottom: 3px;
+          width: 20px;
+          height: 20px;
+          cursor: nwse-resize;
+          background: var(--ws-paper);
+          color: var(--ws-ink);
+          border: 1px solid #111111;
+          border-radius: 6px 2px 8px 2px;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+        }
+        #win-workstation .ws-media-resize-handle--e:hover::after,
+        #win-workstation .ws-media-resize-handle--e.is-dragging::after {
+          background: var(--ws-ink);
+          height: 40px;
+        }
+        #win-workstation .ws-media-resize-handle--s:hover::after,
+        #win-workstation .ws-media-resize-handle--s.is-dragging::after {
+          background: var(--ws-ink);
+          width: 52px;
+        }
+        #win-workstation .ws-media-resize-handle--se:hover,
+        #win-workstation .ws-media-resize-handle--se.is-dragging {
+          background: var(--ws-ink);
+          color: var(--ws-bg);
+          border-color: var(--ws-ink);
+        }
+        #win-workstation .ws-media-resize-handle:focus-visible {
+          outline: 2px solid var(--ws-ink);
+          outline-offset: 1px;
+        }
+        #win-workstation .ws-media-dim-pill {
+          position: absolute;
+          right: 28px;
+          bottom: 4px;
+          z-index: 11;
+          display: inline-flex;
+          align-items: center;
+          gap: 4px;
+          padding: 1px 8px;
+          border: 1px solid #111111;
+          border-radius: 9999px;
+          background: var(--ws-paper);
+          color: var(--ws-ink);
+          font-family: "JetBrains Mono", var(--ws-mono);
+          font-size: 10px;
+          font-weight: 600;
+          font-variant-numeric: tabular-nums;
+          line-height: 1.4;
+          cursor: pointer;
+          user-select: none;
+          -webkit-user-select: none;
+          opacity: 0.9;
+          transition: background 120ms ease, color 120ms ease, opacity 120ms ease;
+        }
+        #win-workstation .ws-media-dim-pill:hover,
+        #win-workstation .ws-media-dim-pill.is-active {
+          background: var(--ws-ink);
+          color: var(--ws-bg);
+          opacity: 1;
         }
         #win-workstation #wsModelViewerStage {
           position: absolute;
@@ -733,7 +880,7 @@ def _workstation_css() -> str:
         #win-workstation .ws-atlas-viewport {
           align-items: stretch;
           justify-content: space-between;
-          padding: 10px 12px;
+          padding: 10px 14px 28px 12px;
           background: var(--ws-card);
           gap: 8px;
           min-height: 224px;
@@ -1290,6 +1437,60 @@ def _workstation_css() -> str:
           background: #ffffff !important;
           color: #000000 !important;
           border-color: #ffffff !important;
+        }
+        html[data-theme="dark"] #win-workstation .ws-media-preview-box,
+        body.tc-dark #win-workstation .ws-media-preview-box {
+          background: #080808;
+          color: #f5f5f5;
+          border: 1px solid #2e2e2e;
+        }
+        html[data-theme="dark"] #win-workstation .ws-media-resizable.is-media-resizing,
+        body.tc-dark #win-workstation .ws-media-resizable.is-media-resizing {
+          outline-color: #f5f5f5;
+        }
+        html[data-theme="dark"] #win-workstation .ws-media-resize-handle--e::after,
+        body.tc-dark #win-workstation .ws-media-resize-handle--e::after,
+        html[data-theme="dark"] #win-workstation .ws-media-resize-handle--s::after,
+        body.tc-dark #win-workstation .ws-media-resize-handle--s::after {
+          background: rgba(245, 245, 245, 0.32);
+        }
+        html[data-theme="dark"] #win-workstation .ws-media-resize-handle--e:hover::after,
+        body.tc-dark #win-workstation .ws-media-resize-handle--e:hover::after,
+        html[data-theme="dark"] #win-workstation .ws-media-resize-handle--e.is-dragging::after,
+        body.tc-dark #win-workstation .ws-media-resize-handle--e.is-dragging::after,
+        html[data-theme="dark"] #win-workstation .ws-media-resize-handle--s:hover::after,
+        body.tc-dark #win-workstation .ws-media-resize-handle--s:hover::after,
+        html[data-theme="dark"] #win-workstation .ws-media-resize-handle--s.is-dragging::after,
+        body.tc-dark #win-workstation .ws-media-resize-handle--s.is-dragging::after {
+          background: #f5f5f5;
+        }
+        html[data-theme="dark"] #win-workstation .ws-media-resize-handle--se,
+        body.tc-dark #win-workstation .ws-media-resize-handle--se {
+          background: #151515;
+          color: #f5f5f5;
+          border: 1px solid #2e2e2e;
+        }
+        html[data-theme="dark"] #win-workstation .ws-media-resize-handle--se:hover,
+        body.tc-dark #win-workstation .ws-media-resize-handle--se:hover,
+        html[data-theme="dark"] #win-workstation .ws-media-resize-handle--se.is-dragging,
+        body.tc-dark #win-workstation .ws-media-resize-handle--se.is-dragging {
+          background: #f5f5f5;
+          color: #080808;
+          border-color: #f5f5f5;
+        }
+        html[data-theme="dark"] #win-workstation .ws-media-dim-pill,
+        body.tc-dark #win-workstation .ws-media-dim-pill {
+          background: #0e0e0e;
+          color: #f5f5f5;
+          border: 1px solid #2e2e2e;
+        }
+        html[data-theme="dark"] #win-workstation .ws-media-dim-pill:hover,
+        body.tc-dark #win-workstation .ws-media-dim-pill:hover,
+        html[data-theme="dark"] #win-workstation .ws-media-dim-pill.is-active,
+        body.tc-dark #win-workstation .ws-media-dim-pill.is-active {
+          background: #f5f5f5;
+          color: #080808;
+          border-color: #f5f5f5;
         }
       </style>"""
     return _re.sub(r"#win-workstation(?![A-Za-z0-9_-])", ".tc-ws-host", raw)
@@ -2029,6 +2230,8 @@ def _workstation_js() -> str:
                 state.lastGlbB64 = rec.content_b64;
                 mountGlbPreview(rec.content_b64, path);
                 if (state.mode !== '3d') switchMode('3d');
+              } else if (/\.(png|jpe?g|webp|gif|svg|mp4|webm|mov)$/i.test(path)) {
+                mountMediaPreview(path, rec);
               } else if (state.mode === 'audit') {
                 updateOutputTargetTag();
               }
@@ -3626,10 +3829,351 @@ def _workstation_js() -> str:
           }
         }
 
+        function mountMediaPreview(path, rec) {
+          const card = el('wsMediaPreviewCard');
+          const box = el('wsMediaPreviewBox');
+          const img = el('wsMediaPreviewImg');
+          const vid = el('wsMediaPreviewVideo');
+          const empty = el('wsMediaPreviewEmpty');
+          const lbl = el('wsMediaAssetLabel');
+          if (!box) return;
+          if (card) card.classList.remove('hidden');
+          box.classList.remove('hidden');
+          if (lbl) lbl.textContent = path || 'media asset';
+          const ext = String(path || '').split('.').pop().toLowerCase();
+          const isVideo = ['mp4', 'webm', 'mov'].includes(ext);
+          const mimeMap = {
+            png: 'image/png',
+            jpg: 'image/jpeg',
+            jpeg: 'image/jpeg',
+            webp: 'image/webp',
+            gif: 'image/gif',
+            svg: 'image/svg+xml',
+            mp4: 'video/mp4',
+            webm: 'video/webm',
+            mov: 'video/quicktime',
+          };
+          const mime = (rec && rec.mime_type) || mimeMap[ext] || (isVideo ? 'video/mp4' : 'image/png');
+          let srcUrl = '';
+          if (rec && rec.content_b64) {
+            srcUrl = 'data:' + mime + ';base64,' + rec.content_b64;
+          } else if (rec && rec.url) {
+            srcUrl = rec.url;
+          } else if (path) {
+            srcUrl = '/api/space/raw?scope=' + encodeURIComponent(state.scope) +
+              '&owner_id=' + encodeURIComponent(state.ownerId) +
+              '&path=' + encodeURIComponent(path);
+          }
+          if (isVideo) {
+            if (img) img.classList.add('hidden');
+            if (empty) empty.classList.add('hidden');
+            if (vid) {
+              vid.src = srcUrl;
+              vid.classList.remove('hidden');
+            }
+          } else {
+            if (vid) {
+              vid.classList.add('hidden');
+              if (typeof vid.pause === 'function') {
+                try { vid.pause(); } catch (e) {}
+              }
+            }
+            if (empty) empty.classList.add('hidden');
+            if (img) {
+              img.src = srcUrl;
+              img.alt = path || 'Workstation media preview';
+              img.classList.remove('hidden');
+            }
+          }
+          attachMediaResizeHandles(box);
+        }
+
+        function attachMediaResizeHandles(containerEl) {
+          if (!containerEl) return null;
+          const readStore = (k) => {
+            try { return typeof localStorage !== 'undefined' ? localStorage.getItem(k) : null; } catch (e) { return null; }
+          };
+          const writeStore = (k, v) => {
+            try { if (typeof localStorage !== 'undefined') localStorage.setItem(k, v); } catch (e) {}
+          };
+          const removeStore = (k) => {
+            try { if (typeof localStorage !== 'undefined') localStorage.removeItem(k); } catch (e) {}
+          };
+          const notifyResize = () => {
+            try {
+              if (typeof window.dispatchEvent === 'function' && typeof Event === 'function') {
+                window.dispatchEvent(new Event('resize'));
+              }
+            } catch (e) {}
+          };
+
+          const ds = containerEl.dataset || {};
+          const minW = Math.max(160, parseInt(ds.wsMinW || '220', 10) || 220);
+          const minH = Math.max(120, parseInt(ds.wsMinH || '160', 10) || 160);
+          const maxH = Math.max(minH + 80, parseInt(ds.wsMaxH || '680', 10) || 680);
+          const resizeKey = ds.wsResizeKey || containerEl.id || 'media';
+          const storageKey = 'tincan_ws_media_size_' + resizeKey;
+
+          const getMaxW = () => {
+            const parent = containerEl.parentElement;
+            const pRect = (parent && typeof parent.getBoundingClientRect === 'function')
+              ? parent.getBoundingClientRect()
+              : null;
+            const avail = (pRect && pRect.width) ? Math.floor(pRect.width - 24) : 960;
+            return Math.max(minW, Math.min(1200, avail));
+          };
+
+          const findPill = () => {
+            if (typeof containerEl.querySelector === 'function') {
+              const p = containerEl.querySelector('[data-ws-dim-pill="true"]');
+              if (p) return p;
+            }
+            if (containerEl.id === 'wsAtlasViewport') return el('wsAtlasDimPill');
+            if (containerEl.id === 'wsMediaPreviewBox') return el('wsMediaDimPill');
+            return null;
+          };
+
+          const updateDimPill = (wOpt, hOpt) => {
+            const pill = findPill();
+            if (!pill) return;
+            const rect = typeof containerEl.getBoundingClientRect === 'function'
+              ? containerEl.getBoundingClientRect()
+              : { width: minW, height: minH };
+            const w = Math.round(wOpt != null ? wOpt : (rect && rect.width) || minW);
+            const h = Math.round(hOpt != null ? hOpt : (rect && rect.height) || minH);
+            pill.textContent = w + ' × ' + h + ' px';
+          };
+
+          const applySize = (wOpt, hOpt, persist) => {
+            const maxW = getMaxW();
+            const rect = typeof containerEl.getBoundingClientRect === 'function'
+              ? containerEl.getBoundingClientRect()
+              : { width: minW, height: minH };
+            let nextW = wOpt != null ? Math.max(minW, Math.min(maxW, Math.round(wOpt))) : null;
+            let nextH = hOpt != null ? Math.max(minH, Math.min(maxH, Math.round(hOpt))) : null;
+            if (containerEl.style) {
+              if (nextW != null) {
+                containerEl.style.width = nextW + 'px';
+                containerEl.style.alignSelf = 'flex-start';
+              }
+              if (nextH != null) {
+                containerEl.style.height = nextH + 'px';
+                containerEl.style.flex = '0 0 auto';
+              }
+            }
+            const curW = nextW != null ? nextW : Math.round((rect && rect.width) || minW);
+            const curH = nextH != null ? nextH : Math.round((rect && rect.height) || minH);
+            updateDimPill(curW, curH);
+            if (persist) {
+              writeStore(storageKey, JSON.stringify({ w: nextW, h: nextH }));
+            }
+            notifyResize();
+            return { width: curW, height: curH };
+          };
+
+          const resetSize = () => {
+            if (containerEl.style) {
+              containerEl.style.width = '';
+              containerEl.style.height = '';
+              containerEl.style.flex = '';
+              containerEl.style.alignSelf = '';
+            }
+            removeStore(storageKey);
+            updateDimPill();
+            notifyResize();
+          };
+
+          containerEl._wsMediaReset = resetSize;
+          containerEl._wsMediaApply = applySize;
+          containerEl._wsMediaUpdatePill = updateDimPill;
+
+          if (containerEl._wsMediaResizeBound) {
+            updateDimPill();
+            return { applySize, resetSize, updateDimPill };
+          }
+          containerEl._wsMediaResizeBound = true;
+
+          // Restore saved dimensions safely within current clamped bounds
+          const savedRaw = readStore(storageKey);
+          if (savedRaw) {
+            try {
+              const parsed = JSON.parse(savedRaw);
+              if (parsed && (parsed.w != null || parsed.h != null)) {
+                applySize(parsed.w != null ? Number(parsed.w) : null, parsed.h != null ? Number(parsed.h) : null, false);
+              }
+            } catch (e) {}
+          }
+          updateDimPill();
+
+          const pill = findPill();
+          if (pill) {
+            pill.addEventListener('click', () => resetSize());
+            pill.addEventListener('dblclick', () => resetSize());
+          }
+
+          let handles = [];
+          if (typeof containerEl.querySelectorAll === 'function') {
+            handles = Array.from(containerEl.querySelectorAll('[data-ws-resize-dir]') || []);
+          }
+          if (!handles.length) {
+            const prefix = containerEl.id === 'wsAtlasViewport'
+              ? 'wsAtlasResize'
+              : (containerEl.id === 'wsMediaPreviewBox' ? 'wsMediaResize' : '');
+            if (prefix) {
+              ['E', 'S', 'SE'].forEach((suffix) => {
+                const hEl = el(prefix + suffix);
+                if (hEl) handles.push(hEl);
+              });
+            }
+          }
+
+          handles.forEach((handle) => {
+            const dir = (handle.dataset && handle.dataset.wsResizeDir) ||
+              (handle.id && handle.id.endsWith('SE') ? 'se' : (handle.id && handle.id.endsWith('E') ? 'e' : 's'));
+            let dragging = false;
+            let startX = 0;
+            let startY = 0;
+            let startW = minW;
+            let startH = minH;
+            let lastW = null;
+            let lastH = null;
+
+            handle.addEventListener('pointerdown', (ev) => {
+              dragging = true;
+              startX = ev.clientX || 0;
+              startY = ev.clientY || 0;
+              const rect = typeof containerEl.getBoundingClientRect === 'function'
+                ? containerEl.getBoundingClientRect()
+                : { width: minW, height: minH };
+              startW = Math.max(minW, Math.round((rect && rect.width) || minW));
+              startH = Math.max(minH, Math.round((rect && rect.height) || minH));
+              lastW = (dir === 'e' || dir === 'se') ? startW : null;
+              lastH = (dir === 's' || dir === 'se') ? startH : null;
+
+              handle.classList.add('is-dragging');
+              containerEl.classList.add('is-media-resizing');
+              const activePill = findPill();
+              if (activePill) activePill.classList.add('is-active');
+              if (handle.setPointerCapture) {
+                try { handle.setPointerCapture(ev.pointerId); } catch (e) {}
+              }
+              if (document.body && document.body.style) document.body.style.userSelect = 'none';
+              if (ev.preventDefault) ev.preventDefault();
+            });
+
+            handle.addEventListener('pointermove', (ev) => {
+              if (!dragging) return;
+              const dx = (ev.clientX || 0) - startX;
+              const dy = (ev.clientY || 0) - startY;
+              let nextW = null;
+              let nextH = null;
+              if (dir === 'e') {
+                nextW = startW + dx;
+              } else if (dir === 's') {
+                nextH = startH + dy;
+              } else {
+                nextW = startW + dx;
+                if (ev.shiftKey && startH > 0) {
+                  const ratio = startW / startH;
+                  nextH = nextW / ratio;
+                } else {
+                  nextH = startH + dy;
+                }
+              }
+              const res = applySize(nextW, nextH, false);
+              lastW = nextW != null ? res.width : null;
+              lastH = nextH != null ? res.height : null;
+            });
+
+            const finishDrag = (ev) => {
+              if (!dragging) return;
+              dragging = false;
+              handle.classList.remove('is-dragging');
+              containerEl.classList.remove('is-media-resizing');
+              const activePill = findPill();
+              if (activePill) activePill.classList.remove('is-active');
+              if (document.body && document.body.style) document.body.style.userSelect = '';
+              if (handle.releasePointerCapture) {
+                try { handle.releasePointerCapture(ev.pointerId); } catch (e) {}
+              }
+              if (lastW != null || lastH != null) {
+                applySize(lastW, lastH, true);
+              }
+            };
+
+            handle.addEventListener('pointerup', finishDrag);
+            handle.addEventListener('pointercancel', finishDrag);
+            handle.addEventListener('dblclick', () => resetSize());
+            handle.addEventListener('keydown', (ev) => {
+              const rect = typeof containerEl.getBoundingClientRect === 'function'
+                ? containerEl.getBoundingClientRect()
+                : { width: minW, height: minH };
+              const curW = Math.round((rect && rect.width) || minW);
+              const curH = Math.round((rect && rect.height) || minH);
+              if (ev.key === '0' || ev.key === 'Enter') {
+                ev.preventDefault();
+                resetSize();
+              } else if (ev.key === 'ArrowRight' && (dir === 'e' || dir === 'se')) {
+                ev.preventDefault();
+                applySize(curW + 16, null, true);
+              } else if (ev.key === 'ArrowLeft' && (dir === 'e' || dir === 'se')) {
+                ev.preventDefault();
+                applySize(curW - 16, null, true);
+              } else if (ev.key === 'ArrowDown' && (dir === 's' || dir === 'se')) {
+                ev.preventDefault();
+                applySize(null, curH + 16, true);
+              } else if (ev.key === 'ArrowUp' && (dir === 's' || dir === 'se')) {
+                ev.preventDefault();
+                applySize(null, curH - 16, true);
+              }
+            });
+          });
+
+          return { applySize, resetSize, updateDimPill };
+        }
+
+        function resetMediaSize(containerOrId) {
+          const node = typeof containerOrId === 'string' ? el(containerOrId) : containerOrId;
+          if (node && typeof node._wsMediaReset === 'function') {
+            node._wsMediaReset();
+            return true;
+          }
+          return false;
+        }
+
+        function initMediaResizeHandles() {
+          const seen = new Set();
+          const targets = [];
+          const pushNode = (n) => {
+            if (n && !seen.has(n)) {
+              seen.add(n);
+              targets.push(n);
+            }
+          };
+          document.querySelectorAll('#win-workstation [data-ws-resizable-media="true"]').forEach(pushNode);
+          pushNode(el('wsAtlasViewport'));
+          pushNode(el('wsMediaPreviewBox'));
+          targets.forEach((node) => attachMediaResizeHandles(node));
+
+          const resetBtn = el('wsMediaResetSizeBtn');
+          if (resetBtn) {
+            resetBtn.onclick = () => resetMediaSize('wsMediaPreviewBox');
+          }
+          const toggleBtn = el('wsMediaToggleBtn');
+          const box = el('wsMediaPreviewBox');
+          if (toggleBtn && box) {
+            toggleBtn.onclick = () => {
+              const hidden = box.classList.toggle('hidden');
+              toggleBtn.textContent = hidden ? 'Show' : 'Hide';
+            };
+          }
+        }
+
         function init() {
           if (!state.initialized) {
             bindEvents();
             initWorkstationSplitters();
+            initMediaResizeHandles();
             populateModelSelect();
             populateArenaSelects();
             renderContextList();
@@ -3660,6 +4204,9 @@ def _workstation_js() -> str:
           runAtlasOrOmniSlash,
           openInNodeStudio,
           selectAtlasTask,
+          attachMediaResizeHandles,
+          resetMediaSize,
+          mountMediaPreview,
         };
 
         if (document.readyState === 'loading') {
@@ -3809,7 +4356,7 @@ def render_workstation_window_html() -> str:
                   <span class="ws-sec-title">WORLD LABS ATLAS v2 · SPLAT (.SPZ) + RUB FRUSTUM STAGE</span>
                   <span id="wsAtlasStageMeta" class="ws-mono-xs ws-muted">2.0M Splats · 14 Views · Depth EXR Ready</span>
                 </div>
-                <div id="wsAtlasViewport" class="ws-3d-viewport ws-atlas-viewport">
+                <div id="wsAtlasViewport" class="ws-3d-viewport ws-atlas-viewport ws-media-resizable" data-ws-resizable-media="true" data-ws-resize-key="atlas_viewport" data-ws-min-w="260" data-ws-min-h="200" data-ws-max-h="680">
                   <div class="ws-atlas-top-row">
                     <span id="wsAtlasOrbitBadge" class="ws-pill">ORBIT 35 DEG · 2.0M SPLATS + WIREFRAME + 14 FRUSTUMS</span>
                     <span id="wsAtlasRubCamBadge" class="ws-mono-xs">RUB Cam: fx=893.4 fy=893.9 · Centroid: [-1.99, 0, -36.35]</span>
@@ -3831,6 +4378,10 @@ def render_workstation_window_html() -> str:
                     <span class="ws-mono-xs">Y ▲ &nbsp;└──▶ X / Z ↙ (RUB Camera Coordinate Frame)</span>
                     <span class="ws-mono-xs ws-muted">Atlas v2 Splat -&gt; GLB ($0.50) · Open in Node Studio / Blender</span>
                   </div>
+                  <button id="wsAtlasDimPill" type="button" class="ws-media-dim-pill" data-ws-dim-pill="true" title="Click or double-click resize grip to reset stage size">-- × -- px</button>
+                  <div id="wsAtlasResizeE" class="ws-media-resize-handle ws-media-resize-handle--e" data-ws-resize-dir="e" role="separator" aria-orientation="vertical" aria-label="Resize Atlas stage width" tabindex="0" title="Drag to resize width · Double-click to reset"></div>
+                  <div id="wsAtlasResizeS" class="ws-media-resize-handle ws-media-resize-handle--s" data-ws-resize-dir="s" role="separator" aria-orientation="horizontal" aria-label="Resize Atlas stage height" tabindex="0" title="Drag to resize height · Double-click to reset"></div>
+                  <div id="wsAtlasResizeSE" class="ws-media-resize-handle ws-media-resize-handle--se" data-ws-resize-dir="se" role="separator" aria-orientation="horizontal" aria-label="Resize Atlas stage width and height" tabindex="0" title="Drag corner to resize (Shift to lock aspect) · Double-click to reset"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M9 1L1 9M9 5L5 9" stroke="currentColor" stroke-width="1.25" stroke-linecap="round"/></svg></div>
                 </div>
                 <div id="wsAtlasStatusNote" class="ws-mono-xs ws-muted">op_3e78434c27d24ebfabb4753ebe13a709: SUCCEEDED (4.1s · fx=893.4, fy=893.9, +98.4% Linear Depth Confidence (.exr verified)) -&gt; /worlds/torii_3e78434c/refinedSplats_2M.spz</div>
                 <div class="ws-3d-controls" style="padding-top: 4px; border-top: var(--ws-hair-soft);">
@@ -3924,6 +4475,29 @@ def render_workstation_window_html() -> str:
               <div id="wsArenaGrid" class="ws-arena-grid">
                 {arena_col_a}
                 {arena_col_b}
+              </div>
+            </section>
+
+            <!-- Resizable Media & Asset Preview Stage (Images & Video) -->
+            <section id="wsMediaPreviewCard" class="ws-card" aria-label="Resizable Media and Asset Preview">
+              <div class="ws-sec-head">
+                <div class="ws-top-group">
+                  <span class="ws-sec-title">MEDIA &amp; ASSET PREVIEW</span>
+                  <span id="wsMediaAssetLabel" class="ws-badge">no media selected</span>
+                </div>
+                <div class="ws-top-group">
+                  <button id="wsMediaResetSizeBtn" type="button" class="ws-btn ws-btn--sm" title="Reset media preview to default responsive size">Reset Size</button>
+                  <button id="wsMediaToggleBtn" type="button" class="ws-btn ws-btn--sm" title="Collapse or expand media preview stage">Hide</button>
+                </div>
+              </div>
+              <div id="wsMediaPreviewBox" class="ws-media-preview-box ws-media-resizable" data-ws-resizable-media="true" data-ws-resize-key="media_preview" data-ws-min-w="220" data-ws-min-h="160" data-ws-max-h="640">
+                <img id="wsMediaPreviewImg" class="hidden" alt="Workstation media image preview">
+                <video id="wsMediaPreviewVideo" class="hidden" controls playsinline></video>
+                <div id="wsMediaPreviewEmpty" class="ws-mono-xs ws-muted" style="padding: 12px; text-align: center;">Select an image (.png, .jpg, .webp, .svg) or video (.mp4, .webm, .mov) in Context Picker to preview &amp; drag-resize.</div>
+                <button id="wsMediaDimPill" type="button" class="ws-media-dim-pill" data-ws-dim-pill="true" title="Click or double-click resize grip to reset media preview size">-- × -- px</button>
+                <div id="wsMediaResizeE" class="ws-media-resize-handle ws-media-resize-handle--e" data-ws-resize-dir="e" role="separator" aria-orientation="vertical" aria-label="Resize media preview width" tabindex="0" title="Drag to resize width · Double-click to reset"></div>
+                <div id="wsMediaResizeS" class="ws-media-resize-handle ws-media-resize-handle--s" data-ws-resize-dir="s" role="separator" aria-orientation="horizontal" aria-label="Resize media preview height" tabindex="0" title="Drag to resize height · Double-click to reset"></div>
+                <div id="wsMediaResizeSE" class="ws-media-resize-handle ws-media-resize-handle--se" data-ws-resize-dir="se" role="separator" aria-orientation="horizontal" aria-label="Resize media preview width and height" tabindex="0" title="Drag corner to resize (Shift to lock aspect) · Double-click to reset"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M9 1L1 9M9 5L5 9" stroke="currentColor" stroke-width="1.25" stroke-linecap="round"/></svg></div>
               </div>
             </section>
 

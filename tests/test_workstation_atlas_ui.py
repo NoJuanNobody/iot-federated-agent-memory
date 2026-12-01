@@ -472,3 +472,186 @@ def test_token_vault_worldlabs_atlas_pool_indicator() -> None:
     assert "1,000 CR = $1.00" in html
     for elem_id in ("tvAtlasPoolCard", "tvAtlasPoolVal", "tvAtlasPoolSub", "tvAtlasBillingStatusBadge"):
         assert f'id="{elem_id}"' in html
+
+
+def test_workstation_interactive_media_resize_handles_ai_258() -> None:
+    html = render_workstation_window_html()
+
+    # Aeonik Celadon & Ink + Monochrome dark mode + interactive resize CSS tokens
+    assert "nwse-resize" in html
+    assert "ew-resize" in html
+    assert "ns-resize" in html
+    assert "user-select: none" in html
+    assert "JetBrains Mono" in html
+    assert legacy_palette_classes(html) == []
+    for forbidden in ("bg-slate-900", "bg-gray-900", "text-cyan-400", "border-cyan-500"):
+        assert forbidden not in html
+
+    for elem_id in (
+        "wsAtlasDimPill",
+        "wsAtlasResizeE",
+        "wsAtlasResizeS",
+        "wsAtlasResizeSE",
+        "wsMediaPreviewCard",
+        "wsMediaPreviewBox",
+        "wsMediaPreviewImg",
+        "wsMediaPreviewVideo",
+        "wsMediaDimPill",
+        "wsMediaResizeE",
+        "wsMediaResizeS",
+        "wsMediaResizeSE",
+        "wsMediaResetSizeBtn",
+    ):
+        assert f'id="{elem_id}"' in html, f"Missing media resize element id={elem_id}"
+
+    node = shutil.which("node")
+    assert node is not None, "Node.js is required to verify media resize JS"
+    script = _extract_workstation_script(html)
+
+    check = subprocess.run(
+        [node, "--check", "-"],
+        input=script,
+        text=True,
+        capture_output=True,
+        check=False,
+    )
+    assert check.returncode == 0, f"node --check failed: {check.stderr}"
+
+    harness = r"""
+const vm = require('vm');
+const assert = require('assert');
+
+function makeElem(id) {
+  const listeners = {};
+  return {
+    id,
+    value: '',
+    textContent: '',
+    innerHTML: '',
+    src: '',
+    alt: '',
+    disabled: false,
+    checked: true,
+    dataset: id === 'wsMediaPreviewBox'
+      ? { wsMinW: '220', wsMinH: '160', wsMaxH: '640', wsResizeKey: 'media_preview' }
+      : (id === 'wsMediaResizeSE' ? { wsResizeDir: 'se' } : (id === 'wsMediaResizeE' ? { wsResizeDir: 'e' } : (id === 'wsMediaResizeS' ? { wsResizeDir: 's' } : {}))),
+    style: {},
+    parentElement: { getBoundingClientRect: () => ({ width: 800, height: 600 }) },
+    _attrs: {},
+    setAttribute(k, v) { this._attrs[k] = String(v); },
+    getAttribute(k) { return Object.prototype.hasOwnProperty.call(this._attrs, k) ? this._attrs[k] : null; },
+    classList: {
+      _set: new Set(id === 'win-workstation' ? ['hidden'] : []),
+      add(c) { this._set.add(c); },
+      remove(c) { this._set.delete(c); },
+      toggle(c, force) {
+        if (force === undefined) {
+          if (this._set.has(c)) this._set.delete(c); else this._set.add(c);
+        } else if (force) {
+          this._set.add(c);
+        } else {
+          this._set.delete(c);
+        }
+      },
+      contains(c) { return this._set.has(c); }
+    },
+    addEventListener(type, fn) { (listeners[type] = listeners[type] || []).push(fn); },
+    _emit(type, ev) { (listeners[type] || []).forEach((fn) => fn(ev || {})); },
+    appendChild() {},
+    removeChild() {},
+    querySelector() { return null; },
+    querySelectorAll() { return []; },
+    getBoundingClientRect() {
+      const w = parseFloat(this.style.width) || 400;
+      const h = parseFloat(this.style.height) || 240;
+      return { width: w, height: h };
+    },
+    focus() {},
+    scrollIntoView() {}
+  };
+}
+
+const elements = new Map();
+const document = {
+  readyState: 'complete',
+  head: makeElem('head'),
+  body: makeElem('body'),
+  getElementById(id) {
+    if (!elements.has(id)) elements.set(id, makeElem(id));
+    return elements.get(id);
+  },
+  querySelector() { return null; },
+  querySelectorAll() { return []; },
+  createElement(tag) { return makeElem(tag); },
+  addEventListener() {}
+};
+const window = {
+  document,
+  addEventListener() {},
+  dispatchEvent() {},
+  location: { search: '', href: '' }
+};
+const sandbox = {
+  window,
+  document,
+  console,
+  setTimeout,
+  clearTimeout,
+  AbortController,
+  Event: function(name) { this.type = name; },
+  MutationObserver: function() { return { observe() {}, disconnect() {} }; },
+  URLSearchParams,
+  fetch: undefined
+};
+sandbox.globalThis = sandbox;
+const code = require('fs').readFileSync(0, 'utf8');
+vm.runInNewContext(code, sandbox);
+
+const box = document.getElementById('wsMediaPreviewBox');
+const handleSE = document.getElementById('wsMediaResizeSE');
+const pill = document.getElementById('wsMediaDimPill');
+
+// Drag corner grip (nwse-resize)
+handleSE._emit('pointerdown', { clientX: 100, clientY: 100, pointerId: 1, preventDefault() {} });
+assert.strictEqual(document.body.style.userSelect, 'none', 'user-select must be none during drag');
+assert.strictEqual(box.classList.contains('is-media-resizing'), true);
+
+handleSE._emit('pointermove', { clientX: 220, clientY: 180, pointerId: 1 });
+assert.strictEqual(box.style.width, '520px');
+assert.strictEqual(box.style.height, '320px');
+assert.strictEqual(pill.textContent, '520 × 320 px');
+
+// Verify min/max clamping prevents clipping
+handleSE._emit('pointermove', { clientX: 5000, clientY: 5000, pointerId: 1 });
+assert.strictEqual(box.style.width, '776px');
+assert.strictEqual(box.style.height, '640px');
+
+handleSE._emit('pointerup', { pointerId: 1 });
+assert.strictEqual(document.body.style.userSelect, '', 'user-select must restore after drag');
+assert.strictEqual(box.classList.contains('is-media-resizing'), false);
+
+// Double-click-to-reset affordance
+handleSE._emit('dblclick', {});
+assert.strictEqual(box.style.width, '');
+assert.strictEqual(box.style.height, '');
+
+// Media preview mounting for image & video assets
+window.TinCanWorkstation.mountMediaPreview('/images/torii_gate.png', { url: '/images/torii_gate.png' });
+assert.strictEqual(document.getElementById('wsMediaPreviewImg').classList.contains('hidden'), false);
+assert.strictEqual(document.getElementById('wsMediaPreviewVideo').classList.contains('hidden'), true);
+
+window.TinCanWorkstation.mountMediaPreview('/videos/torii_master.mp4', { url: '/videos/torii_master.mp4' });
+assert.strictEqual(document.getElementById('wsMediaPreviewVideo').classList.contains('hidden'), false);
+assert.strictEqual(document.getElementById('wsMediaPreviewImg').classList.contains('hidden'), true);
+
+process.stdout.write('MEDIA_RESIZE_OK');
+"""
+    run = subprocess.run(
+        [node, "-e", harness],
+        input=script,
+        text=True,
+        capture_output=True,
+        check=False,
+    )
+    assert run.returncode == 0, f"Media resize VM test failed: {run.stderr}"
+    assert run.stdout.strip() == "MEDIA_RESIZE_OK"
