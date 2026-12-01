@@ -26,7 +26,7 @@ import urllib.parse
 import urllib.request
 from typing import Any, Dict, List, Optional, Tuple
 from http.server import ThreadingHTTPServer as HTTPServer, BaseHTTPRequestHandler
-from urllib.parse import urlparse, parse_qs
+from urllib.parse import urlparse, parse_qs, unquote
 from iot_federated_agent_memory.scale import IoTFederatedMemoryScale
 from iot_federated_agent_memory.webrtc_relay import WebRTCSignalingRelay
 from iot_federated_agent_memory.ai_gateway import DynamicAIGatewayRouter, filter_gateway_models
@@ -72,6 +72,57 @@ from iot_federated_agent_memory.sponsor_ads import SponsorAdManager
 from iot_federated_agent_memory.arena_context import ArenaContextRegistry, ContextStoreError
 from iot_federated_agent_memory.arena_context_api import ArenaContextAPI
 from iot_federated_agent_memory import drive_mirror
+from iot_federated_agent_memory import skill_scanner
+from iot_federated_agent_memory.skills_ui import render_skills_html
+_SHARED_SKILL_STORE = None
+_SHARED_SKILL_STORE_LOCK = threading.Lock()
+
+
+def _resolve_skills_db_path() -> str:
+    """Resolve SQLite catalog path: env override -> pytest :memory: -> data dir -> ~/.tincan."""
+    env_path = (os.environ.get("TINCAN_SKILLS_DB") or "").strip()
+    if env_path:
+        return os.path.expanduser(env_path)
+    if "PYTEST_CURRENT_TEST" in os.environ:
+        return ":memory:"
+    data_dir = (
+        os.environ.get("TINCAN_DATA_DIR")
+        or os.environ.get("RAILWAY_VOLUME_MOUNT_PATH")
+        or ""
+    ).strip()
+    if data_dir:
+        try:
+            os.makedirs(data_dir, exist_ok=True)
+            return os.path.join(data_dir, "shared_skills.db")
+        except Exception:
+            pass
+    base_dir = os.path.expanduser("~/.tincan")
+    os.makedirs(base_dir, exist_ok=True)
+    return os.path.join(base_dir, "shared_skills.db")
+
+
+def _parse_bool(val: Any, default: bool = False, *, field_name: str = "value") -> bool:
+    """Strictly parse a JSON boolean flag without coercing 'false'/'0'/'no' to True."""
+    if val is None:
+        return default
+    if isinstance(val, bool):
+        return val
+    if isinstance(val, int):
+        if val in (0, 1):
+            return bool(val)
+        raise ValueError(f"'{field_name}' must be a boolean.")
+    if isinstance(val, str):
+        low = val.strip().lower()
+        if not low:
+            return default
+        if low in ("true", "1", "yes", "on"):
+            return True
+        if low in ("false", "0", "no", "off"):
+            return False
+        raise ValueError(f"'{field_name}' must be a boolean.")
+    raise ValueError(f"'{field_name}' must be a boolean.")
+
+
 from iot_federated_agent_memory.file_inspector import guess_mime_type, inspect_binary_file
 from iot_federated_agent_memory.pages_proxy import (
     list_space_page_entrypoints,
@@ -3356,7 +3407,7 @@ class MeshGatewayHandler(BaseHTTPRequestHandler):
         self.send_header("Vary", "Accept-Encoding")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS")
         self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization, Range, X-NanoGPT-Api-Key, X-Gemini-Api-Key")
         for hk, hv in (headers or []):
             self.send_header(hk, hv)
@@ -3585,6 +3636,275 @@ class MeshGatewayHandler(BaseHTTPRequestHandler):
         except Exception as exc:  # pragma: no cover - defensive
             self._send_private_json({"error": str(exc)}, 500)
 
+    def _get_skill_store(self) -> skill_scanner.SharedSkillStore:
+        global _SHARED_SKILL_STORE
+        with _SHARED_SKILL_STORE_LOCK:
+            if _SHARED_SKILL_STORE is None:
+                _SHARED_SKILL_STORE = skill_scanner.SharedSkillStore(db_path=_resolve_skills_db_path())
+            return _SHARED_SKILL_STORE
+
+    def _handle_skills_get(self, parsed) -> None:
+        query = parse_qs(parsed.query)
+        if parsed.path == "/api/skills/scan":
+            if not self._drive_mirror_allowed():
+                self._send_private_json({
+                    "error": "Hard-drive skill scanning is only available when TinCan runs locally on this computer.",
+                    "available": False,
+                }, 403)
+                return
+            roots = [r for r in query.get("root", []) if r.strip()] or None
+            deep = query.get("deep", ["0"])[0] in ("1", "true", "yes")
+            include_builtin = query.get("include_builtin", ["0"])[0] in ("1", "true", "yes")
+            try:
+                max_depth = max(1, min(int(query.get("max_depth", ["4"])[0]), 6))
+            except ValueError:
+                self._send_private_json({"error": "Invalid 'max_depth' query parameter"}, 400)
+                return
+            q = query.get("q", [""])[0]
+            try:
+                report = skill_scanner.scan_local_skills(
+                    roots=roots,
+                    deep=deep,
+                    include_builtin=include_builtin,
+                    max_depth=max_depth,
+                    query=q,
+                )
+                self._send_private_json(report, 200)
+            except Exception as exc:
+                self._send_private_json({"error": str(exc)}, 500)
+            return
+
+        if parsed.path == "/api/skills/catalog":
+            q = query.get("q", [""])[0]
+            tag = query.get("tag", [""])[0]
+            author = query.get("author", [""])[0]
+            try:
+                limit = int(query.get("limit", ["100"])[0])
+            except ValueError:
+                self._send_json({"error": "Invalid 'limit' query parameter"}, 400)
+                return
+            items = self._get_skill_store().list_skills(query=q, tag=tag, author=author, limit=limit)
+            self._send_json({"count": len(items), "skills": items}, 200)
+            return
+
+        if parsed.path.startswith("/api/skills/download/"):
+            raw_key = parsed.path[len("/api/skills/download/"):]
+            if not raw_key or "/" in raw_key.strip("/"):
+                self._send_json({"error": "Missing or invalid skill ID"}, 400)
+                return
+            skill_key = unquote(raw_key).strip("/")
+            if not skill_key:
+                self._send_json({"error": "Missing skill ID"}, 400)
+                return
+            is_head = getattr(self, "command", "GET") == "HEAD"
+            item = self._get_skill_store().get_skill(skill_key, increment_downloads=not is_head)
+            if not item:
+                self._send_json({"error": f"Shared skill not found: {skill_key}"}, 404)
+                return
+            safe_fname = skill_scanner._sanitize_skill_dirname(item.get("name") or skill_key)
+            headers = [
+                ("Content-Disposition", f'attachment; filename="{safe_fname}.tincan-skills.json"'),
+                ("X-Content-Type-Options", "nosniff"),
+            ]
+            self._send_json(item, 200, headers=headers)
+            return
+
+        self._send_json({"error": "Not found"}, 404)
+
+    def _handle_skills_post(self, parsed) -> None:
+        content_length = self._parse_validated_content_length()
+        if content_length is None:
+            return
+        raw = self.rfile.read(content_length) if content_length > 0 else b"{}"
+        try:
+            payload = json.loads(raw.decode("utf-8") or "{}")
+        except Exception as exc:
+            self._send_json({"error": f"Invalid JSON: {exc}"}, 400)
+            return
+        if not isinstance(payload, dict):
+            self._send_json({"error": "JSON body must be an object"}, 400)
+            return
+
+        if parsed.path == "/api/skills/pack":
+            if not self._drive_mirror_allowed():
+                self._send_private_json({"error": "Local skill packing requires local TinCan server."}, 403)
+                return
+            paths = payload.get("paths")
+            if paths is None:
+                paths = []
+            if not isinstance(paths, list) or not all(isinstance(p, str) and p.strip() for p in paths):
+                self._send_private_json({"error": "'paths' must be a list of non-empty path strings."}, 400)
+                return
+            if not paths:
+                self._send_private_json({"error": "Provide at least one skill path in 'paths'."}, 400)
+                return
+            raw_author = payload.get("author")
+            if raw_author is not None and not isinstance(raw_author, str):
+                self._send_private_json({"error": "'author' must be a string."}, 400)
+                return
+            try:
+                include_sensitive = _parse_bool(
+                    payload.get("include_sensitive", False),
+                    default=False,
+                    field_name="include_sensitive",
+                )
+                bundle = skill_scanner.pack_skills_bundle(
+                    [(p, "local") for p in paths],
+                    author=(raw_author or os.environ.get("USER") or "local").strip() or "local",
+                    include_sensitive=include_sensitive,
+                )
+                self._send_private_json(bundle, 200)
+            except FileNotFoundError as exc:
+                self._send_private_json({"error": str(exc)}, 404)
+            except Exception as exc:
+                self._send_private_json({"error": str(exc)}, 400)
+            return
+
+        if parsed.path == "/api/skills/publish":
+            raw_author = payload.get("author")
+            raw_addr = payload.get("author_address")
+            raw_vis = payload.get("visibility")
+            raw_tags = payload.get("tags")
+            raw_skills = payload.get("skills")
+            raw_paths = payload.get("paths")
+
+            if raw_author is not None and not isinstance(raw_author, str):
+                self._send_json({"error": "'author' must be a string."}, 400)
+                return
+            if raw_addr is not None and not isinstance(raw_addr, str):
+                self._send_json({"error": "'author_address' must be a string."}, 400)
+                return
+            if raw_vis is not None and not isinstance(raw_vis, str):
+                self._send_json({"error": "'visibility' must be a string."}, 400)
+                return
+            if raw_tags is not None and (not isinstance(raw_tags, list) or not all(isinstance(t, str) for t in raw_tags)):
+                self._send_json({"error": "'tags' must be a list of strings."}, 400)
+                return
+            if raw_skills is not None and not isinstance(raw_skills, list):
+                self._send_json({"error": "'skills' must be a list."}, 400)
+                return
+            if raw_paths is not None and (not isinstance(raw_paths, list) or not all(isinstance(p, str) and p.strip() for p in raw_paths)):
+                self._send_json({"error": "'paths' must be a list of non-empty path strings."}, 400)
+                return
+
+            author = (raw_author or os.environ.get("USER") or "peer").strip() or "peer"
+            author_address = (raw_addr or "").strip()
+            visibility = (raw_vis or "mesh").strip() or "mesh"
+            extra_tags = list(raw_tags or [])
+            skills_to_publish = list(raw_skills or [])
+            paths = list(raw_paths or [])
+            if paths and not self._drive_mirror_allowed():
+                self._send_private_json({"error": "Publishing by local disk path requires local TinCan server."}, 403)
+                return
+            if not paths and not skills_to_publish:
+                self._send_json({"error": "No skills provided to publish."}, 400)
+                return
+
+            store = self._get_skill_store()
+            try:
+                include_sensitive = _parse_bool(
+                    payload.get("include_sensitive", False),
+                    default=False,
+                    field_name="include_sensitive",
+                )
+                for p in paths:
+                    skills_to_publish.append(
+                        skill_scanner.pack_skill_dir(
+                            p,
+                            source="local",
+                            include_sensitive=include_sensitive,
+                        )
+                    )
+                published = store.publish_skills_batch(
+                    skills_to_publish,
+                    author=author,
+                    author_address=author_address,
+                    visibility=visibility,
+                    extra_tags=extra_tags,
+                )
+                self._send_json({"count": len(published), "published": published}, 200)
+            except FileNotFoundError as exc:
+                self._send_json({"error": str(exc)}, 404)
+            except Exception as exc:
+                self._send_json({"error": str(exc)}, 400)
+            return
+
+        if parsed.path == "/api/skills/install":
+            if not self._drive_mirror_allowed():
+                self._send_private_json({"error": "Installing skills to disk requires local TinCan server."}, 403)
+                return
+            raw_id = payload.get("id")
+            raw_name = payload.get("name")
+            if raw_id is not None and not isinstance(raw_id, str):
+                self._send_private_json({"error": "'id' must be a string."}, 400)
+                return
+            if raw_name is not None and not isinstance(raw_name, str):
+                self._send_private_json({"error": "'name' must be a string."}, 400)
+                return
+            raw_dest = payload.get("dest")
+            if raw_dest is not None and not isinstance(raw_dest, str):
+                self._send_private_json({"error": "'dest' must be a string."}, 400)
+                return
+            try:
+                overwrite = _parse_bool(
+                    payload.get("overwrite", False),
+                    default=False,
+                    field_name="overwrite",
+                )
+            except ValueError as exc:
+                self._send_private_json({"error": str(exc)}, 400)
+                return
+            skill_id = raw_id or raw_name
+            skill_payload = payload.get("skill")
+            if skill_payload is not None and not isinstance(skill_payload, dict):
+                self._send_private_json({"error": "'skill' must be a JSON object."}, 400)
+                return
+
+            used_store_id: Optional[str] = None
+            if not skill_payload and skill_id:
+                rec = self._get_skill_store().get_skill(skill_id, increment_downloads=False)
+                if not rec:
+                    self._send_private_json({"error": f"Shared skill not found: {skill_id}"}, 404)
+                    return
+                skill_payload = rec["skill"]
+                used_store_id = rec["id"]
+            if not skill_payload:
+                self._send_private_json({"error": "Provide 'id' or 'skill' payload to install."}, 400)
+                return
+            try:
+                res = skill_scanner.install_skill_payload(
+                    skill_payload,
+                    dest_root=raw_dest,
+                    overwrite=overwrite,
+                )
+            except Exception as exc:
+                self._send_private_json({"error": str(exc)}, 400)
+                return
+            if used_store_id:
+                self._get_skill_store().get_skill(used_store_id, increment_downloads=True)
+            self._send_private_json(res, 200)
+            return
+
+        self._send_json({"error": "Not found"}, 404)
+
+    def _handle_skills_delete(self, parsed) -> None:
+        if not (self._drive_mirror_allowed() or self._is_admin_request()):
+            self._send_json({"error": "Deleting shared skills requires local server or admin authentication."}, 403)
+            return
+        raw_tail = parsed.path[len("/api/skills/"):]
+        if not raw_tail or "/" in raw_tail:
+            self._send_json({"error": "Missing or invalid skill ID"}, 400)
+            return
+        skill_id = unquote(raw_tail).strip()
+        if not skill_id or "/" in skill_id:
+            self._send_json({"error": "Missing or invalid skill ID"}, 400)
+            return
+        deleted = self._get_skill_store().delete_skill(skill_id)
+        if not deleted:
+            self._send_json({"error": f"Skill not found: {skill_id}"}, 404)
+            return
+        self._send_json({"deleted": skill_id}, 200)
+
     def do_HEAD(self):
         self.do_GET()
 
@@ -3592,7 +3912,7 @@ class MeshGatewayHandler(BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header("Content-Length", "0")
         self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS")
         self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization, Range, X-NanoGPT-Api-Key, X-Gemini-Api-Key")
         self.end_headers()
 
@@ -3793,6 +4113,8 @@ class MeshGatewayHandler(BaseHTTPRequestHandler):
         parsed = urlparse(self.path)
         if parsed.path.startswith("/localhost/"):
             return proxy_localhost_port(self, "DELETE", parsed.path, parsed.query)
+        if parsed.path.startswith("/api/skills/"):
+            return self._handle_skills_delete(parsed)
         self._send_json({"error": "Method not allowed"}, 405)
 
     def do_PATCH(self):
@@ -3998,6 +4320,8 @@ class MeshGatewayHandler(BaseHTTPRequestHandler):
         parsed = urlparse(self.path)
         if parsed.path.startswith("/localhost/"):
             return proxy_localhost_port(self, "POST", parsed.path, parsed.query)
+        if parsed.path.startswith("/api/skills/"):
+            return self._handle_skills_post(parsed)
         if ARENA_CONTEXT_API.handle_post(self, parsed):
             return
         if self._should_proxy_to_upstream(parsed.path):
@@ -7487,6 +7811,16 @@ class MeshGatewayHandler(BaseHTTPRequestHandler):
             }, 200)
         elif parsed.path.startswith("/api/drive/"):
             self._handle_drive_get(parsed)
+        elif parsed.path in ("/skills", "/skills/"):
+            html_bytes = render_skills_html().encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(html_bytes)))
+            self.end_headers()
+            if self.command != "HEAD":
+                self.wfile.write(html_bytes)
+        elif parsed.path.startswith("/api/skills/"):
+            self._handle_skills_get(parsed)
         elif parsed.path == "/api/space/notes":
             query = parse_qs(parsed.query)
             scope, owner_id = self._resolve_space_query(query)

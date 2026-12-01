@@ -463,6 +463,59 @@ def main(argv: Optional[List[str]] = None) -> int:
     p_brew.add_argument("--formula-rb", default=None, help="Print the Ruby Homebrew Formula (.rb) for tincan or context-palace")
     p_brew.add_argument("--json", action="store_true", help="Output machine-readable JSON")
 
+    # skills (Hard-Drive Skill Scanner, Bundler & Mesh Sharing)
+    p_skills = subparsers.add_parser("skills", help="Scan hard drive for agent skills and bundle/share them with others")
+    skills_sub = p_skills.add_subparsers(dest="skills_cmd", help="Skill scanner & sharing commands")
+
+    sk_scan = skills_sub.add_parser("scan", help="Scan hard drive for SKILL.md folders across agent harnesses and projects")
+    sk_scan.add_argument("--root", action="append", default=None, help="Custom directory root(s) to scan (repeatable)")
+    sk_scan.add_argument("--deep", action="store_true", help="Also walk ~/dev (or project folder) for repo-local skills")
+    sk_scan.add_argument("--include-builtin", action="store_true", help="Include built-in & plugin skills")
+    sk_scan.add_argument("--max-depth", type=int, default=4, help="Maximum directory depth for deep/custom scans (default: 4)")
+    sk_scan.add_argument("--filter", "-q", dest="query", default="", help="Filter discovered skills by name, tag, or description")
+    sk_scan.add_argument("--json", action="store_true", default=argparse.SUPPRESS, help="Output machine-readable JSON")
+
+    sk_pack = skills_sub.add_parser("pack", help="Pack selected local skills into a portable shareable bundle")
+    sk_pack.add_argument("names", nargs="+", help="Skill name(s) to pack, or 'all'")
+    sk_pack.add_argument("-o", "--output", default="", help="Output file path (default: ./tincan-skills-<ts>.tincan-skills.json)")
+    sk_pack.add_argument("--format", choices=["json", "tar.gz"], default="json", help="Bundle format (json or tar.gz)")
+    sk_pack.add_argument("--root", action="append", default=None, help="Custom directory root(s) to scan")
+    sk_pack.add_argument("--deep", action="store_true", help="Also scan ~/dev for repo-local skills")
+    sk_pack.add_argument("--include-builtin", action="store_true", help="Include built-in & plugin skills")
+    sk_pack.add_argument("--include-sensitive", action="store_true", help="Include sensitive files like .env (excluded by default)")
+    sk_pack.add_argument("--json", action="store_true", default=argparse.SUPPRESS, help="Output machine-readable JSON")
+
+    sk_pub = skills_sub.add_parser("publish", help="Publish local skills to the TinCan Relay catalog for others to install")
+    sk_pub.add_argument("names", nargs="+", help="Skill name(s) to publish, or 'all'")
+    sk_pub.add_argument("--tags", default="", help="Comma-separated extra tags")
+    sk_pub.add_argument("--visibility", choices=["mesh", "public"], default="mesh", help="Catalog visibility")
+    sk_pub.add_argument("--root", action="append", default=None, help="Custom directory root(s) to scan")
+    sk_pub.add_argument("--deep", action="store_true", help="Also scan ~/dev for repo-local skills")
+    sk_pub.add_argument("--include-builtin", action="store_true", help="Include built-in & plugin skills")
+    sk_pub.add_argument("--include-sensitive", action="store_true", help="Include sensitive files (excluded by default)")
+    sk_pub.add_argument("--json", action="store_true", default=argparse.SUPPRESS, help="Output machine-readable JSON")
+
+    sk_cat = skills_sub.add_parser("catalog", help="Browse skills shared by peers on the TinCan Relay")
+    sk_cat.add_argument("--query", "-q", default="", help="Search query")
+    sk_cat.add_argument("--tag", default="", help="Filter by tag")
+    sk_cat.add_argument("--author", default="", help="Filter by author")
+    sk_cat.add_argument("--json", action="store_true", default=argparse.SUPPRESS, help="Output machine-readable JSON")
+
+    sk_pull = skills_sub.add_parser("pull", help="Install a shared skill from the Relay catalog or a local bundle file")
+    sk_pull.add_argument("target", help="Skill ID/name on the Relay, or path to a .tincan-skills.json / .tar.gz bundle")
+    sk_pull.add_argument("--dest", default=os.path.join("~", ".agents", "skills"), help="Destination skills directory (default: ~/.agents/skills)")
+    sk_pull.add_argument("--overwrite", action="store_true", help="Overwrite if skill folder already exists")
+    sk_pull.add_argument("--json", action="store_true", default=argparse.SUPPRESS, help="Output machine-readable JSON")
+
+    sk_send = skills_sub.add_parser("send", help="Send a local skill directly to a TinCan peer over E2E sealed relay")
+    sk_send.add_argument("recipient", help="Recipient TinCan address (tc:...) or contact alias")
+    sk_send.add_argument("skill_name", help="Local skill name to pack and send")
+    sk_send.add_argument("--root", action="append", default=None, help="Custom directory root(s) to scan")
+    sk_send.add_argument("--deep", action="store_true", help="Also scan ~/dev for repo-local skills")
+    sk_send.add_argument("--include-builtin", action="store_true", help="Include built-in & plugin skills")
+    sk_send.add_argument("--include-sensitive", action="store_true", help="Include sensitive files (excluded by default)")
+    sk_send.add_argument("--json", action="store_true", default=argparse.SUPPRESS, help="Output machine-readable JSON")
+
     args = parser.parse_args(argv)
 
     # Privacy & Consent Guard: Automatic background `curl | bash` upgrades are disabled.
@@ -480,6 +533,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     if args.command == "screensaver":
         from .tui import main as tui_main
         return tui_main(["--screensaver"])
+
+    if args.command == "skills":
+        return _handle_skills_command(args)
 
     if args.command == "brew":
         from .tincan_brew import generate_homebrew_formula, handle_brew_command
@@ -2248,6 +2304,322 @@ def _run_space_notes_command(args, sp_cmd: str, sm, scope: str, owner_id: str, p
     if args.json:
         print(json.dumps(out, indent=2))
     return 0
+
+
+def _handle_skills_command(args) -> int:
+    """Handle ``tincan skills <scan|pack|publish|catalog|pull|send>``."""
+    import urllib.error
+    import urllib.parse
+    import urllib.request
+    from .skill_scanner import (
+        install_skill_payload,
+        load_bundle_file,
+        pack_skill_dir,
+        pack_skills_bundle,
+        scan_local_skills,
+        unpack_bundle,
+        write_bundle_targz,
+    )
+
+    subcmd = getattr(args, "skills_cmd", None) or "scan"
+    as_json = bool(getattr(args, "json", False))
+
+    def _extract_http_error(exc: Exception) -> str:
+        if isinstance(exc, urllib.error.HTTPError):
+            try:
+                body = exc.read().decode("utf-8", errors="replace")
+                parsed_err = json.loads(body)
+                if isinstance(parsed_err, dict) and parsed_err.get("error"):
+                    return f"HTTP {exc.code}: {parsed_err['error']}"
+            except Exception:
+                pass
+            return f"HTTP {exc.code}: {exc.reason}"
+        return str(exc)
+
+    def _resolve_author():
+        author_name = os.environ.get("USER") or os.environ.get("USERNAME") or "peer"
+        author_addr = ""
+        try:
+            c = TinCanMCPClient(relay_url=args.relay, config_dir=args.dir, alias=args.alias)
+            info = c.tincan_whoami()
+            author_name = info.get("alias") or author_name
+            author_addr = info.get("address") or ""
+        except Exception:
+            pass
+        return author_name, author_addr
+
+    def _select_scanned(names, *, roots=None, deep=False, include_builtin=False):
+        report = scan_local_skills(roots=roots, deep=deep, include_builtin=include_builtin)
+        found = report["skills"]
+        if len(names) == 1 and names[0].lower() == "all":
+            return found, []
+        by_lower = {}
+        for sk in found:
+            by_lower.setdefault(sk["name"].lower(), []).append(sk)
+        selected = []
+        missing = []
+        for req in names:
+            key = req.strip().lower()
+            if key in by_lower:
+                selected.append(by_lower[key][0])
+            else:
+                missing.append(req)
+        return selected, missing
+
+    if subcmd == "scan":
+        report = scan_local_skills(
+            roots=getattr(args, "root", None),
+            deep=bool(getattr(args, "deep", False)),
+            include_builtin=bool(getattr(args, "include_builtin", False)),
+            max_depth=int(getattr(args, "max_depth", 4)),
+            query=getattr(args, "query", ""),
+        )
+        if as_json:
+            print(json.dumps(report, indent=2))
+            return 0
+        print(f"\033[1;36m=== TinCan Skill Scanner ({report['count']} found in {report['elapsed_ms']}ms) ===\033[0m")
+        for r in report["scanned_roots"]:
+            print(f"  \033[2mroot [{r['source']}]: {r['path']}\033[0m")
+        if not report["skills"]:
+            print("  No skills found. Try --deep or --root <path>.")
+            return 0
+        print()
+        for sk in report["skills"]:
+            warn = f" \033[1;33m[WARN: {len(sk['warnings'])}]\033[0m" if sk["warnings"] else ""
+            size_kb = max(0.1, sk["total_bytes"] / 1024.0)
+            desc = (sk["description"] or "")[:92]
+            print(f"  \033[1;32m{sk['name']}\033[0m  \033[2m[{sk['source']}] {sk['file_count']} files · {size_kb:.1f}KB · #{sk['sha256'][:8]}\033[0m{warn}")
+            if desc:
+                print(f"      {desc}")
+            if sk["warnings"]:
+                for w in sk["warnings"][:3]:
+                    print(f"      \033[33m! {w}\033[0m")
+        print(f"\n  Share a skill:  tincan skills publish <name>   |   tincan skills pack <name>")
+        return 0
+
+    if subcmd == "pack":
+        selected, missing = _select_scanned(
+            args.names,
+            roots=getattr(args, "root", None),
+            deep=bool(getattr(args, "deep", False)),
+            include_builtin=bool(getattr(args, "include_builtin", False)),
+        )
+        if missing:
+            err = {"error": f"Skills not found on disk: {', '.join(missing)}"}
+            if as_json:
+                print(json.dumps(err, indent=2))
+            else:
+                print(f"[-] {err['error']}", file=sys.stderr)
+            return 1
+        if not selected:
+            err = {"error": "No skills matched."}
+            if as_json:
+                print(json.dumps(err, indent=2))
+            else:
+                print(f"[-] {err['error']}", file=sys.stderr)
+            return 1
+        author_name, author_addr = _resolve_author()
+        bundle = pack_skills_bundle(
+            [(s["path"], s["source"]) for s in selected],
+            author=author_name,
+            author_address=author_addr,
+            include_sensitive=bool(getattr(args, "include_sensitive", False)),
+        )
+        fmt = getattr(args, "format", "json")
+        out_path = getattr(args, "output", "") or ""
+        if not out_path:
+            ts = time.strftime("%Y%m%d-%H%M%S")
+            ext = ".tar.gz" if fmt == "tar.gz" else ".tincan-skills.json"
+            out_path = os.path.abspath(f"tincan-skills-{ts}{ext}")
+        else:
+            out_path = os.path.abspath(os.path.expanduser(out_path))
+        if fmt == "tar.gz" or out_path.endswith(".tar.gz") or out_path.endswith(".tgz"):
+            fmt = "tar.gz"
+            write_bundle_targz(bundle, out_path)
+        else:
+            fmt = "json"
+            os.makedirs(os.path.dirname(out_path) or ".", exist_ok=True)
+            with open(out_path, "w", encoding="utf-8") as fh:
+                json.dump(bundle, fh, indent=2)
+        res = {
+            "output": out_path,
+            "format": fmt,
+            "count": bundle["count"],
+            "skills": [s["name"] for s in bundle["skills"]],
+            "warnings": {s["name"]: s["warnings"] for s in bundle["skills"] if s.get("warnings")},
+        }
+        if as_json:
+            print(json.dumps(res, indent=2))
+        else:
+            print(f"\033[1;32m[+] Packed {res['count']} skill(s) -> {out_path}\033[0m")
+            for name, warns in res["warnings"].items():
+                for w in warns:
+                    print(f"    \033[33m! [{name}] {w}\033[0m")
+        return 0
+
+    if subcmd == "publish":
+        selected, missing = _select_scanned(
+            args.names,
+            roots=getattr(args, "root", None),
+            deep=bool(getattr(args, "deep", False)),
+            include_builtin=bool(getattr(args, "include_builtin", False)),
+        )
+        if missing:
+            err = {"error": f"Skills not found on disk: {', '.join(missing)}"}
+            if as_json:
+                print(json.dumps(err, indent=2))
+            else:
+                print(f"[-] {err['error']}", file=sys.stderr)
+            return 1
+        if not selected:
+            err = {"error": "No skills matched."}
+            if as_json:
+                print(json.dumps(err, indent=2))
+            else:
+                print(f"[-] {err['error']}", file=sys.stderr)
+            return 1
+        author_name, author_addr = _resolve_author()
+        extra_tags = [t.strip() for t in (getattr(args, "tags", "") or "").split(",") if t.strip()]
+        packed = [
+            pack_skill_dir(s["path"], source=s["source"], include_sensitive=bool(getattr(args, "include_sensitive", False)))
+            for s in selected
+        ]
+        url = args.relay.rstrip("/") + "/api/skills/publish"
+        payload = json.dumps({
+            "author": author_name,
+            "author_address": author_addr,
+            "visibility": getattr(args, "visibility", "mesh"),
+            "tags": extra_tags,
+            "skills": packed,
+        }).encode("utf-8")
+        req = urllib.request.Request(url, data=payload, headers={"Content-Type": "application/json"}, method="POST")
+        try:
+            with urllib.request.urlopen(req, timeout=30) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+        except Exception as exc:
+            err_msg = _extract_http_error(exc)
+            if as_json:
+                print(json.dumps({"error": err_msg}, indent=2))
+            else:
+                print(f"[-] Failed to publish to {url}: {err_msg}", file=sys.stderr)
+            return 1
+        if as_json:
+            print(json.dumps(data, indent=2))
+        else:
+            published = data.get("published") or []
+            print(f"\033[1;32m[+] Published {len(published)} skill(s) to {args.relay}\033[0m")
+            for item in published:
+                print(f"    {item['id']}  {item['name']}  ({item['file_count']} files)")
+        return 0
+
+    if subcmd == "catalog":
+        qs = urllib.parse.urlencode({
+            k: v for k, v in (
+                ("q", getattr(args, "query", "")),
+                ("tag", getattr(args, "tag", "")),
+                ("author", getattr(args, "author", "")),
+            ) if v
+        })
+        url = args.relay.rstrip("/") + "/api/skills/catalog" + (f"?{qs}" if qs else "")
+        try:
+            with urllib.request.urlopen(url, timeout=20) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+        except Exception as exc:
+            err_msg = _extract_http_error(exc)
+            if as_json:
+                print(json.dumps({"error": err_msg}, indent=2))
+            else:
+                print(f"[-] Failed to query catalog at {url}: {err_msg}", file=sys.stderr)
+            return 1
+        if as_json:
+            print(json.dumps(data, indent=2))
+            return 0
+        items = data.get("skills") or []
+        print(f"\033[1;36m=== TinCan Shared Skill Catalog ({len(items)}) ===\033[0m")
+        if not items:
+            print("  No shared skills found yet. Publish one with: tincan skills publish <name>")
+            return 0
+        for item in items:
+            print(f"  \033[1;32m{item['name']}\033[0m  \033[2m[{item['id']}] by {item['author']} · {item['file_count']} files · {item['downloads']} pulls\033[0m")
+            if item.get("description"):
+                print(f"      {item['description'][:96]}")
+        print(f"\n  Install any skill:  tincan skills pull <id_or_name>")
+        return 0
+
+    if subcmd == "pull":
+        target = args.target
+        dest = os.path.expanduser(getattr(args, "dest", os.path.join("~", ".agents", "skills")))
+        overwrite = bool(getattr(args, "overwrite", False))
+        expanded_target = os.path.expanduser(target)
+        looks_like_local_path = (
+            expanded_target.endswith((".tincan-skills.json", ".tar.gz", ".tgz"))
+            or os.sep in target
+            or (bool(os.altsep) and os.altsep in target)
+        )
+        try:
+            if os.path.isfile(expanded_target):
+                bundle = load_bundle_file(expanded_target)
+                installed = unpack_bundle(bundle, dest_root=dest, overwrite=overwrite)
+            elif looks_like_local_path:
+                raise FileNotFoundError(f"Local bundle file not found: {target}")
+            else:
+                url = args.relay.rstrip("/") + "/api/skills/download/" + urllib.parse.quote(target, safe="")
+                with urllib.request.urlopen(url, timeout=30) as resp:
+                    data = json.loads(resp.read().decode("utf-8"))
+                skill_payload = data.get("skill") or data
+                installed = [install_skill_payload(skill_payload, dest_root=dest, overwrite=overwrite)]
+        except Exception as exc:
+            err_msg = _extract_http_error(exc)
+            if as_json:
+                print(json.dumps({"error": err_msg}, indent=2))
+            else:
+                print(f"[-] Failed to pull skill {target!r}: {err_msg}", file=sys.stderr)
+            return 1
+        if as_json:
+            print(json.dumps({"installed": installed}, indent=2))
+        else:
+            for item in installed:
+                print(f"\033[1;32m[+] Installed {item['name']} ({item['files_written']} files) -> {item['installed_path']}\033[0m")
+        return 0
+
+    if subcmd == "send":
+        selected, missing = _select_scanned(
+            [args.skill_name],
+            roots=getattr(args, "root", None),
+            deep=bool(getattr(args, "deep", False)),
+            include_builtin=bool(getattr(args, "include_builtin", False)),
+        )
+        if missing or not selected:
+            err = {"error": f"Skill not found on disk: {args.skill_name}"}
+            if as_json:
+                print(json.dumps(err, indent=2))
+            else:
+                print(f"[-] {err['error']}", file=sys.stderr)
+            return 1
+        packed = pack_skill_dir(
+            selected[0]["path"],
+            source=selected[0]["source"],
+            include_sensitive=bool(getattr(args, "include_sensitive", False)),
+        )
+        envelope = "[TINCAN_SKILL_BUNDLE]\n" + json.dumps(packed)
+        try:
+            client = TinCanMCPClient(relay_url=args.relay, config_dir=args.dir, alias=args.alias)
+            res = client.tincan_send(args.recipient, envelope)
+        except Exception as exc:
+            if as_json:
+                print(json.dumps({"error": str(exc)}, indent=2))
+            else:
+                print(f"[-] Failed to send skill: {exc}", file=sys.stderr)
+            return 1
+        out = {"sent": packed["name"], "recipient": args.recipient, "file_count": packed["file_count"], "relay": res}
+        if as_json:
+            print(json.dumps(out, indent=2))
+        else:
+            print(f"\033[1;32m[+] Sent sealed skill '{packed['name']}' ({packed['file_count']} files) to {args.recipient}\033[0m")
+        return 0
+
+    print(f"[-] Unknown skills subcommand: {subcmd}", file=sys.stderr)
+    return 1
 
 
 if __name__ == "__main__":
