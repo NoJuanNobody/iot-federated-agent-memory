@@ -184,13 +184,12 @@ ZEN_HEAD = r"""
       right: 0;
       bottom: 0;
       height: 28px;
-      z-index: 46;
+      z-index: 9499;
       background: transparent;
       cursor: pointer;
       pointer-events: auto;
     }
     body.zen-dock-open #zenBottomHotzone,
-    body.zen-working #zenBottomHotzone,
     body.zen-launcher #zenBottomHotzone {
       pointer-events: none;
     }
@@ -200,7 +199,7 @@ ZEN_HEAD = r"""
       right: auto;
       bottom: max(0.75rem, env(safe-area-inset-bottom));
       transform: translateX(-50%);
-      z-index: 55;
+      z-index: 9500;
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -208,14 +207,15 @@ ZEN_HEAD = r"""
       pointer-events: none;
       overflow: visible;
     }
-    body.zen-working #zenActions,
     body.zen-launcher #zenActions {
+      opacity: 0;
+      pointer-events: none;
       transform: translate(-50%, 6px);
     }
 
     #zenDockShell {
       position: relative;
-      z-index: 56;
+      z-index: 9501;
       overflow: visible;
       background: rgba(244, 248, 240, 0.90);
       backdrop-filter: blur(18px) saturate(1.15);
@@ -333,6 +333,22 @@ ZEN_HEAD = r"""
     #zenQuick button:hover .zd-badge-dot,
     #zenQuick button:focus-visible .zd-badge-dot {
       border-color: #111111;
+    }
+    #zenQuick button.zd-active::after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      bottom: -6px;
+      width: 5px;
+      height: 5px;
+      border-radius: 9999px;
+      transform: translateX(-50%);
+      background: #111111;
+      pointer-events: none;
+    }
+    html[data-theme="dark"] #zenQuick button.zd-active::after,
+    body.tc-dark #zenQuick button.zd-active::after {
+      background: #d0703f;
     }
 
     #zenDockTrigger {
@@ -656,7 +672,7 @@ ZEN_BODY = r"""
 
   <div id="zenBottomHotzone" aria-hidden="true"></div>
 
-  <div id="zenActions" class="zen-chrome zen-feed-only">
+  <div id="zenActions" class="zen-chrome">
     <div id="zenDockShell">
       <nav id="zenQuick" aria-label="Quick launch">
         <button class="zen-btn" type="button" data-tool="win-terminal" aria-label="Terminal">
@@ -844,6 +860,13 @@ ZEN_BODY = r"""
       function syncWorking() {
         const working = anyWindowOpen();
         body.classList.toggle('zen-working', working);
+        document.querySelectorAll('#zenQuick button[data-tool]').forEach((btn) => {
+          const tid = btn.dataset.tool;
+          if (!tid || tid === 'all') return;
+          const w = $(tid);
+          const isOpen = !!w && w.style.display !== 'none' && !w.classList.contains('hidden') && !w.classList.contains('minimized');
+          btn.classList.toggle('zd-active', isOpen);
+        });
         if (working) {
           video.pause();
         } else if (!body.classList.contains('zen-launcher')) {
@@ -1557,7 +1580,7 @@ ZEN_BODY = r"""
         dockQuick.addEventListener('mouseleave', resetDockMagnification);
       }
       window.addEventListener('mousemove', (e) => {
-        if (!finePointerQuery.matches || !feedHasFocus()) return;
+        if (!finePointerQuery.matches || body.classList.contains('zen-launcher') || gateOpen()) return;
         if (window.innerHeight - e.clientY <= 32) {
           if (Date.now() < edgeRevealCooldownUntil) return;
           cancelDockAutoHide();
