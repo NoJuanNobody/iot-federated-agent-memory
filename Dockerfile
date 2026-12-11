@@ -8,9 +8,9 @@
 # Xcode / iOS tooling (xcodebuild, simctl, Swift-for-iOS) only runs on macOS
 # and is intentionally not attempted here.
 
-ARG PYTHON_IMAGE=python:3.11-slim-trixie
-ARG NODE_IMAGE=node:26.13.1-trixie-slim
-ARG RUST_IMAGE=rust:1.100.0-slim-trixie
+ARG PYTHON_IMAGE=public.ecr.aws/docker/library/python:3.11-slim-trixie
+ARG NODE_IMAGE=public.ecr.aws/docker/library/node:26.13.1-trixie-slim
+ARG RUST_IMAGE=public.ecr.aws/docker/library/rust:1.100.0-slim-trixie
 ARG HOMEBREW_VERSION=7.0.13
 
 # ---- toolchain sources (cached as separate layers) --------------------------
