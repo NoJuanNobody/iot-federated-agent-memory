@@ -1117,14 +1117,35 @@ def _node_studio_css() -> str:
     padding-top: 4px;
     border-top: 1px solid rgba(17, 17, 17, 0.12);
   }
-  .ns-skill-palette-list {
+  .ns-skills-section {
+    flex: 1 1 auto;
+    min-height: 260px;
     display: flex;
     flex-direction: column;
-    gap: 5px;
-    max-height: 250px;
+  }
+  #nsLibSec-templates:not(.hidden) {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  #nsSkillPaletteSearch {
+    flex: 0 0 auto;
+    margin-bottom: 0;
+  }
+  .ns-skill-palette-list {
+    flex: 1 1 auto;
+    min-height: 180px;
+    max-height: none;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
     overflow-y: auto;
+    padding-right: 4px;
   }
   .ns-skill-row {
+    flex: 0 0 auto;
     width: 100%;
     text-align: left;
     padding: 7px 9px;
@@ -1155,9 +1176,10 @@ def _node_studio_css() -> str:
     text-overflow: ellipsis;
   }
   .ns-skill-palette-foot {
+    flex: 0 0 auto;
     display: flex;
     gap: 6px;
-    margin-top: 6px;
+    margin-top: 2px;
   }
   .ns-blast-kv {
     display: flex;
@@ -12084,7 +12106,7 @@ def _render_studio_stage_markup(active_view: str) -> str:
 
       <div class="ns-sec-div"></div>
 
-      <div>
+      <div class="ns-skills-section">
         <button type="button" class="ns-sec-header" onclick="window.TinCanNodeStudio.toggleLibSection('templates')">
           <span class="ns-sec-header-lead"><span>Skills Palette</span><span id="nsLibSkillsCount" class="ns-sec-count">0</span></span>
           <span>▾</span>
