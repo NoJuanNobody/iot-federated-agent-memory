@@ -960,6 +960,294 @@ def _node_studio_css() -> str:
     overflow: hidden;
   }
   .ns-left-drawer.hidden { display: none; }
+
+  /* Right-Center Draggable FloatingPill <-> Blast Radius & Node Inspector Drawer */
+  .ns-right-pill-wrap {
+    position: absolute;
+    z-index: 50;
+    right: 10px;
+    top: calc(50% - 75px);
+    cursor: grab;
+  }
+  .ns-right-pill-wrap.hidden { display: none; }
+  .ns-right-pill {
+    width: 48px;
+    background: rgba(244, 248, 240, 0.95);
+    backdrop-filter: blur(8px);
+    border: var(--ns-hair);
+    border-radius: 12px;
+    box-shadow: var(--ns-shadow);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 12px 0;
+    gap: 12px;
+  }
+  .ns-right-drawer {
+    position: absolute;
+    right: 16px;
+    top: 16px;
+    bottom: 16px;
+    width: 364px;
+    max-width: calc(100% - 32px);
+    z-index: 50;
+    display: flex;
+    flex-direction: column;
+    background: rgba(244, 248, 240, 0.96);
+    backdrop-filter: blur(12px);
+    border: var(--ns-hair);
+    border-radius: 16px;
+    box-shadow: var(--ns-shadow);
+    overflow: hidden;
+  }
+  .ns-right-drawer.hidden { display: none; }
+
+  /* Merged Skill Graph Loop HUD, Nodes, Palette, Blast Radius & Inspector */
+  .ns-sgl-hud-row {
+    margin-top: 6px;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+  }
+  .ns-hud-select {
+    font-family: var(--ns-mono);
+    font-size: 11px;
+    font-weight: 600;
+    padding: 4px 8px;
+    border-radius: 8px;
+    border: var(--ns-hair-soft);
+    background: rgba(244, 248, 240, 0.94);
+    color: var(--ns-ink);
+    cursor: pointer;
+    max-width: 170px;
+  }
+  .ns-edge-path--cyclic {
+    stroke: #d97706 !important;
+    stroke-dasharray: 6 4;
+    stroke-width: 2.2px !important;
+  }
+  .ns-edge-path--cached {
+    stroke: #16a34a !important;
+  }
+  .ns-sgl-card {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+    padding: 10px 12px;
+    gap: 6px;
+    background: var(--ns-paper);
+    color: var(--ns-ink);
+    box-sizing: border-box;
+    overflow: hidden;
+  }
+  .ns-sgl-card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .ns-sgl-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 7px;
+    border-radius: 999px;
+    border: 1px solid rgba(17, 17, 17, 0.25);
+    font-family: var(--ns-mono);
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    background: var(--ns-bg);
+    color: var(--ns-ink);
+  }
+  .ns-sgl-badge--ink { background: var(--ns-ink); color: var(--ns-paper); border-color: var(--ns-ink); }
+  .ns-sgl-badge--green { background: rgba(22, 163, 74, 0.14); color: #15803d; border-color: #16a34a; }
+  .ns-sgl-badge--amber { background: rgba(217, 119, 6, 0.14); color: #b45309; border-color: #d97706; }
+  .ns-sgl-badge--danger { background: rgba(220, 38, 38, 0.12); color: #b91c1c; border-color: #dc2626; }
+  .ns-sgl-card-title {
+    font-family: var(--ns-mono);
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--ns-ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .ns-sgl-card-desc {
+    font-size: 11px;
+    line-height: 1.38;
+    color: var(--ns-faint);
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    flex: 1 1 auto;
+  }
+  .ns-sgl-card-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding-top: 4px;
+    border-top: 1px solid rgba(17, 17, 17, 0.12);
+  }
+  .ns-skill-palette-list {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    max-height: 250px;
+    overflow-y: auto;
+  }
+  .ns-skill-row {
+    width: 100%;
+    text-align: left;
+    padding: 7px 9px;
+    border-radius: 9px;
+    border: var(--ns-hair-soft);
+    background: var(--ns-paper);
+    color: var(--ns-ink);
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .ns-skill-row:hover { border-color: var(--ns-ink); }
+  .ns-skill-row-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    font-family: var(--ns-mono);
+    font-size: 11px;
+    font-weight: 700;
+  }
+  .ns-skill-row-desc {
+    font-size: 10.5px;
+    color: var(--ns-faint);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .ns-skill-palette-foot {
+    display: flex;
+    gap: 6px;
+    margin-top: 6px;
+  }
+  .ns-blast-kv {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    font-family: var(--ns-mono);
+    font-size: 11px;
+  }
+  .ns-blast-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .ns-blast-key { color: var(--ns-faint); }
+  .ns-blast-val { font-weight: 700; color: var(--ns-ink); }
+  .ns-budget-track {
+    width: 100%;
+    height: 6px;
+    border-radius: 999px;
+    background: rgba(17, 17, 17, 0.12);
+    overflow: hidden;
+    margin: 6px 0;
+  }
+  .ns-budget-fill {
+    height: 100%;
+    background: var(--ns-ink);
+    border-radius: 999px;
+    transition: width 0.2s ease;
+  }
+  .ns-blast-actions {
+    display: flex;
+    gap: 6px;
+    margin-top: 8px;
+  }
+  .ns-hitl-box {
+    margin-top: 8px;
+    padding: 8px 10px;
+    border-radius: 10px;
+    border: 1.5px solid #d97706;
+    background: rgba(217, 119, 6, 0.08);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-family: var(--ns-mono);
+    font-size: 10.5px;
+  }
+  .ns-insp-type-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 7px 10px;
+    border-radius: 9px;
+    border: var(--ns-hair);
+    background: var(--ns-ink);
+    color: var(--ns-paper);
+    font-family: var(--ns-mono);
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+  .ns-insp-type-banner--text { background: #14532d; color: #f0fdf4; border-color: #16a34a; }
+  .ns-insp-type-banner--skill { background: #111111; color: #e8f5e9; border-color: #111111; }
+  .ns-insp-title {
+    font-family: var(--ns-mono);
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--ns-ink);
+    margin-top: 6px;
+    word-break: break-word;
+  }
+  .ns-insp-sub {
+    font-family: var(--ns-mono);
+    font-size: 10px;
+    color: var(--ns-faint);
+    margin-bottom: 6px;
+  }
+  .ns-insp-textarea {
+    width: 100%;
+    min-height: 130px;
+    max-height: 240px;
+    padding: 8px 10px;
+    border-radius: 9px;
+    border: 1.5px solid #16a34a;
+    background: var(--ns-paper);
+    color: var(--ns-ink);
+    font-family: var(--ns-mono);
+    font-size: 11.5px;
+    line-height: 1.45;
+    resize: vertical;
+    box-sizing: border-box;
+  }
+  .ns-insp-skill-reader {
+    width: 100%;
+    max-height: 290px;
+    overflow-y: auto;
+    padding: 10px;
+    border-radius: 9px;
+    border: var(--ns-hair-soft);
+    background: var(--ns-paper);
+    color: var(--ns-ink);
+    font-family: var(--ns-mono);
+    font-size: 10.5px;
+    line-height: 1.48;
+    white-space: pre-wrap;
+    word-break: break-word;
+    box-sizing: border-box;
+  }
+  .ns-insp-meta-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin: 6px 0;
+  }
   .ns-drawer-head {
     display: flex;
     align-items: center;
@@ -2244,14 +2532,34 @@ def _node_studio_css() -> str:
     border-color: #ffffff !important;
   }
 
-  /* Lumina Library Drawer (#0e0e0e) */
+  /* Lumina Library & Right Blast/Inspector Drawers (#0e0e0e) */
   html[data-theme="dark"] .ns-left-drawer,
   body.tc-dark .ns-left-drawer,
   html[data-theme="dark"] #nsLeftDrawer,
-  body.tc-dark #nsLeftDrawer {
+  body.tc-dark #nsLeftDrawer,
+  html[data-theme="dark"] .ns-right-drawer,
+  body.tc-dark .ns-right-drawer,
+  html[data-theme="dark"] #nsRightDrawer,
+  body.tc-dark #nsRightDrawer,
+  html[data-theme="dark"] .ns-right-pill,
+  body.tc-dark .ns-right-pill {
     background: #0e0e0e !important;
     border: 1px solid #2e2e2e !important;
     color: #f5f5f5 !important;
+  }
+  html[data-theme="dark"] .ns-sgl-card,
+  body.tc-dark .ns-sgl-card,
+  html[data-theme="dark"] .ns-skill-row,
+  body.tc-dark .ns-skill-row,
+  html[data-theme="dark"] .ns-insp-skill-reader,
+  body.tc-dark .ns-insp-skill-reader,
+  html[data-theme="dark"] .ns-insp-textarea,
+  body.tc-dark .ns-insp-textarea,
+  html[data-theme="dark"] .ns-hud-select,
+  body.tc-dark .ns-hud-select {
+    background: #141414;
+    border-color: #2e2e2e;
+    color: #f5f5f5;
   }
   html[data-theme="dark"] .ns-drawer-head,
   body.tc-dark .ns-drawer-head,
@@ -3637,13 +3945,23 @@ def _node_studio_js(initial_view: str) -> str:
     metaHeld: false,
     isShortcutsPinned: false,
     isLeftCollapsed: true,
+    isRightCollapsed: true,
+    rightSections: { blast: true, inspector: true },
+    sglSkills: [],
+    sglSkillBodies: {},
+    sglGraphs: [],
+    sglActiveGraphId: null,
+    sglPlan: null,
+    sglRun: null,
+    spaceAssets: [],
+    skillFilter: "",
     isTerminalOpen: false,
     pillPos: { x: 10, y: 240 },
     isDraggingPill: false,
     pillOffset: { x: 0, y: 0 },
     dragRefIndex: null,
     openFilterNodeId: null,
-    sections: { references: true, assets: true, templates: false },
+    sections: { references: true, assets: true, templates: true },
     libRefs: [],
     templates: TEMPLATES.slice(),
     nodeSeq: 0,
@@ -4537,8 +4855,11 @@ def _node_studio_js(initial_view: str) -> str:
       const tx = tgt.x + (tgt.width || 256) / 2 + 2000;
       const ty = tgt.y + 2000;
       const cy = Math.max(40, Math.abs(ty - sy) * 0.5);
+      const edgeCls = "ns-edge-path" +
+        (edge.kind === "cyclic" || edge.cyclic ? " ns-edge-path--cyclic" : "") +
+        (edge.cached ? " ns-edge-path--cached" : "");
       paths.push(
-        '<path class="ns-edge-path" d="M ' + sx + " " + sy +
+        '<path class="' + edgeCls + '" d="M ' + sx + " " + sy +
         " C " + sx + " " + (sy + cy) + ", " + tx + " " + (ty - cy) + ", " + tx + " " + ty + '"/>'
       );
     });
@@ -5107,6 +5428,7 @@ def _node_studio_js(initial_view: str) -> str:
       else if (mStatus === "video") { w = node.width || 320; h = node.height || 250; }
       else if (mStatus === "mesh3d") { w = node.width || 320; h = node.height || 326; }
       else if (mStatus === "omni") { w = node.width || 320; h = node.height || 198; }
+      else if (mStatus === "sgl") { w = node.width || 276; h = node.height || 156; }
       node.width = w;
       node.height = h;
 
@@ -5116,6 +5438,8 @@ def _node_studio_js(initial_view: str) -> str:
           '<div class="ns-living-cube-wrap">' +
           '<div class="ns-living-cube"><div class="ns-living-ring"><div class="ns-living-core"></div></div></div>' +
           '<div class="ns-living-label">Generating...</div></div>';
+      } else if (mStatus === "sgl") {
+        inner = renderSglCardInner(node);
       } else if (mStatus === "omni") {
         inner = renderOmniCardInner(node);
       } else if (mStatus === "text" || mStatus === "message") {
@@ -5206,6 +5530,7 @@ def _node_studio_js(initial_view: str) -> str:
     mountAllMeshPreviews();
     mountAllAudioWaveforms();
     updateUndoRedoButtons();
+    renderNodeInspector();
     if (!state._suppressAutoSave && state.nodes.length > 0) {
       scheduleAutoSave();
     }
@@ -8625,6 +8950,610 @@ def _node_studio_js(initial_view: str) -> str:
     if (drawer) drawer.classList.toggle("hidden", state.isLeftCollapsed);
   }
 
+  function toggleRightPanel(expand) {
+    state.isRightCollapsed = expand !== undefined ? !expand : !state.isRightCollapsed;
+    const pill = $("nsRightPillWrap");
+    const drawer = $("nsRightDrawer");
+    if (pill) pill.classList.toggle("hidden", !state.isRightCollapsed);
+    if (drawer) drawer.classList.toggle("hidden", state.isRightCollapsed);
+    if (!state.isRightCollapsed) {
+      renderRightBlastPanel();
+      renderNodeInspector();
+    }
+  }
+
+  function toggleRightSection(key) {
+    state.rightSections[key] = !state.rightSections[key];
+    const sec = $("nsRightSec-" + key);
+    if (sec) sec.classList.toggle("hidden", !state.rightSections[key]);
+  }
+
+  function renderSglCardInner(node) {
+    const nid = escapeHtml(node.id);
+    const meta = node.metadata || {};
+    const kind = String(meta.sglKind || node.type || "skill").toUpperCase();
+    const skillName = String(meta.skillName || "").trim();
+    const risk = String(meta.risk || "SAFE").toUpperCase();
+    const status = String(meta.sglStatus || "READY").toUpperCase();
+    const riskCls = risk === "GATED" ? "ns-sgl-badge--danger" : (risk === "REVIEW" ? "ns-sgl-badge--amber" : "ns-sgl-badge--green");
+    const kindCls = kind === "HITL_GATE" ? "ns-sgl-badge--ink" : (kind === "REPAIR" ? "ns-sgl-badge--amber" : "");
+    const statusCls = status === "CACHE HIT" || status === "DONE" ? "ns-sgl-badge--green" : (status === "PAUSED HITL" || status === "DIRTY" ? "ns-sgl-badge--amber" : "");
+    const desc = (node.content && node.content.text) || meta.description || (skillName ? ("SKILL: " + skillName) : ("Control node (" + kind + ")"));
+    return (
+      '<div class="ns-sgl-card">' +
+      '<div class="ns-sgl-card-head">' +
+      '<span class="ns-sgl-badge ' + kindCls + '">' + escapeHtml(kind.replace("_", " ")) + '</span>' +
+      (skillName ? '<span class="ns-sgl-badge ' + riskCls + '">' + escapeHtml(risk) + '</span>' : '<span class="ns-sgl-badge ' + statusCls + '">' + escapeHtml(status) + '</span>') +
+      '</div>' +
+      '<div class="ns-sgl-card-title" title="' + escapeHtml(node.label || node.id) + '">' + escapeHtml(node.label || node.id) + '</div>' +
+      '<div class="ns-sgl-card-desc">' + escapeHtml(desc) + '</div>' +
+      '<div class="ns-sgl-card-foot" onmousedown="event.stopPropagation()">' +
+      '<span class="ns-sgl-badge ' + statusCls + '">' + escapeHtml(status) + '</span>' +
+      '<button type="button" class="ns-card-action-btn is-primary" onclick="event.stopPropagation();window.TinCanNodeStudio.inspectNode(\'' + nid + '\')">' +
+      (skillName ? 'Read Skill' : 'Inspect') + '</button>' +
+      '</div></div>'
+    );
+  }
+
+  async function loadSpaceAssets() {
+    if (typeof fetch !== "function") return;
+    try {
+      const tgt = _resolveSpaceTarget();
+      const qs = "scope=" + encodeURIComponent(tgt.scope) + "&owner_id=" + encodeURIComponent(tgt.owner_id);
+      const res = await fetch("/api/space/assets?" + qs);
+      if (res && res.ok) {
+        const data = await res.json();
+        if (data && Array.isArray(data.assets)) {
+          state.spaceAssets = data.assets;
+        }
+      }
+    } catch (_e) {}
+    renderSpaceAssetsGrid();
+  }
+
+  function renderSpaceAssetsGrid() {
+    const grid = $("nsLibAssetGrid");
+    const countEl = $("nsLibAssetCount");
+    const pillCount = $("nsPillCount");
+    if (!grid) return;
+
+    // Combine real generated assets from the Space + any generated nodes in the current session
+    const combined = [];
+    const seen = {};
+    (state.spaceAssets || []).forEach((a) => {
+      if (!a || !a.id || seen[a.id]) return;
+      seen[a.id] = true;
+      combined.push(a);
+    });
+    (state.nodes || []).forEach((n) => {
+      if (!n || !n.content) return;
+      const url = n.content.imageUrl || n.content.videoUrl || n.content.audioUrl || n.content.meshUrl || n.content.spzUrl;
+      if (!url) return;
+      const aid = "sess-" + n.id;
+      if (seen[aid]) return;
+      seen[aid] = true;
+      combined.push({
+        id: aid,
+        name: n.label || n.id,
+        tag: (n.morphingStatus || n.type || "ASSET").toUpperCase(),
+        kind: n.morphingStatus || "image",
+        url: url,
+        from_space: true
+      });
+    });
+
+    const list = combined.length > 0 ? combined : (typeof ASSETS !== "undefined" ? ASSETS : []);
+    if (countEl) countEl.textContent = String(list.length);
+    if (pillCount) pillCount.textContent = String(list.length + (state.sglSkills ? state.sglSkills.length : 0));
+
+    grid.innerHTML = list.map((a) => {
+      const name = escapeHtml(a.name || "Asset");
+      const tag = escapeHtml(a.tag || "SPACE");
+      const isSpace = !!a.from_space;
+      const fn = isSpace
+        ? ("window.TinCanNodeStudio.addSpaceAssetNode('" + escapeHtml(a.id) + "')")
+        : ("window.TinCanNodeStudio.addAssetNode('" + escapeHtml(a.id) + "')");
+      const thumb = (a.kind === "image" && a.url)
+        ? ('<img src="' + escapeHtml(a.url) + '" alt="' + name + '" style="width:100%;height:100%;object-fit:cover;border-radius:6px;">')
+        : (a.thumb ? ('<span class="ns-asset-thumb-txt">' + escapeHtml(a.thumb) + '</span>') : '<span class="ns-asset-thumb-txt">' + tag + '</span>');
+      return (
+        '<button type="button" class="ns-asset-card" data-asset-name="' + name + '" onclick="' + fn + '">' +
+        '<div class="ns-asset-thumb">' + thumb + '</div>' +
+        '<div class="ns-asset-name">' + name + '</div>' +
+        '<div class="ns-asset-tag">' + (isSpace ? "SPACE · " : "") + tag + '</div>' +
+        '</button>'
+      );
+    }).join("");
+  }
+
+  function addSpaceAssetNode(assetId) {
+    const asset = (state.spaceAssets || []).find((a) => a.id === assetId);
+    if (!asset) return;
+    pushHistory("Add Space Asset");
+    const pos = _nextSpawnPos();
+    const isImg = asset.kind === "image";
+    const isVid = asset.kind === "video";
+    const isAud = asset.kind === "audio";
+    const isMesh = asset.kind === "mesh3d" || asset.kind === "splat";
+    const newId = "sp-asset-" + Date.now().toString(36);
+    const content = isImg ? { imageUrl: asset.url } :
+      (isVid ? { videoUrl: asset.url } :
+      (isAud ? { audioUrl: asset.url } :
+      (isMesh ? { meshUrl: asset.url, text: asset.name + " (" + asset.tag + ") from TinCan Space" } : { text: asset.name })));
+    state.nodes.push({
+      id: newId,
+      type: asset.kind || "asset",
+      label: asset.name,
+      x: pos.x,
+      y: pos.y,
+      morphingStatus: isImg ? "image" : (isVid ? "video" : (isAud ? "audio" : (isMesh ? "mesh3d" : "text"))),
+      width: 280,
+      height: isImg ? 256 : 190,
+      aspectLocked: false,
+      content: content,
+      metadata: { prompt: asset.name, model: "TinCan Space (" + asset.tag + ")", vfsPath: asset.path || "" },
+      filters: {}
+    });
+    state.selectedIds = [newId];
+    renderNodes();
+  }
+
+  async function loadSkillsPalette() {
+    if (typeof fetch !== "function") return;
+    try {
+      const res = await fetch("/api/skills");
+      if (res && res.ok) {
+        const data = await res.json();
+        if (data && Array.isArray(data.skills)) {
+          state.sglSkills = data.skills;
+        }
+      }
+    } catch (_e) {}
+    renderSkillsPalette();
+  }
+
+  function filterSkillsPalette(q) {
+    state.skillFilter = String(q || "");
+    renderSkillsPalette();
+  }
+
+  function renderSkillsPalette() {
+    const listEl = $("nsLibTemplateList");
+    const countEl = $("nsLibSkillsCount");
+    const pillCount = $("nsPillCount");
+    if (!listEl) return;
+    const q = (state.skillFilter || "").trim().toLowerCase();
+    const all = state.sglSkills || [];
+    const filtered = q
+      ? all.filter((sk) => (
+          String(sk.name || "").toLowerCase().indexOf(q) !== -1 ||
+          String(sk.description || "").toLowerCase().indexOf(q) !== -1
+        ))
+      : all;
+    if (countEl) countEl.textContent = String(all.length);
+    if (pillCount) pillCount.textContent = String((state.spaceAssets ? state.spaceAssets.length : 0) + all.length);
+
+    if (filtered.length === 0) {
+      listEl.innerHTML = '<div class="ns-skill-row-desc" style="padding:6px;">' +
+        (all.length === 0 ? 'No skills in Space yet. Run `tincan skills import-drive --remote`.' : 'No skills match filter.') +
+        '</div>';
+      return;
+    }
+    listEl.innerHTML = filtered.map((sk) => {
+      const sname = escapeHtml(sk.name || "skill");
+      const desc = escapeHtml(sk.description || "Skill from TinCan Space");
+      const risk = String(sk.risk || "SAFE").toUpperCase();
+      const rCls = risk === "GATED" ? "ns-sgl-badge--danger" : (risk === "REVIEW" ? "ns-sgl-badge--amber" : "ns-sgl-badge--green");
+      return (
+        '<button type="button" class="ns-skill-row" onclick="window.TinCanNodeStudio.addSkillNodeFromPalette(\'' + sname + '\')">' +
+        '<div class="ns-skill-row-head"><span>' + sname + '</span><span class="ns-sgl-badge ' + rCls + '">' + escapeHtml(risk) + '</span></div>' +
+        '<div class="ns-skill-row-desc">' + desc + '</div>' +
+        '</button>'
+      );
+    }).join("");
+  }
+
+  function addSkillNodeFromPalette(skillName) {
+    const sk = (state.sglSkills || []).find((s) => s.name === skillName) || { name: skillName, description: "Skill node", risk: "SAFE", trust: "UNVERIFIED" };
+    pushHistory("Add Skill Node");
+    const pos = _nextSpawnPos();
+    const nid = "skill-" + Date.now().toString(36);
+    state.nodes.push({
+      id: nid,
+      type: "skill",
+      label: sk.name,
+      x: pos.x,
+      y: pos.y,
+      morphingStatus: "sgl",
+      width: 276,
+      height: 156,
+      aspectLocked: false,
+      content: { text: sk.description || ("Skill: " + sk.name) },
+      metadata: {
+        sglKind: "skill",
+        skillName: sk.name,
+        description: sk.description || "",
+        risk: sk.risk || "SAFE",
+        trust: sk.trust || "UNVERIFIED",
+        auditFlags: sk.audit_flags || [],
+        sha256: sk.sha256 || "",
+        sglStatus: "READY"
+      },
+      filters: {}
+    });
+    state.selectedIds = [nid];
+    renderNodes();
+    inspectNode(nid);
+  }
+
+  function syncSkillsHint() {
+    showToast("To sync all local AI harness skills into your Space, run: tincan skills import-drive --remote", false);
+  }
+
+  function _sglGraphToCanvasNodesAndEdges(graph) {
+    const gNodes = Array.isArray(graph && graph.nodes) ? graph.nodes : [];
+    const gEdges = Array.isArray(graph && graph.edges) ? graph.edges : [];
+    const nodes = gNodes.map((n, idx) => {
+      const kind = String(n.kind || n.type || "skill").toLowerCase();
+      const rawSkill = String(n.skill || n.skill_name || "").replace(/^\.space\/skills\//, "").replace(/\/SKILL\.md$/i, "");
+      const pos = n.position || {};
+      const x = typeof pos.x === "number" ? pos.x : (120 + (idx % 3) * 320);
+      const y = typeof pos.y === "number" ? pos.y : (110 + Math.floor(idx / 3) * 210);
+      return {
+        id: String(n.id || ("sgl-" + idx)),
+        type: kind,
+        label: String(n.label || n.id || rawSkill || ("Node " + (idx + 1))),
+        x: x,
+        y: y,
+        morphingStatus: "sgl",
+        width: 276,
+        height: 156,
+        aspectLocked: false,
+        content: { text: String(n.prompt || n.description || (rawSkill ? ("Skill: " + rawSkill) : ("Control node · " + kind))) },
+        metadata: {
+          sglKind: kind,
+          skillName: kind === "skill" ? (rawSkill || String(n.id || "")) : "",
+          description: String(n.description || n.prompt || ""),
+          risk: String(n.risk || (kind === "hitl_gate" ? "GATED" : "SAFE")),
+          trust: String(n.trust || "VERIFIED"),
+          sglStatus: "READY",
+          loopsTo: n.loops_to || null
+        },
+        filters: {}
+      };
+    });
+    const edges = gEdges.map((e, idx) => ({
+      id: String(e.id || ("sgl-e-" + idx)),
+      source: String(e.from || e.source || ""),
+      target: String(e.to || e.target || ""),
+      kind: String(e.kind || (e.cyclic ? "cyclic" : "forward")),
+      cyclic: Boolean(e.cyclic || e.kind === "cyclic" || e.kind === "repair")
+    })).filter((e) => e.source && e.target);
+    return { nodes: nodes, edges: edges };
+  }
+
+  async function loadSglGraphs() {
+    if (typeof fetch !== "function") return;
+    try {
+      const res = await fetch("/api/sgl/graphs");
+      if (res && res.ok) {
+        const data = await res.json();
+        if (data && Array.isArray(data.graphs) && data.graphs.length > 0) {
+          state.sglGraphs = data.graphs;
+          const sel = $("nsSglGraphSelect");
+          if (sel) {
+            sel.innerHTML = data.graphs.map((g) => (
+              '<option value="' + escapeHtml(g.id) + '">' + escapeHtml(g.id) + '</option>'
+            )).join("");
+          }
+          if (!state.sglActiveGraphId) {
+            state.sglActiveGraphId = data.graphs[0].id;
+          }
+          // If canvas is empty on initial load, display the active Skill Graph Loop right in the canvas
+          if (state.nodes.length === 0) {
+            loadSglGraphIntoCanvas(state.sglActiveGraphId);
+          }
+        }
+      }
+    } catch (_e) {}
+    renderRightBlastPanel();
+  }
+
+  function loadSglGraphIntoCanvas(graphId) {
+    const g = (state.sglGraphs || []).find((x) => x.id === graphId) || (state.sglGraphs && state.sglGraphs[0]);
+    if (!g) return;
+    state.sglActiveGraphId = g.id;
+    const sel = $("nsSglGraphSelect");
+    if (sel) sel.value = g.id;
+    const mapped = _sglGraphToCanvasNodesAndEdges(g);
+    state._suppressAutoSave = true;
+    state.nodes = mapped.nodes;
+    state.edges = mapped.edges;
+    state.selectedIds = mapped.nodes.length > 0 ? [mapped.nodes[0].id] : [];
+    renderNodes();
+    state._suppressAutoSave = false;
+    planSglGraph();
+  }
+
+  function addSglControlNode(kind) {
+    pushHistory("Add Control Node");
+    const pos = _nextSpawnPos();
+    const k = String(kind || "verify").toLowerCase();
+    const labels = { verify: "Verify Gate", repair: "Repair Loop", hitl_gate: "HITL Signoff", fan_in: "Fan-In Merge" };
+    const nid = k + "-" + Date.now().toString(36);
+    state.nodes.push({
+      id: nid,
+      type: k,
+      label: labels[k] || k,
+      x: pos.x,
+      y: pos.y,
+      morphingStatus: "sgl",
+      width: 264,
+      height: 148,
+      aspectLocked: false,
+      content: { text: (labels[k] || k) + " control node" },
+      metadata: {
+        sglKind: k,
+        skillName: "",
+        description: "Skill Graph Loop control node (" + k + ")",
+        risk: k === "hitl_gate" ? "GATED" : "SAFE",
+        sglStatus: "READY"
+      },
+      filters: {}
+    });
+    if (state.selectedIds.length === 1) {
+      state.edges.push({
+        id: "e-" + Date.now().toString(36),
+        source: state.selectedIds[0],
+        target: nid,
+        kind: k === "repair" ? "cyclic" : "forward",
+        cyclic: k === "repair"
+      });
+    }
+    state.selectedIds = [nid];
+    renderNodes();
+  }
+
+  async function planSglGraph() {
+    if (typeof fetch !== "function" || !state.sglActiveGraphId) return;
+    try {
+      const res = await fetch("/api/sgl/plan", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ graph_id: state.sglActiveGraphId, mutated_ids: [] })
+      });
+      if (res && res.ok) {
+        const data = await res.json();
+        if (data && data.plan) {
+          state.sglPlan = data.plan;
+          const dirtySet = {};
+          (data.plan.dirty_nodes || []).forEach((id) => { dirtySet[id] = true; });
+          const cacheSet = {};
+          (data.plan.cache_hits || []).forEach((id) => { cacheSet[id] = true; });
+          state.nodes.forEach((n) => {
+            if (n.morphingStatus === "sgl" && n.metadata) {
+              if (dirtySet[n.id]) n.metadata.sglStatus = "DIRTY";
+              else if (cacheSet[n.id]) n.metadata.sglStatus = "CACHE HIT";
+            }
+          });
+          renderNodes();
+        }
+      }
+    } catch (_e) {}
+    renderRightBlastPanel();
+  }
+
+  async function runSglGraph() {
+    if (typeof fetch !== "function" || !state.sglActiveGraphId) return;
+    try {
+      const res = await fetch("/api/sgl/run", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ graph_id: state.sglActiveGraphId, budget_cap: 25.0 })
+      });
+      if (res && res.ok) {
+        const data = await res.json();
+        if (data && data.run) {
+          state.sglRun = data.run;
+          if (data.run.status === "PAUSED_HITL") {
+            toggleRightPanel(true);
+            showToast("Skill Graph Loop paused at HITL Gate (" + (data.run.paused_at_node || "gate") + ")", false);
+          } else {
+            showToast("Skill Graph Loop status: " + (data.run.status || "COMPLETED"), false);
+          }
+        }
+      }
+    } catch (_e) {}
+    renderRightBlastPanel();
+  }
+
+  async function resumeSglRun(decision) {
+    if (typeof fetch !== "function" || !state.sglRun || !state.sglRun.run_id) return;
+    try {
+      const res = await fetch("/api/sgl/runs/" + encodeURIComponent(state.sglRun.run_id) + "/resume", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ decision: decision || "approve" })
+      });
+      if (res && res.ok) {
+        const data = await res.json();
+        if (data && data.run) {
+          state.sglRun = data.run;
+          showToast("HITL decision applied: " + (data.run.status || decision), false);
+        }
+      }
+    } catch (_e) {}
+    renderRightBlastPanel();
+  }
+
+  function renderRightBlastPanel() {
+    const plan = state.sglPlan || {};
+    const run = state.sglRun || {};
+    const dirty = Array.isArray(plan.dirty_nodes) ? plan.dirty_nodes.length : 0;
+    const cached = Array.isArray(plan.cache_hits) ? plan.cache_hits.length : 0;
+    const total = dirty + cached;
+    const spend = Number(plan.est_spend_tincan || run.total_spend_tincan || 0);
+    const cap = Number(plan.budget_cap || 25.0);
+    const saved = Number(plan.saved_tincan || run.saved_tincan || 0);
+    const pct = cap > 0 ? Math.min(100, Math.round((spend / cap) * 100)) : 0;
+
+    if ($("nsRightPillCount")) $("nsRightPillCount").textContent = dirty + "/" + total;
+    if ($("nsBlastBadgeCount")) $("nsBlastBadgeCount").textContent = plan.requires_hitl ? "GATED" : (dirty + "/" + total);
+    if ($("nsBlastMerkle")) $("nsBlastMerkle").textContent = String(plan.merkle_root || run.merkle_root || "#pending").slice(0, 14);
+    if ($("nsBlastDirty")) $("nsBlastDirty").textContent = dirty + " / " + total + (plan.requires_hitl ? " (GATED)" : "");
+    if ($("nsBlastCache")) $("nsBlastCache").textContent = cached + " ($" + saved.toFixed(2) + " saved)";
+    if ($("nsBlastSpend")) $("nsBlastSpend").textContent = spend.toFixed(1) + " $TINCAN";
+    if ($("nsBlastCap")) $("nsBlastCap").textContent = cap.toFixed(1) + " $TINCAN";
+    if ($("nsBlastBudgetFill")) $("nsBlastBudgetFill").style.width = pct + "%";
+    if ($("nsRightFootSavings")) $("nsRightFootSavings").textContent = saved.toFixed(1) + " $TINCAN saved";
+
+    const hitlBox = $("nsBlastHitlBox");
+    if (hitlBox) {
+      const paused = run && run.status === "PAUSED_HITL";
+      hitlBox.classList.toggle("hidden", !paused);
+      if (paused && $("nsBlastHitlText")) {
+        $("nsBlastHitlText").textContent = "HITL Gate paused at " + (run.paused_at_node || "checkpoint") + " — approval required.";
+      }
+    }
+  }
+
+  function inspectNode(nodeId) {
+    if (nodeId) {
+      state.selectedIds = [nodeId];
+    }
+    toggleRightPanel(true);
+    state.rightSections.inspector = true;
+    const sec = $("nsRightSec-inspector");
+    if (sec) sec.classList.remove("hidden");
+    renderNodeInspector();
+  }
+
+  function updateSelectedTextNode(newText) {
+    const selId = state.selectedIds && state.selectedIds[0];
+    if (!selId) return;
+    const node = state.nodes.find((n) => n.id === selId);
+    if (!node) return;
+    if (!node.content) node.content = {};
+    node.content.text = String(newText || "");
+    const cardBody = document.querySelector("#nsCanvasNode-" + CSS.escape(node.id) + " .ns-msg-body");
+    if (cardBody) cardBody.textContent = node.content.text;
+    scheduleAutoSave();
+  }
+
+  async function fetchAndShowSkillBody(skillName) {
+    if (!skillName || typeof fetch !== "function") return;
+    if (state.sglSkillBodies[skillName] && state.sglSkillBodies[skillName].loaded) return;
+    state.sglSkillBodies[skillName] = { loading: true, loaded: false, raw: "", meta: null, error: null };
+    renderNodeInspector();
+    try {
+      const res = await fetch("/api/skills/" + encodeURIComponent(skillName));
+      const data = await res.json();
+      if (res && res.ok && data && data.skill) {
+        state.sglSkillBodies[skillName] = {
+          loading: false,
+          loaded: true,
+          raw: data.skill.raw || data.skill.body || "",
+          meta: data.skill.meta || null,
+          scripts: data.skill.scripts || [],
+          references: data.skill.references || [],
+          error: null
+        };
+      } else {
+        state.sglSkillBodies[skillName] = {
+          loading: false,
+          loaded: true,
+          raw: "",
+          meta: null,
+          error: (data && data.error) || ("Skill not found in Space: " + skillName)
+        };
+      }
+    } catch (err) {
+      state.sglSkillBodies[skillName] = {
+        loading: false,
+        loaded: true,
+        raw: "",
+        meta: null,
+        error: String(err && err.message ? err.message : err)
+      };
+    }
+    renderNodeInspector();
+  }
+
+  function renderNodeInspector() {
+    const bodyEl = $("nsInspectorBody");
+    const kindCountEl = $("nsInspNodeKindCount");
+    if (!bodyEl) return;
+    const selId = state.selectedIds && state.selectedIds[0];
+    const node = selId ? state.nodes.find((n) => n.id === selId) : null;
+    if (!node) {
+      if (kindCountEl) kindCountEl.textContent = "NONE";
+      bodyEl.innerHTML = '<div class="ns-skill-row-desc" style="padding:6px;">Click any node on the canvas to inspect its text, skill instructions, or metadata.</div>';
+      return;
+    }
+
+    const meta = node.metadata || {};
+    const mStatus = String(node.morphingStatus || node.type || "node").toLowerCase();
+    const isText = mStatus === "text" || mStatus === "message" || String(node.type || "").toLowerCase() === "text";
+    const skillName = String(meta.skillName || "").trim();
+    const isSkill = (mStatus === "sgl" && String(meta.sglKind || "").toLowerCase() === "skill") || Boolean(skillName);
+
+    if (isText) {
+      if (kindCountEl) kindCountEl.textContent = "TEXT";
+      const txt = (node.content && node.content.text) || "";
+      const promptTxt = meta.prompt ? ('<div class="ns-insp-sub">Prompt: ' + escapeHtml(meta.prompt) + '</div>') : "";
+      bodyEl.innerHTML =
+        '<div class="ns-insp-type-banner ns-insp-type-banner--text"><span>✎ TEXT NODE</span><span>' + escapeHtml(getModelName(meta.model || state.model)) + '</span></div>' +
+        '<div class="ns-insp-title">' + escapeHtml(node.label || node.id) + '</div>' +
+        '<div class="ns-insp-sub">ID: ' + escapeHtml(node.id) + ' · Editable Text Content</div>' +
+        promptTxt +
+        '<textarea id="nsInspTextArea" class="ns-insp-textarea" aria-label="Text node content" oninput="window.TinCanNodeStudio.updateSelectedTextNode(this.value)">' + escapeHtml(txt) + '</textarea>';
+      return;
+    }
+
+    if (isSkill) {
+      const lookupName = skillName || node.label || node.id;
+      if (kindCountEl) kindCountEl.textContent = "SKILL";
+      const cached = state.sglSkillBodies[lookupName];
+      if (!cached) {
+        fetchAndShowSkillBody(lookupName);
+      }
+      const risk = String((cached && cached.meta && cached.meta.risk) || meta.risk || "SAFE").toUpperCase();
+      const trust = String((cached && cached.meta && cached.meta.trust) || meta.trust || "UNVERIFIED").toUpperCase();
+      const rCls = risk === "GATED" ? "ns-sgl-badge--danger" : (risk === "REVIEW" ? "ns-sgl-badge--amber" : "ns-sgl-badge--green");
+      let readerHtml = '<div class="ns-insp-skill-reader">Loading SKILL.md from TinCan Space...</div>';
+      if (cached && cached.loaded) {
+        if (cached.error) {
+          readerHtml = '<div class="ns-insp-skill-reader">' + escapeHtml(cached.error + "\n\n" + ((node.content && node.content.text) || "")) + '</div>';
+        } else {
+          readerHtml = '<div id="nsInspSkillReader" class="ns-insp-skill-reader">' + escapeHtml(cached.raw || "(Empty SKILL.md)") + '</div>';
+        }
+      }
+      const extras = [];
+      if (cached && Array.isArray(cached.scripts) && cached.scripts.length) extras.push("scripts: " + cached.scripts.length);
+      if (cached && Array.isArray(cached.references) && cached.references.length) extras.push("refs: " + cached.references.length);
+      bodyEl.innerHTML =
+        '<div class="ns-insp-type-banner ns-insp-type-banner--skill"><span>◈ SKILL NODE</span><span>' + escapeHtml(trust) + '</span></div>' +
+        '<div class="ns-insp-title">' + escapeHtml(lookupName) + '</div>' +
+        '<div class="ns-insp-meta-chips">' +
+          '<span class="ns-sgl-badge ' + rCls + '">AUDIT: ' + escapeHtml(risk) + '</span>' +
+          (extras.length ? '<span class="ns-sgl-badge">' + escapeHtml(extras.join(" · ")) + '</span>' : '') +
+        '</div>' +
+        '<div class="ns-insp-sub">SKILL.md (Full Readable Instructions)</div>' +
+        readerHtml;
+      return;
+    }
+
+    // Control node or Media / 3D node
+    const badgeLabel = (mStatus === "sgl" ? String(meta.sglKind || "CONTROL") : mStatus).toUpperCase();
+    if (kindCountEl) kindCountEl.textContent = badgeLabel;
+    const desc = (node.content && node.content.text) || meta.description || meta.prompt || "No text content";
+    bodyEl.innerHTML =
+      '<div class="ns-insp-type-banner"><span>● ' + escapeHtml(badgeLabel) + ' NODE</span><span>' + escapeHtml(meta.sglStatus || "ACTIVE") + '</span></div>' +
+      '<div class="ns-insp-title">' + escapeHtml(node.label || node.id) + '</div>' +
+      '<div class="ns-insp-sub">ID: ' + escapeHtml(node.id) + (meta.vfsPath ? (' · ' + escapeHtml(meta.vfsPath)) : '') + '</div>' +
+      '<div class="ns-insp-skill-reader">' + escapeHtml(desc) + '</div>';
+  }
+
   function toggleLibSection(key) {
     state.sections[key] = !state.sections[key];
     const sec = $("nsLibSec-" + key);
@@ -9019,6 +9948,9 @@ def _node_studio_js(initial_view: str) -> str:
     renderConversationView();
     renderLibraryViewGrid();
     _bindCropDragEvents();
+    loadSpaceAssets();
+    loadSkillsPalette();
+    loadSglGraphs();
 
     const qGraph = params ? (params.get("graph") || params.get("file")) : null;
     (async function () {
@@ -9066,7 +9998,7 @@ def _node_studio_js(initial_view: str) -> str:
     if (canvas) {
       canvas.addEventListener("wheel", (ev) => {
         const scrollTarget = ev.target && ev.target.closest
-          ? ev.target.closest(".ns-msg-body, .ns-text-body, .ns-omni-box, .ns-chat-feed, .ns-lib-grid, .ns-popover, .ns-floating-terminal, .ns-model-menu, .ns-api-menu, .ns-graphs-popover")
+          ? ev.target.closest(".ns-msg-body, .ns-text-body, .ns-omni-box, .ns-chat-feed, .ns-lib-grid, .ns-popover, .ns-floating-terminal, .ns-model-menu, .ns-api-menu, .ns-graphs-popover, .ns-skill-palette-list, .ns-insp-skill-reader, .ns-insp-textarea, .ns-right-drawer, .ns-left-drawer")
           : null;
         if (scrollTarget && scrollTarget.scrollHeight > scrollTarget.clientHeight + 2) {
           return;
@@ -10553,8 +11485,24 @@ def _node_studio_js(initial_view: str) -> str:
     toggleNodeFilter: toggleNodeFilter,
     downloadNode: downloadNode,
     toggleLeftPanel: toggleLeftPanel,
+    toggleRightPanel: toggleRightPanel,
+    toggleRightSection: toggleRightSection,
     toggleLibSection: toggleLibSection,
     filterAssets: filterAssets,
+    loadSpaceAssets: loadSpaceAssets,
+    addSpaceAssetNode: addSpaceAssetNode,
+    loadSkillsPalette: loadSkillsPalette,
+    filterSkillsPalette: filterSkillsPalette,
+    addSkillNodeFromPalette: addSkillNodeFromPalette,
+    syncSkillsHint: syncSkillsHint,
+    loadSglGraphs: loadSglGraphs,
+    loadSglGraphIntoCanvas: loadSglGraphIntoCanvas,
+    addSglControlNode: addSglControlNode,
+    planSglGraph: planSglGraph,
+    runSglGraph: runSglGraph,
+    resumeSglRun: resumeSglRun,
+    inspectNode: inspectNode,
+    updateSelectedTextNode: updateSelectedTextNode,
     spawnAssetNode: spawnAssetNode,
     onAssetDragStart: function (ev, id) {
       if (ev.dataTransfer) ev.dataTransfer.setData("text/x-ns-asset", id);
@@ -10901,6 +11849,18 @@ def _render_studio_stage_markup(active_view: str) -> str:
         <span>Keys</span><span>[i]</span>
       </button>
     </div>
+    <div id="nsSglControlRow" class="ns-hud-row ns-sgl-hud-row" aria-label="Skill Graph Loop Controls">
+      <select id="nsSglGraphSelect" class="ns-hud-select" title="Select Skill Graph Loop" aria-label="Select Skill Graph Loop" onchange="window.TinCanNodeStudio.loadSglGraphIntoCanvas(this.value)">
+        <option value="loop:talk-feature-ship">loop:talk-feature-ship</option>
+      </select>
+      <button id="nsAddVerifyBtn" type="button" class="ns-hud-btn" title="Add Verify control node" onclick="window.TinCanNodeStudio.addSglControlNode('verify')"><span>+ Verify</span></button>
+      <button id="nsAddRepairBtn" type="button" class="ns-hud-btn" title="Add Repair cyclic node" onclick="window.TinCanNodeStudio.addSglControlNode('repair')"><span>+ Repair</span></button>
+      <button id="nsAddHitlBtn" type="button" class="ns-hud-btn" title="Add HITL Gate control node" onclick="window.TinCanNodeStudio.addSglControlNode('hitl_gate')"><span>+ HITL Gate</span></button>
+      <button id="nsAddFanInBtn" type="button" class="ns-hud-btn" title="Add Fan-In control node" onclick="window.TinCanNodeStudio.addSglControlNode('fan_in')"><span>+ Fan-In</span></button>
+      <button id="nsSglPlanBtn" type="button" class="ns-hud-btn" title="Compute Merkle blast radius plan" onclick="window.TinCanNodeStudio.planSglGraph()"><span>Plan</span></button>
+      <button id="nsSglRunBtn" type="button" class="ns-hud-btn" title="Run Skill Graph Loop" onclick="window.TinCanNodeStudio.runSglGraph()"><span>▶ Run</span></button>
+      <button id="nsRightDrawerToggleBtn" type="button" class="ns-hud-btn" title="Toggle Blast Radius &amp; Node Inspector" onclick="window.TinCanNodeStudio.toggleRightPanel()"><span>Inspector</span></button>
+    </div>
     <div id="nsCopyIndicator" class="ns-copy-indicator hidden">⌘/Ctrl held - click node to duplicate</div>
     <div id="nsNodeTransformPopover" class="ns-transform-popover hidden" role="dialog" aria-label="Node Media Transform">
       <div class="ns-transform-head">
@@ -11047,11 +12007,11 @@ def _render_studio_stage_markup(active_view: str) -> str:
 
       <div>
         <button type="button" class="ns-sec-header" onclick="window.TinCanNodeStudio.toggleLibSection('assets')">
-          <span class="ns-sec-header-lead"><span>3D Assets</span><span class="ns-sec-count">15</span></span>
+          <span class="ns-sec-header-lead"><span>3D Assets (Space)</span><span id="nsLibAssetCount" class="ns-sec-count">15</span></span>
           <span>▾</span>
         </button>
         <div id="nsLibSec-assets" class="ns-sec-content">
-          <input id="nsAssetSearchInput" type="text" class="ns-asset-search" placeholder="Search assets... (.spz, .glb, .exr, .mp4, .wav)" oninput="window.TinCanNodeStudio.filterAssets(this.value)">
+          <input id="nsAssetSearchInput" type="text" class="ns-asset-search" placeholder="Search space assets... (.spz, .glb, .exr, .mp4, .wav)" oninput="window.TinCanNodeStudio.filterAssets(this.value)">
           <div id="nsLibAssetGrid" class="ns-asset-grid">
             {_render_asset_grid_html()}
           </div>
@@ -11062,12 +12022,17 @@ def _render_studio_stage_markup(active_view: str) -> str:
 
       <div>
         <button type="button" class="ns-sec-header" onclick="window.TinCanNodeStudio.toggleLibSection('templates')">
-          <span class="ns-sec-header-lead"><span>Prompts</span><span class="ns-sec-count">5</span></span>
+          <span class="ns-sec-header-lead"><span>Skills Palette</span><span id="nsLibSkillsCount" class="ns-sec-count">0</span></span>
           <span>▾</span>
         </button>
-        <div id="nsLibSec-templates" class="ns-sec-content hidden">
-          <div id="nsLibTemplateList" class="ns-tpl-list">
-            {_render_template_list_html()}
+        <div id="nsLibSec-templates" class="ns-sec-content">
+          <input id="nsSkillPaletteSearch" type="search" class="ns-asset-search" placeholder="Filter skills from Space (/api/skills)..." aria-label="Filter skills palette" oninput="window.TinCanNodeStudio.filterSkillsPalette(this.value)">
+          <div id="nsLibTemplateList" class="ns-skill-palette-list">
+            <div class="ns-skill-row-desc" style="padding:6px;">Loading skills from TinCan Space...</div>
+          </div>
+          <div class="ns-skill-palette-foot">
+            <button id="nsRefreshSkillsBtn" type="button" class="ns-card-action-btn" onclick="window.TinCanNodeStudio.loadSkillsPalette()">↻ Refresh</button>
+            <button id="nsNewTemplateBtn" type="button" class="ns-card-action-btn is-primary" onclick="window.TinCanNodeStudio.syncSkillsHint()">⌕ Scan / Sync Drive</button>
           </div>
         </div>
       </div>
@@ -11075,7 +12040,79 @@ def _render_studio_stage_markup(active_view: str) -> str:
 
     <div class="ns-drawer-foot">
       <span class="ns-sync-status"><span class="ns-pill-dot"></span><span>SYNCED</span></span>
-      <span>Storage: 24%</span>
+      <span>Space + Skills</span>
+    </div>
+  </aside>
+
+  <!-- Right-Center Draggable FloatingPill (Collapsed Blast Radius & Node Inspector) -->
+  <div id="nsRightPillWrap" class="ns-right-pill-wrap" aria-label="Blast Radius and Inspector Pill">
+    <div class="ns-right-pill">
+      <div class="ns-pill-grip" title="Blast Radius &amp; Inspector" aria-hidden="true">⋮⋮</div>
+      <button id="nsRightPillExpandBtn" type="button" class="ns-pill-expand" title="Expand Blast Radius &amp; Node Inspector" aria-label="Expand Blast Radius and Inspector" onclick="window.TinCanNodeStudio.toggleRightPanel(true)">↖</button>
+      <div class="ns-pill-div"></div>
+      <span id="nsRightPillCount" class="ns-pill-count">0/0</span>
+      <span id="nsRightPillDot" class="ns-pill-dot" aria-hidden="true"></span>
+    </div>
+  </div>
+
+  <!-- Expanded Right Drawer: Blast Radius & Budget + Node Inspector -->
+  <aside id="nsRightDrawer" class="ns-right-drawer hidden" aria-label="Blast Radius and Node Inspector">
+    <div class="ns-drawer-head">
+      <div class="ns-drawer-title"><span>↖</span><span>Blast Radius &amp; Inspector</span></div>
+      <div>
+        <button id="nsCloseRightDrawerBtn" type="button" class="ns-icon-btn" title="Collapse" onclick="window.TinCanNodeStudio.toggleRightPanel(false)">×</button>
+      </div>
+    </div>
+
+    <div class="ns-drawer-body">
+      <div>
+        <button type="button" class="ns-sec-header" onclick="window.TinCanNodeStudio.toggleRightSection('blast')">
+          <span class="ns-sec-header-lead"><span>Blast Radius &amp; Budget</span><span id="nsBlastBadgeCount" class="ns-sec-count">PLAN</span></span>
+          <span>▾</span>
+        </button>
+        <div id="nsRightSec-blast" class="ns-sec-content">
+          <div class="ns-blast-kv">
+            <div class="ns-blast-row"><span class="ns-blast-key">Merkle Root:</span><span id="nsBlastMerkle" class="ns-blast-val">#pending</span></div>
+            <div class="ns-blast-row"><span class="ns-blast-key">Dirty Nodes:</span><span id="nsBlastDirty" class="ns-blast-val">0 / 0</span></div>
+            <div class="ns-blast-row"><span class="ns-blast-key">Cache Hits:</span><span id="nsBlastCache" class="ns-blast-val" style="color:#16a34a;">0 ($0.00)</span></div>
+            <div class="ns-blast-row"><span class="ns-blast-key">Est. Spend:</span><span id="nsBlastSpend" class="ns-blast-val">0.0 $TINCAN</span></div>
+            <div class="ns-blast-row"><span class="ns-blast-key">Budget Cap:</span><span id="nsBlastCap" class="ns-blast-val">25.0 $TINCAN</span></div>
+          </div>
+          <div class="ns-budget-track">
+            <div id="nsBlastBudgetFill" class="ns-budget-fill" style="width: 0%;"></div>
+          </div>
+          <div class="ns-blast-actions">
+            <button type="button" class="ns-card-action-btn" onclick="window.TinCanNodeStudio.planSglGraph()">Plan</button>
+            <button type="button" class="ns-card-action-btn is-primary" onclick="window.TinCanNodeStudio.runSglGraph()">▶ Run Loop</button>
+          </div>
+          <div id="nsBlastHitlBox" class="ns-hitl-box hidden">
+            <div id="nsBlastHitlText">HITL Gate paused — approval required.</div>
+            <div class="ns-blast-actions" style="margin-top:2px;">
+              <button type="button" class="ns-card-action-btn is-primary" onclick="window.TinCanNodeStudio.resumeSglRun('approve')">Approve &amp; Resume</button>
+              <button type="button" class="ns-card-action-btn" onclick="window.TinCanNodeStudio.resumeSglRun('abort')">Abort</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="ns-sec-div"></div>
+
+      <div>
+        <button type="button" class="ns-sec-header" onclick="window.TinCanNodeStudio.toggleRightSection('inspector')">
+          <span class="ns-sec-header-lead"><span>Node Inspector</span><span id="nsInspNodeKindCount" class="ns-sec-count">NONE</span></span>
+          <span>▾</span>
+        </button>
+        <div id="nsRightSec-inspector" class="ns-sec-content">
+          <div id="nsInspectorBody">
+            <div class="ns-skill-row-desc" style="padding:6px;">Click any node on the canvas to inspect its text, skill instructions, or metadata.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="ns-drawer-foot">
+      <span id="nsRightFootStatus" class="ns-sync-status"><span class="ns-pill-dot"></span><span>READY</span></span>
+      <span id="nsRightFootSavings">Merkle Cache</span>
     </div>
   </aside>
 

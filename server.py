@@ -9578,6 +9578,66 @@ class MeshGatewayHandler(BaseHTTPRequestHandler):
             sm = _get_space_manager()
             sp = sm.get_or_create_space(scope, owner_id)
             self._send_json(sp.get_summary(), 200)
+        elif parsed.path == "/api/space/assets":
+            query = parse_qs(parsed.query)
+            scope, owner_id = self._resolve_space_query(query)
+            sm = _get_space_manager()
+            sp = sm.get_or_create_space(scope, owner_id)
+            summary = sp.get_summary()
+            raw_files = summary.get("files") or []
+            asset_exts = {
+                ".spz": ("3D Splat", "splat"),
+                ".glb": ("3D Mesh", "mesh3d"),
+                ".gltf": ("3D Mesh", "mesh3d"),
+                ".obj": ("3D Mesh", "mesh3d"),
+                ".ply": ("3D Splat", "splat"),
+                ".exr": ("Depth/HDR", "image"),
+                ".mp4": ("Video", "video"),
+                ".webm": ("Video", "video"),
+                ".wav": ("Audio", "audio"),
+                ".mp3": ("Audio", "audio"),
+                ".ogg": ("Audio", "audio"),
+                ".png": ("Image", "image"),
+                ".jpg": ("Image", "image"),
+                ".jpeg": ("Image", "image"),
+                ".webp": ("Image", "image"),
+            }
+            assets = []
+            for entry in raw_files:
+                rel = entry.get("path") if isinstance(entry, dict) else str(entry)
+                if not rel:
+                    continue
+                ext = os.path.splitext(rel)[1].lower()
+                if ext not in asset_exts:
+                    continue
+                tag, kind = asset_exts[ext]
+                fname = os.path.basename(rel)
+                raw_url = (
+                    f"/api/space/file?raw=1&scope={urllib.parse.quote(str(scope))}"
+                    f"&owner_id={urllib.parse.quote(str(owner_id))}"
+                    f"&path={urllib.parse.quote(str(rel))}"
+                )
+                assets.append({
+                    "id": "sp-" + hashlib.sha256(rel.encode("utf-8")).hexdigest()[:12],
+                    "name": os.path.splitext(fname)[0],
+                    "filename": fname,
+                    "path": rel,
+                    "ext": ext,
+                    "tag": tag,
+                    "kind": kind,
+                    "size_bytes": entry.get("size", 0) if isinstance(entry, dict) else 0,
+                    "url": raw_url,
+                    "from_space": True,
+                })
+            # Prioritize 3D assets (.spz/.glb/.gltf/.obj/.ply) first, then media
+            assets.sort(key=lambda a: (0 if a["kind"] in ("splat", "mesh3d") else 1, a["name"].lower()))
+            self._send_json({
+                "ok": True,
+                "scope": scope,
+                "owner_id": owner_id,
+                "count": len(assets),
+                "assets": assets,
+            }, 200)
         elif parsed.path == "/api/pages/list":
             query = parse_qs(parsed.query)
             scope, owner_id = self._resolve_space_query(query)
