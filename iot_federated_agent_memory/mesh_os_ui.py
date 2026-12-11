@@ -186,6 +186,114 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
     .window-resize-s:hover {
       background: rgba(17, 17, 17, 0.12);
     }
+    /* Classic Desktop #meshOsDock — Aeonik Celadon & Ink */
+    #meshOsDock {
+      background: rgba(244, 248, 240, 0.92);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1.5px solid #111111;
+      border-radius: 20px;
+      padding: 8px 12px;
+      color: #111111;
+      box-shadow: 0 12px 32px rgba(17, 17, 17, 0.14), 0 2px 6px rgba(17, 17, 17, 0.08);
+    }
+    #meshOsDock .tc-dock-btn {
+      background: #ffffff;
+      color: #111111;
+      border: 1px solid rgba(17, 17, 17, 0.18);
+      border-radius: 12px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+      flex-shrink: 0;
+      cursor: pointer;
+      transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    #meshOsDock .tc-dock-btn.hidden {
+      display: none;
+    }
+    #meshOsDock .tc-dock-btn:hover {
+      background: #111111;
+      color: #ecf1e6;
+      border-color: #111111;
+      transform: translateY(-4px) scale(1.06);
+      box-shadow: 0 8px 18px rgba(17, 17, 17, 0.22);
+    }
+    #meshOsDock .tc-dock-btn:active {
+      transform: translateY(-1px) scale(0.98);
+    }
+    #meshOsDock .tc-dock-sep {
+      width: 1px;
+      height: 20px;
+      background: rgba(17, 17, 17, 0.2);
+      margin: 0 4px;
+      flex-shrink: 0;
+    }
+    #meshOsDock .tc-dock-cta {
+      background: #111111;
+      color: #ecf1e6;
+      border: 1.5px solid #111111;
+      border-radius: 12px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+      flex-shrink: 0;
+      cursor: pointer;
+      transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+    }
+    #meshOsDock .tc-dock-cta:hover {
+      background: #262626;
+      color: #ecf1e6;
+      transform: translateY(-4px) scale(1.06);
+      box-shadow: 0 8px 18px rgba(17, 17, 17, 0.28);
+    }
+    #meshOsDock .tc-dock-cta:active {
+      transform: translateY(-1px) scale(0.98);
+    }
+    html[data-theme="dark"] #meshOsDock,
+    body.tc-dark #meshOsDock {
+      background: rgba(23, 21, 15, 0.92);
+      border-color: rgba(236, 230, 218, 0.22);
+      color: #ece6da;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
+    }
+    html[data-theme="dark"] #meshOsDock .tc-dock-btn,
+    body.tc-dark #meshOsDock .tc-dock-btn {
+      background: #1a1812;
+      color: #ece6da;
+      border-color: rgba(236, 230, 218, 0.18);
+    }
+    html[data-theme="dark"] #meshOsDock .tc-dock-btn:hover,
+    body.tc-dark #meshOsDock .tc-dock-btn:hover {
+      background: #ece6da;
+      color: #0e0d0b;
+      border-color: #ece6da;
+      box-shadow: 0 8px 18px rgba(0, 0, 0, 0.45);
+    }
+    html[data-theme="dark"] #meshOsDock .tc-dock-sep,
+    body.tc-dark #meshOsDock .tc-dock-sep {
+      background: rgba(236, 230, 218, 0.22);
+    }
+    html[data-theme="dark"] #meshOsDock .tc-dock-cta,
+    body.tc-dark #meshOsDock .tc-dock-cta {
+      background: #ece6da;
+      color: #0e0d0b;
+      border-color: #ece6da;
+    }
+    html[data-theme="dark"] #meshOsDock .tc-dock-cta:hover,
+    body.tc-dark #meshOsDock .tc-dock-cta:hover {
+      background: #ffffff;
+      color: #0e0d0b;
+      box-shadow: 0 8px 18px rgba(236, 230, 218, 0.22);
+    }
     @media (max-width: 768px) {
       .mesh-window:not(.hidden) {
         left: 6px !important;
@@ -726,6 +834,298 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
     }
 
     /*TC_TALK_UNIFIED_CSS*/
+    /*TC_SGL_CSS*/
+
+    /* Board @-Mention Autocomplete, Chips, Validation & Inline Arena Cards */
+    #win-board .board-mention-wrap {
+      position: relative;
+      flex: 1 1 auto;
+      min-width: 0;
+      display: flex;
+    }
+    #win-board .board-mention-popover {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: calc(100% + 4px);
+      z-index: 60;
+      max-height: 220px;
+      overflow-y: auto;
+      background: #ffffff;
+      border: 1px solid #111111;
+      border-radius: 12px;
+      box-shadow: 0 10px 26px rgba(17, 17, 17, 0.16);
+      padding: 4px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    #win-board .board-mention-popover.hidden { display: none !important; }
+    #win-board .board-mention-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      width: 100%;
+      text-align: left;
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      padding: 6px 8px;
+      cursor: pointer;
+      color: #111111;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 11px;
+    }
+    #win-board .board-mention-item:hover,
+    #win-board .board-mention-item.is-active {
+      background: #107a47;
+      color: #ffffff;
+      border-color: #107a47;
+    }
+    #win-board .board-mention-gw {
+      font-size: 9px;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 9999px;
+      border: 1px solid currentColor;
+      flex-shrink: 0;
+    }
+    #win-board .board-mention-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      padding-top: 4px;
+    }
+    #win-board .board-mention-chips.hidden { display: none !important; }
+    #win-board .board-mention-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 9999px;
+      background: #f4f8f0;
+      border: 1px solid #107a47;
+      color: #111111;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 10px;
+      font-weight: 600;
+    }
+    #win-board .board-mention-chip-rm {
+      border: none;
+      background: transparent;
+      color: #111111;
+      cursor: pointer;
+      font-size: 11px;
+      line-height: 1;
+      padding: 0 2px;
+    }
+    #win-board .board-mention-val {
+      padding: 6px 8px;
+      border-radius: 10px;
+      border: 1px solid #8a1c1c;
+      background: rgba(138, 28, 28, 0.06);
+      color: #111111;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    #win-board .board-mention-val.hidden { display: none !important; }
+    #win-board .board-mention-val.is-warning {
+      border-color: #111111;
+      background: #f4f8f0;
+    }
+    #win-board .board-mention-bad-tok {
+      text-decoration: underline wavy #8a1c1c;
+      color: #8a1c1c;
+      font-weight: 700;
+    }
+    #win-board .board-mention-cand-btn {
+      padding: 2px 8px;
+      border-radius: 9999px;
+      border: 1px solid #111111;
+      background: #ffffff;
+      color: #111111;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 10px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    #win-board .board-mention-cand-btn:hover {
+      background: #107a47;
+      border-color: #107a47;
+      color: #ffffff;
+    }
+    #win-board .board-arena-card {
+      padding: 10px;
+      border-radius: 12px;
+      border: 1px solid #111111;
+      background: #ffffff;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    #win-board .board-arena-hdr {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid rgba(17, 17, 17, 0.14);
+      font-family: "JetBrains Mono", monospace;
+      font-size: 10px;
+    }
+    #win-board .board-arena-grid {
+      display: grid;
+      grid-template-columns: repeat(var(--board-arena-cols, 2), minmax(0, 1fr));
+      gap: 8px;
+    }
+    @media (max-width: 680px) {
+      #win-board .board-arena-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+    #win-board .board-arena-col {
+      background: #f4f8f0;
+      border: 1px solid rgba(17, 17, 17, 0.25);
+      border-radius: 10px;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 0;
+    }
+    #win-board .board-arena-col.is-winner {
+      border: 2px solid #107a47;
+      background: rgba(16, 122, 71, 0.08);
+    }
+    #win-board .board-arena-col-hdr {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 10px;
+      font-weight: 700;
+      color: #111111;
+    }
+    #win-board .board-arena-col-body {
+      font-size: 12px;
+      line-height: 1.45;
+      color: #111111;
+      white-space: pre-wrap;
+      word-break: break-word;
+      min-height: 44px;
+    }
+    #win-board .board-arena-col-body.is-error {
+      color: #8a1c1c;
+    }
+    #win-board .board-arena-col-foot {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      padding-top: 6px;
+      border-top: 1px solid rgba(17, 17, 17, 0.12);
+      font-family: "JetBrains Mono", monospace;
+      font-size: 10px;
+      color: #5c5c5c;
+    }
+    #win-board .board-arena-refund {
+      padding: 1px 6px;
+      border-radius: 9999px;
+      border: 1px solid #8a1c1c;
+      color: #8a1c1c;
+      font-size: 9px;
+      font-weight: 700;
+    }
+    #win-board .board-arena-errbar {
+      padding: 6px 8px;
+      border-radius: 8px;
+      border: 1px solid #8a1c1c;
+      background: rgba(138, 28, 28, 0.08);
+      color: #8a1c1c;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 10px;
+    }
+    #win-board .board-arena-swap {
+      max-width: 145px;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 10px;
+      padding: 2px 6px;
+      border-radius: 9999px;
+      border: 1px solid rgba(17, 17, 17, 0.28);
+      background: #ffffff;
+      color: #111111;
+    }
+    #win-board .board-composer-tip {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 10px;
+      color: #5c5c5c;
+      line-height: 1.35;
+    }
+    html[data-theme="dark"] #win-board .board-mention-popover,
+    body.tc-dark #win-board .board-mention-popover,
+    html[data-theme="dark"] #win-board .board-arena-card,
+    body.tc-dark #win-board .board-arena-card,
+    html[data-theme="dark"] #win-board .board-mention-val,
+    body.tc-dark #win-board .board-mention-val,
+    html[data-theme="dark"] #win-board .board-arena-errbar,
+    body.tc-dark #win-board .board-arena-errbar {
+      background: #151515 !important;
+      color: #f5f5f5 !important;
+      border-color: #2e2e2e !important;
+    }
+    html[data-theme="dark"] #win-board .board-mention-item,
+    body.tc-dark #win-board .board-mention-item,
+    html[data-theme="dark"] #win-board .board-mention-chip,
+    body.tc-dark #win-board .board-mention-chip,
+    html[data-theme="dark"] #win-board .board-mention-cand-btn,
+    body.tc-dark #win-board .board-mention-cand-btn,
+    html[data-theme="dark"] #win-board .board-arena-col,
+    body.tc-dark #win-board .board-arena-col,
+    html[data-theme="dark"] #win-board .board-arena-swap,
+    body.tc-dark #win-board .board-arena-swap {
+      background: #1a1a1a !important;
+      color: #f5f5f5 !important;
+      border-color: #2e2e2e !important;
+    }
+    html[data-theme="dark"] #win-board .board-mention-item:hover,
+    body.tc-dark #win-board .board-mention-item:hover,
+    html[data-theme="dark"] #win-board .board-mention-item.is-active,
+    body.tc-dark #win-board .board-mention-item.is-active,
+    html[data-theme="dark"] #win-board .board-mention-cand-btn:hover,
+    body.tc-dark #win-board .board-mention-cand-btn:hover {
+      background: #ffffff !important;
+      color: #000000 !important;
+      border-color: #ffffff !important;
+    }
+    html[data-theme="dark"] #win-board .board-arena-col.is-winner,
+    body.tc-dark #win-board .board-arena-col.is-winner {
+      border-color: #ffffff !important;
+      background: rgba(255, 255, 255, 0.08) !important;
+    }
+    html[data-theme="dark"] #win-board .board-mention-chip-rm,
+    body.tc-dark #win-board .board-mention-chip-rm,
+    html[data-theme="dark"] #win-board .board-arena-col-hdr,
+    body.tc-dark #win-board .board-arena-col-hdr,
+    html[data-theme="dark"] #win-board .board-arena-col-body,
+    body.tc-dark #win-board .board-arena-col-body {
+      color: #f5f5f5 !important;
+    }
+    html[data-theme="dark"] #win-board .board-mention-bad-tok,
+    body.tc-dark #win-board .board-mention-bad-tok {
+      color: #f5f5f5 !important;
+      text-decoration-color: #ffffff !important;
+    }
+    html[data-theme="dark"] #win-board .board-composer-tip,
+    body.tc-dark #win-board .board-composer-tip {
+      color: #a3a3a3 !important;
+    }
 
     /* Relay TV Watch Party (#win-tv), Network (#win-network), Quests (#win-quests), Moderator (#win-moderator) */
     html[data-theme="dark"] :is(#win-tv, #win-network, #win-quests, #win-moderator) :is(.card, .stat-card, .panel-card, .stream-card, .quest-card, details, table),
@@ -917,13 +1317,18 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
 
       <!-- Passwordless sign-in: passkey (Face ID / fingerprint) or one-time email code -->
       <div id="passkeySignInPanel" class="p-3 bg-slate-950 rounded-xl border border-cyan-500/40 space-y-2 font-mono text-[11px]">
-        <div class="flex items-center justify-between gap-2">
-          <span class="text-slate-300">Already have an account?</span>
-          <button type="button" id="passkeySignInBtn" onclick="signInWithPasskey()" class="px-3 py-1.5 rounded-lg bg-cyan-700 hover:bg-cyan-600 text-white font-bold transition active:scale-95 flex items-center gap-1.5">
-            <span>🔑</span> <span>Sign in with passkey</span>
-          </button>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span class="text-slate-300">Passkey Sign-In</span>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" id="passkeySignInBtn" onclick="signInWithPasskey()" class="px-3 py-1.5 rounded-lg bg-cyan-700 hover:bg-cyan-600 text-white font-bold transition active:scale-95 flex items-center gap-1.5">
+              <span>🔑</span> <span>Sign in with passkey</span>
+            </button>
+            <button type="button" id="passkeyCreateBtn" onclick="createNewPasskey()" class="px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white font-bold transition active:scale-95 flex items-center gap-1.5">
+              <span>＋</span> <span>Create new passkey</span>
+            </button>
+          </div>
         </div>
-        <button type="button" onclick="toggleRecoveryPanel(true)" class="text-cyan-300 hover:text-cyan-200 underline">No passkey yet? Get a one-time email code</button>
+        <button type="button" onclick="toggleRecoveryPanel()" class="text-cyan-300 hover:text-cyan-200 underline">No passkey yet? Get a one-time email code</button>
         <div id="passkeyRecoveryPanel" class="hidden space-y-2 pt-2 border-t border-slate-800">
           <p class="text-slate-400">We'll email a 6-digit code to the address on your account. It works once, for 10 minutes, and lets this device set up a passkey.</p>
           <div class="flex gap-2">
@@ -2491,8 +2896,16 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
         #win-agentspace .ide-path { font: 600 11px "JetBrains Mono", monospace; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         #win-agentspace .ide-meta { display: inline-flex; align-items: center; gap: 6px; font: 10px "JetBrains Mono", monospace; color: #5c5c5c; }
         #win-agentspace .ide-chip { padding: 0 7px; border: 1px solid #111111; border-radius: 9999px; font: 10px "JetBrains Mono", monospace; background: #ffffff; color: #111111; }
-        #win-agentspace .ide-editor-body { flex: 1 1 auto; min-height: 0; position: relative; overflow: auto; }
-        #win-agentspace .ide-media { min-height: 100%; display: flex; flex-direction: column; }
+        #win-agentspace .ide-editor-body { flex: 1 1 auto; min-height: 0; position: relative; overflow: auto; display: flex; flex-direction: column; }
+        #win-agentspace .ide-media { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+        #win-agentspace .ide-media-toolbar { flex: 0 0 auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; padding: 5px 10px; border-bottom: 1px solid rgba(17,17,17,0.18); background: #f4f8f0; color: #111111; font-family: "JetBrains Mono", monospace; font-size: 11px; }
+        #win-agentspace .ide-transform-drawer { flex: 0 0 auto; padding: 8px 10px; border-bottom: 1px solid #111111; background: #ecf1e6; color: #111111; font-family: "JetBrains Mono", monospace; font-size: 11px; }
+        #win-agentspace .ide-transform-drawer input, #win-agentspace .ide-transform-drawer select { background: #ffffff; color: #111111; border: 1px solid #111111; border-radius: 6px; padding: 2px 6px; font-size: 11px; }
+        #win-agentspace #finderMediaZoomGroup .is-active, #win-agentspace #finderHtmlViewportBar .is-active { background: #111111; color: #ecf1e6; }
+        #win-agentspace #finderHtmlContainer { overflow: auto; }
+        #win-agentspace #finderHtmlFrame.is-preset { flex: 0 0 auto !important; margin: 12px auto; border: 1px solid #111111; border-radius: 8px; }
+        #win-agentspace #finderImageContainer.is-zoomed { overflow: auto; align-items: flex-start; justify-content: flex-start; }
+        #win-agentspace #finderImageContainer.is-zoomed #finderImagePreview { max-width: none !important; max-height: none !important; }
         #win-agentspace .ide-media > div:not(.hidden) { flex: 1 1 auto; }
         #win-agentspace .ide-code { display: flex; flex-direction: column; min-height: 120px; }
         #win-agentspace .ide-textarea { display: block; width: 100%; flex: 1 1 auto; min-height: 160px; resize: none; border: 0 !important; border-radius: 0 !important; outline: 0; padding: 8px 12px; background: #ffffff !important; color: #111111 !important; font: 12px/1.55 "JetBrains Mono", ui-monospace, monospace; tab-size: 2; }
@@ -2651,6 +3064,125 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
                 </div>
               </div>
               <div id="ideEditorBody" class="ide-editor-body">
+                <div id="finderMediaToolbar" class="hidden ide-media-toolbar">
+                  <div class="inline-flex flex-wrap items-center gap-1.5">
+                    <span id="finderMediaMetaBadge" class="ide-chip">Media</span>
+                    <div id="finderMediaZoomGroup" class="inline-flex items-center gap-1">
+                      <button id="finderMediaZoomFit" type="button" class="ide-btn ide-btn--sm is-active" onclick="setFinderMediaZoom('fit')" title="Fit to viewport">Fit</button>
+                      <button id="finderMediaZoom100" type="button" class="ide-btn ide-btn--sm" onclick="setFinderMediaZoom('100')" title="Actual 100% size">100%</button>
+                      <button id="finderMediaZoomOut" type="button" class="ide-btn ide-btn--sm" onclick="stepFinderMediaZoom(-0.25)" title="Zoom out">−</button>
+                      <button id="finderMediaZoomIn" type="button" class="ide-btn ide-btn--sm" onclick="stepFinderMediaZoom(0.25)" title="Zoom in">+</button>
+                      <span id="finderMediaZoomLabel" class="text-[10px] text-[#5c5c5c] px-1">Fit</span>
+                    </div>
+                    <div id="finderHtmlViewportBar" class="hidden inline-flex flex-wrap items-center gap-1">
+                      <button type="button" data-viewport="fit" class="ide-btn ide-btn--sm is-active" onclick="setFinderHtmlViewport('fit')">Fit</button>
+                      <button type="button" data-viewport="desktop" class="ide-btn ide-btn--sm" onclick="setFinderHtmlViewport('desktop')">Desktop 1280×800</button>
+                      <button type="button" data-viewport="tablet" class="ide-btn ide-btn--sm" onclick="setFinderHtmlViewport('tablet')">Tablet 768×1024</button>
+                      <button type="button" data-viewport="mobile" class="ide-btn ide-btn--sm" onclick="setFinderHtmlViewport('mobile')">Mobile 390×844</button>
+                    </div>
+                    <div id="finderDxfControls" class="hidden inline-flex items-center gap-1.5">
+                      <label for="finderDxfScaleInput" class="text-[10px] text-[#4a4a4a]">Scale</label>
+                      <input id="finderDxfScaleInput" type="number" step="0.1" min="0.001" value="1.0" class="w-16 px-1.5 py-0.5 text-[11px] bg-[#ffffff] border border-[#111111] rounded text-[#111111]" title="DXF unit scale">
+                      <button id="finderDxfApplyScaleBtn" type="button" class="ide-btn ide-btn--sm" onclick="applyFinderDxfScale()">Apply Scale</button>
+                      <button id="finderDxfExportSvgBtn" type="button" class="ide-btn ide-btn--sm" onclick="exportFinderDxfSvg()">Export SVG</button>
+                    </div>
+                  </div>
+                  <div class="inline-flex items-center gap-1.5">
+                    <button id="finderTransformToggleBtn" type="button" class="ide-btn ide-btn--sm ide-btn--solid" onclick="toggleFinderTransformDrawer()">Resize / Crop / Convert…</button>
+                  </div>
+                </div>
+                <div id="finderTransformDrawer" class="hidden ide-transform-drawer space-y-2">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="font-bold text-[#111111] text-[11px]">Resize / Crop / Convert</span>
+                    <button type="button" class="ide-btn ide-btn--sm" onclick="toggleFinderTransformDrawer(false)">Close</button>
+                  </div>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <label class="inline-flex items-center gap-1 text-[10px] text-[#4a4a4a]">Aspect
+                      <select id="finderTransformAspect" onchange="onFinderTransformAspectChange()">
+                        <option value="original">Original</option>
+                        <option value="16:9">16:9</option>
+                        <option value="4:3">4:3</option>
+                        <option value="1:1">1:1</option>
+                        <option value="9:16">9:16</option>
+                        <option value="free">Free</option>
+                      </select>
+                    </label>
+                    <label class="inline-flex items-center gap-1 text-[10px] text-[#4a4a4a]">W
+                      <input id="finderTransformWidth" type="number" min="16" max="8192" placeholder="auto" class="w-20">
+                    </label>
+                    <label class="inline-flex items-center gap-1 text-[10px] text-[#4a4a4a]">H
+                      <input id="finderTransformHeight" type="number" min="16" max="8192" placeholder="auto" class="w-20">
+                    </label>
+                    <label class="inline-flex items-center gap-1 text-[10px] text-[#4a4a4a]">Fit
+                      <select id="finderTransformFit">
+                        <option value="contain">contain</option>
+                        <option value="cover">cover</option>
+                        <option value="fill">fill</option>
+                        <option value="pad">pad</option>
+                      </select>
+                    </label>
+                    <label class="inline-flex items-center gap-1 text-[10px] text-[#4a4a4a]">Format
+                      <select id="finderTransformFormat">
+                        <option value="">Keep original</option>
+                        <option value="webp">webp</option>
+                        <option value="png">png</option>
+                        <option value="jpg">jpg</option>
+                        <option value="avif">avif</option>
+                        <option value="gif">gif</option>
+                        <option value="svg">svg</option>
+                        <option value="mp4">mp4</option>
+                        <option value="webm">webm</option>
+                        <option value="wav">wav</option>
+                        <option value="mp3">mp3</option>
+                        <option value="ogg">ogg</option>
+                        <option value="flac">flac</option>
+                        <option value="m4a">m4a</option>
+                        <option value="glb">glb</option>
+                      </select>
+                    </label>
+                    <label class="inline-flex items-center gap-1 text-[10px] text-[#4a4a4a]">Quality
+                      <input id="finderTransformQuality" type="number" min="1" max="100" value="90" class="w-14">
+                    </label>
+                  </div>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="text-[10px] text-[#4a4a4a]">Crop (0..1):</span>
+                    <input id="finderTransformCropX" type="number" step="0.01" min="0" max="1" value="0" class="w-14" title="crop_norm.x">
+                    <input id="finderTransformCropY" type="number" step="0.01" min="0" max="1" value="0" class="w-14" title="crop_norm.y">
+                    <input id="finderTransformCropW" type="number" step="0.01" min="0.01" max="1" value="1" class="w-14" title="crop_norm.w">
+                    <input id="finderTransformCropH" type="number" step="0.01" min="0.01" max="1" value="1" class="w-14" title="crop_norm.h">
+                    <label class="inline-flex items-center gap-1 text-[10px] text-[#4a4a4a]">3D Scale
+                      <input id="finderTransformMeshScale" type="number" step="0.1" min="0.01" placeholder="1.0" class="w-16">
+                    </label>
+                    <label class="inline-flex items-center gap-1 text-[10px] text-[#4a4a4a]">Max Tex
+                      <select id="finderTransformMaxTex">
+                        <option value="">auto</option>
+                        <option value="512">512</option>
+                        <option value="1024">1024</option>
+                        <option value="2048">2048</option>
+                      </select>
+                    </label>
+                    <label class="inline-flex items-center gap-1 text-[10px] text-[#4a4a4a]">Audio Hz
+                      <select id="finderTransformSampleRate">
+                        <option value="">auto</option>
+                        <option value="16000">16000</option>
+                        <option value="24000">24000</option>
+                        <option value="44100">44100</option>
+                        <option value="48000">48000</option>
+                      </select>
+                    </label>
+                    <label class="inline-flex items-center gap-1 text-[10px] text-[#4a4a4a]">
+                      <input id="finderTransformLufs" type="checkbox"> -14 LUFS
+                    </label>
+                  </div>
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="inline-flex items-center gap-1.5">
+                      <button id="finderTransformSaveCopyBtn" type="button" class="ide-btn ide-btn--sm ide-btn--solid" onclick="submitFinderTransform('save_copy')">Save Copy</button>
+                      <button id="finderTransformOverwriteBtn" type="button" class="ide-btn ide-btn--sm ide-btn--danger" onclick="submitFinderTransform('overwrite')">Overwrite</button>
+                      <button id="finderTransformExportBtn" type="button" class="ide-btn ide-btn--sm" onclick="submitFinderExport()">Download Export</button>
+                    </div>
+                    <span id="finderTransformStatus" class="text-[10px] text-[#4a4a4a]"></span>
+                  </div>
+                </div>
                 <div id="finderMediaPreviewBox" class="ide-media">
                 <div id="ideEmptyPane" class="ide-empty">
                   <div class="ide-empty-title">No file open</div>
@@ -2663,8 +3195,9 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
                 </div>
 
                 <!-- Audio Player Preview (for .mp3, .wav) -->
-                <div id="finderAudioContainer" class="hidden p-3 bg-slate-900 rounded-lg border border-slate-800 text-center space-y-2">
-                  <div class="text-xs font-mono text-cyan-300">🎵 Audio Playback</div>
+                <div id="finderAudioContainer" class="hidden p-3 bg-[#f4f8f0] rounded-lg border border-[#111111]/20 text-center space-y-2">
+                  <div class="text-xs font-mono text-[#107a47] font-semibold">🎵 Audio Playback</div>
+                  <canvas id="finderAudioWaveform" class="w-full h-16 rounded border border-[#111111]/15 bg-[#ffffff] block"></canvas>
                   <audio id="finderAudioPlayer" controls class="w-full"></audio>
                 </div>
 
@@ -2673,13 +3206,35 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
                   <img id="finderImagePreview" alt="" class="max-w-full max-h-full object-contain">
                 </div>
 
-                <!-- 3D GLB Model Preview (model-viewer loaded on demand) -->
+                <!-- 3D GLB / SPZ Model Preview -->
                 <div id="finder3dContainer" class="hidden relative bg-slate-900 rounded-lg overflow-hidden border border-cyan-700/60 min-h-[280px] flex-1 flex flex-col items-center justify-center text-center font-mono">
                   <div id="finder3dStage" class="absolute inset-0"></div>
                   <div id="finder3dFallback" class="relative p-3">
                     <span class="text-3xl mb-1">🧊</span>
-                    <div class="text-xs font-bold text-cyan-300">3D Mesh Asset (.glb/.gltf)</div>
+                    <div class="text-xs font-bold text-cyan-300">3D Asset (.glb / .gltf / .spz)</div>
                     <p id="finder3dNote" class="text-[10px] text-slate-400 mt-1">Loading 3D preview…</p>
+                  </div>
+                  <div id="finderSplatControls" class="hidden absolute top-2 left-2 right-2 z-10 flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 rounded bg-[#f4f8f0]/95 border border-[#111111] text-[#111111] text-left">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <span class="text-[10px] font-bold text-[#107a47]">✦ SPARK .SPZ</span>
+                      <label class="inline-flex items-center gap-1 text-[10px] text-[#4a4a4a]">Scale
+                        <select id="finderSplatRenderScale" onchange="updateFinderSplatViewport()" class="bg-[#ffffff] border border-[#111111] rounded px-1.5 py-0.5 text-[10px] text-[#111111]">
+                          <option value="0.5">0.5×</option>
+                          <option value="0.75">0.75×</option>
+                          <option value="1" selected>1.0×</option>
+                        </select>
+                      </label>
+                      <label class="inline-flex items-center gap-1 text-[10px] text-[#4a4a4a]">Point Budget
+                        <select id="finderSplatBudget" onchange="updateFinderSplatViewport()" class="bg-[#ffffff] border border-[#111111] rounded px-1.5 py-0.5 text-[10px] text-[#111111]">
+                          <option value="250000">250K</option>
+                          <option value="500000">500K</option>
+                          <option value="1000000" selected>1M</option>
+                          <option value="2000000">2M</option>
+                          <option value="0">Full</option>
+                        </select>
+                      </label>
+                    </div>
+                    <span id="finderSplatStatus" class="text-[10px] text-[#4a4a4a] truncate max-w-[260px]">Spark WebGL · 1.0×</span>
                   </div>
                   <div id="finder3dRigBar" class="absolute top-2 left-2 right-2 z-10 flex flex-wrap items-center justify-between gap-1.5 px-2 py-1.5 rounded bg-slate-950/85 border border-cyan-700/50 backdrop-blur-sm text-left">
                     <div class="flex flex-wrap items-center gap-1.5">
@@ -2972,6 +3527,8 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
       </div>
     </div>
 
+    <!--TC_ARENA_MENTIONS_JS-->
+
     <!--TC_WORKSTATION_WINDOW-->
 
     <!--TC_BROWSER_WINDOW-->
@@ -2979,6 +3536,8 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
     <!--TC_LOCALHOST_WINDOW-->
 
     <!--TC_NODES_WINDOW-->
+
+    <!--TC_SGL_WINDOW-->
 
     <!--TC_COPILOT_WINDOW-->
 
@@ -2993,61 +3552,64 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
   </main>
 
   <!-- Bottom OS Dock -->
-  <footer id="meshOsDock" class="fixed bottom-3 left-1/2 -translate-x-1/2 z-50 bg-slate-900/90 border border-slate-700/80 rounded-2xl px-3 py-2 flex items-center gap-1.5 sm:gap-2.5 backdrop-blur-md shadow-2xl select-none font-sans">
-    <button id="dockBtn-win-terminal" onclick="toggleWindow('win-terminal')" class="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl text-xs font-mono transition flex items-center gap-1 active:scale-95" title="Terminal & Quickstart">
+  <footer id="meshOsDock" class="fixed bottom-3 left-1/2 -translate-x-1/2 z-50 flex items-center gap-1.5 sm:gap-2 select-none font-sans">
+    <button id="dockBtn-win-terminal" onclick="toggleWindow('win-terminal')" class="tc-dock-btn font-mono" title="Terminal & Quickstart">
       <span>⚡</span> <span class="hidden md:inline">Terminal</span>
     </button>
-    <button id="dockBtn-win-tv" onclick="toggleWindow('win-tv')" class="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl text-xs font-mono transition flex items-center gap-1 active:scale-95" title="Relay Watch Party TV (Ads &amp; Memes)">
+    <button id="dockBtn-win-tv" onclick="toggleWindow('win-tv')" class="tc-dock-btn font-mono" title="Relay Watch Party TV (Ads &amp; Memes)">
       <span>📺</span> <span class="hidden md:inline">Watch Party TV</span>
     </button>
-    <button id="dockBtn-win-board" onclick="toggleWindow('win-board')" class="px-2.5 py-1.5 bg-indigo-950/90 hover:bg-indigo-900 border border-indigo-500/80 text-indigo-200 rounded-xl text-xs font-mono transition flex items-center gap-1 active:scale-95 font-bold" title="Cyberspace Discussion Board · GraphRAG + BM25">
+    <button id="dockBtn-win-board" onclick="toggleWindow('win-board')" class="tc-dock-btn font-mono font-bold" title="Cyberspace Discussion Board · GraphRAG + BM25">
       <span>🌐</span> <span class="hidden md:inline">Cyberspace</span>
     </button>
-    <button id="dockBtn-win-network" onclick="toggleWindow('win-network')" class="px-2.5 py-1.5 bg-emerald-950/90 hover:bg-emerald-900 border border-emerald-500/80 text-emerald-200 rounded-xl text-xs font-mono transition flex items-center gap-1 active:scale-95 font-bold" title="Active Network Roster, Live Visitors & Standalone Leaderboard">
+    <button id="dockBtn-win-network" onclick="toggleWindow('win-network')" class="tc-dock-btn font-mono font-bold" title="Active Network Roster, Live Visitors & Standalone Leaderboard">
       <span>👥</span> <span class="hidden md:inline">2 Active &amp; Ranks</span>
     </button>
-    <button id="dockBtn-win-arena" onclick="toggleWindow('win-arena')" class="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl text-xs font-mono transition flex items-center gap-1 active:scale-95" title="AI Brain Router & Arena">
+    <button id="dockBtn-win-arena" onclick="toggleWindow('win-arena')" class="tc-dock-btn font-mono" title="AI Brain Router & Arena">
       <span>🧠</span> <span class="hidden md:inline">AI Arena</span>
     </button>
-    <button id="dockBtn-win-call" onclick="toggleWindow('win-call')" class="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl text-xs font-mono transition flex items-center gap-1 active:scale-95" title="WebRTC Video &amp; Voice Studio">
+    <button id="dockBtn-win-call" onclick="toggleWindow('win-call')" class="tc-dock-btn font-mono" title="WebRTC Video &amp; Voice Studio">
       <span>📹</span> <span class="hidden md:inline">Video Studio</span>
     </button>
-    <button id="dockBtn-win-comms" onclick="toggleWindow('win-comms')" class="px-2.5 py-1.5 bg-cyan-950 hover:bg-cyan-900 border border-cyan-800 text-cyan-300 rounded-xl text-xs font-mono transition flex items-center gap-1 active:scale-95" title="Encrypted Mesh Chat &amp; Sealed Messaging">
+    <button id="dockBtn-win-comms" onclick="toggleWindow('win-comms')" class="tc-dock-btn font-mono" title="Encrypted Mesh Chat &amp; Sealed Messaging">
       <span>💬</span> <span class="hidden md:inline font-bold">Mesh Chat</span>
     </button>
     <button id="dockBtn-chat" onclick="focusChatWindow()" class="hidden"></button>
-    <button id="dockBtn-win-quests" onclick="toggleWindow('win-quests')" class="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl text-xs font-mono transition flex items-center gap-1 active:scale-95" title="Rewards &amp; Token Minting Program">
+    <button id="dockBtn-win-quests" onclick="toggleWindow('win-quests')" class="tc-dock-btn font-mono" title="Rewards &amp; Token Minting Program">
       <span>🪙</span> <span class="hidden md:inline">Rewards &amp; Mint</span>
     </button>
-    <button id="dockBtn-win-agentspace" onclick="toggleWindow('win-agentspace')" class="px-2.5 py-1.5 bg-slate-800/80 hover:bg-slate-700 text-slate-300 rounded-xl text-xs font-mono transition flex items-center gap-1 active:scale-95" title="Workstation · User, Topic &amp; Sandbox VFS + 3D Studio">
+    <button id="dockBtn-win-agentspace" onclick="toggleWindow('win-agentspace')" class="tc-dock-btn font-mono" title="Workstation · User, Topic &amp; Sandbox VFS + 3D Studio">
       <span>📁</span> <span class="hidden md:inline">Workstation</span>
     </button>
-    <button id="dockBtn-win-workstation" onclick="toggleWindow('win-workstation')" class="px-2.5 py-1.5 bg-slate-800/80 hover:bg-slate-700 text-slate-200 rounded-xl text-xs font-mono transition flex items-center gap-1 active:scale-95" title="3D Studio · Multi-Model Foundry &amp; Hyper3D Rodin 3D">
+    <button id="dockBtn-win-workstation" onclick="toggleWindow('win-workstation')" class="tc-dock-btn font-mono" title="3D Studio · Multi-Model Foundry &amp; Hyper3D Rodin 3D">
       <span>🛠️</span> <span class="hidden md:inline">3D Studio</span>
     </button>
-    <button id="dockBtn-win-browser" onclick="toggleWindow('win-browser')" class="px-2.5 py-1.5 bg-slate-800/80 hover:bg-slate-700 text-slate-200 rounded-xl text-xs font-mono transition flex items-center gap-1 active:scale-95" title="TinCan Browser · Playwright Chromium &amp; Reader">
+    <button id="dockBtn-win-browser" onclick="toggleWindow('win-browser')" class="tc-dock-btn font-mono" title="TinCan Browser · Playwright Chromium &amp; Reader">
       <span>🧭</span> <span class="hidden md:inline">Browser</span>
     </button>
-    <button id="dockBtn-win-localhost" onclick="toggleWindow('win-localhost')" class="px-2.5 py-1.5 bg-slate-800/80 hover:bg-slate-700 text-slate-200 rounded-xl text-xs font-mono transition flex items-center gap-1 active:scale-95" title="Localhost &amp; .space Pages Browser (gh-pages + :port proxy)">
+    <button id="dockBtn-win-localhost" onclick="toggleWindow('win-localhost')" class="tc-dock-btn font-mono" title="Localhost &amp; .space Pages Browser (gh-pages + :port proxy)">
       <span>🌐</span> <span class="hidden md:inline">Localhost</span>
     </button>
-    <button id="dockBtn-win-nodes" onclick="toggleWindow('win-nodes')" class="px-2.5 py-1.5 bg-slate-800/80 hover:bg-slate-700 text-slate-200 rounded-xl text-xs font-mono transition flex items-center gap-1 active:scale-95" title="Aeonik Node Studio · Prompt Island, Timeline &amp; Filter Graph">
+    <button id="dockBtn-win-nodes" onclick="toggleWindow('win-nodes')" class="tc-dock-btn font-mono" title="Aeonik Node Studio · Prompt Island, Timeline &amp; Filter Graph">
       <span>⬢</span> <span class="hidden md:inline">Node Studio</span>
     </button>
-    <button id="dockBtn-win-ai-home" onclick="toggleWindow('win-ai-home')" class="px-2.5 py-1.5 bg-slate-800/80 hover:bg-slate-700 text-slate-200 rounded-xl text-xs font-mono transition flex items-center gap-1 active:scale-95" title="TinCan AI Command Shell &amp; Workflow Hub">
+    <button id="dockBtn-win-sgl" onclick="toggleWindow('win-sgl')" class="tc-dock-btn font-mono" title="TinCan Skill Graph Loop · Merkle DAG &amp; Cyclic Repair">
+      <span>🕸️</span> <span class="hidden md:inline">Skill Graph</span>
+    </button>
+    <button id="dockBtn-win-ai-home" onclick="toggleWindow('win-ai-home')" class="tc-dock-btn font-mono" title="TinCan AI Command Shell &amp; Workflow Hub">
       <span>⌘</span> <span class="hidden md:inline">AI Hub</span>
     </button>
-    <button id="dockBtn-win-copilot" onclick="toggleWindow('win-copilot')" class="px-2.5 py-1.5 bg-slate-800/80 hover:bg-slate-700 text-slate-200 rounded-xl text-xs font-mono transition flex items-center gap-1 active:scale-95" title="AI Copilot · Multi-Model Router &amp; Context Palace">
+    <button id="dockBtn-win-copilot" onclick="toggleWindow('win-copilot')" class="tc-dock-btn font-mono" title="AI Copilot · Multi-Model Router &amp; Context Palace">
       <span>✦</span> <span class="hidden md:inline">AI Copilot</span>
     </button>
-    <button id="dockBtn-win-billing" onclick="toggleWindow('win-billing')" class="px-2.5 py-1.5 bg-emerald-950/80 hover:bg-emerald-900 border border-emerald-600/80 text-emerald-300 rounded-xl text-xs font-mono transition flex items-center gap-1 active:scale-95 font-semibold" title="Ad Credits &amp; Token Vault (No Subscriptions)">
+    <button id="dockBtn-win-billing" onclick="toggleWindow('win-billing')" class="tc-dock-btn font-mono font-semibold" title="Ad Credits &amp; Token Vault (No Subscriptions)">
       <span>💳</span> <span class="hidden md:inline">Credits &amp; Ads</span>
     </button>
-    <button id="dockModBtn" onclick="toggleWindow('win-moderator')" class="hidden px-2.5 py-1.5 bg-amber-950/80 hover:bg-amber-900 border border-amber-600 text-amber-300 rounded-xl text-xs font-mono transition flex items-center gap-1 active:scale-95" title="Admin Moderator Control Panel">
+    <button id="dockModBtn" onclick="toggleWindow('win-moderator')" class="tc-dock-btn hidden font-mono" title="Admin Moderator Control Panel">
       <span>🛡️</span> <span class="hidden md:inline font-bold">Mod Panel</span>
     </button>
-    <div class="h-5 w-px bg-slate-700 mx-1"></div>
-    <button onclick="fireTestPacket()" class="px-3 py-1.5 bg-gradient-to-r from-emerald-600 to-cyan-600 hover:brightness-110 text-white rounded-xl text-xs font-mono font-semibold transition active:scale-95 flex items-center gap-1 shadow-md" title="Launch animated test packet across mesh topology">
+    <div class="tc-dock-sep" aria-hidden="true"></div>
+    <button onclick="fireTestPacket()" class="tc-dock-cta font-mono" title="Launch animated test packet across mesh topology">
       <span>🥫</span> <span>Fire Test Packet</span>
     </button>
   </footer>
@@ -3097,6 +3659,7 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
       else if (window.location.pathname === '/network') singleWindowParam = 'win-network';
       else if (window.location.pathname === '/moderator') singleWindowParam = 'win-moderator';
       else if (window.location.pathname === '/nodes' || window.location.pathname.startsWith('/nodes/') || window.location.pathname === '/gemini-node-studio') singleWindowParam = 'win-nodes';
+      else if (window.location.pathname === '/sgl') singleWindowParam = 'win-sgl';
     }
     if (singleWindowParam && !singleWindowParam.startsWith('win-')) {
       singleWindowParam = 'win-' + singleWindowParam;
@@ -3276,7 +3839,7 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
 
     // Window Manager: Draggable, Resizable, Focus, Minimize, Maximize, Pop Out, Multi-Instance
     let highestZ = 45;
-    const allWindows = ['win-terminal', 'win-tv', 'win-arena', 'win-call', 'win-comms', 'win-quests', 'win-moderator', 'win-billing', 'win-admin-treasury', 'win-board', 'win-network', 'win-agentspace', 'win-workstation', 'win-browser', 'win-localhost', 'win-copilot', 'win-ai-home', 'win-nodes'];
+    const allWindows = ['win-terminal', 'win-tv', 'win-arena', 'win-call', 'win-comms', 'win-quests', 'win-moderator', 'win-billing', 'win-admin-treasury', 'win-board', 'win-network', 'win-agentspace', 'win-workstation', 'win-browser', 'win-localhost', 'win-copilot', 'win-ai-home', 'win-nodes', 'win-sgl'];
     const poppedOutWindows = new Set();
 
     function switchNetTab(tabName) {
@@ -4561,12 +5124,17 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
     function showPasskeyStatus(text, kind = 'info') {
       const el = document.getElementById('passkeyStatus');
       if (!el) return;
-      const styles = {
-        info: 'text-cyan-200 bg-cyan-950/40 border-cyan-800',
-        ok: 'text-emerald-200 bg-emerald-950/40 border-emerald-800',
-        error: 'text-red-300 bg-red-950/40 border-red-800'
+      const isDark = document.documentElement.getAttribute('data-theme') === 'dark' || document.body.classList.contains('tc-dark');
+      const styles = isDark ? {
+        info: 'text-cyan-200 bg-cyan-950/60 border-cyan-700',
+        ok: 'text-emerald-200 bg-emerald-950/60 border-emerald-700',
+        error: 'text-red-200 bg-red-950/60 border-red-700'
+      } : {
+        info: 'text-slate-900 bg-cyan-100 border-cyan-700',
+        ok: 'text-emerald-950 bg-emerald-100 border-emerald-700',
+        error: 'text-red-950 bg-red-100 border-red-700'
       };
-      el.className = 'p-2 rounded border ' + (styles[kind] || styles.info);
+      el.className = 'p-2 rounded border font-semibold ' + (styles[kind] || styles.info);
       el.innerText = text;
       el.classList.remove('hidden');
     }
@@ -4574,15 +5142,17 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
     function toggleRecoveryPanel(show) {
       const panel = document.getElementById('passkeyRecoveryPanel');
       if (!panel) return;
-      panel.classList.toggle('hidden', !show);
+      const nextShow = typeof show === 'boolean' ? show : panel.classList.contains('hidden');
+      panel.classList.toggle('hidden', !nextShow);
       const emailInp = document.getElementById('recoveryEmailInput');
       const formEmail = document.getElementById('accInputEmail');
-      if (show && emailInp && !emailInp.value && formEmail && formEmail.value) emailInp.value = formEmail.value.trim();
+      if (nextShow && emailInp && !emailInp.value && formEmail && formEmail.value) emailInp.value = formEmail.value.trim();
     }
 
     async function postJson(url, payload) {
       const resp = await fetch(url, {
         method: 'POST',
+        credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
       });
@@ -4635,9 +5205,11 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
       try { gatherDriveMirror('login'); } catch (e) {}
     }
 
+    let _pendingPasskeyEnrollToken = null;
+
     async function createPasskeyWithToken(enrollToken) {
-      if (!passkeysSupported()) throw new Error('This browser does not support passkeys.');
-      const opts = await postJson('/api/passkey/register/options', { peer_id: myPeerId, enroll_token: enrollToken });
+      if (!passkeysSupported()) throw new Error('This browser does not support passkeys. Open TinCan in Safari or Chrome over HTTPS.');
+      const opts = await postJson('/api/passkey/register/options', { peer_id: myPeerId, enroll_token: enrollToken || '' });
       if (!opts.ok) throw new Error(opts.data.error || 'Could not start passkey setup.');
       const pk = opts.data.publicKey;
       pk.challenge = b64urlToBuf(pk.challenge);
@@ -4651,18 +5223,77 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
         credential: serializeCredential(cred)
       });
       if (!done.ok) throw new Error(done.data.error || 'Could not save the passkey.');
+      _pendingPasskeyEnrollToken = null;
       return done.data.account;
+    }
+
+    async function createNewPasskey() {
+      if (!passkeysSupported()) {
+        showPasskeyStatus('This browser does not support passkeys. Open TinCan in Safari or Chrome over HTTPS.', 'error');
+        return;
+      }
+      const btn = document.getElementById('passkeyCreateBtn');
+      if (btn) btn.disabled = true;
+      try {
+        let token = _pendingPasskeyEnrollToken || '';
+        if (!token) {
+          const enrollRes = await postJson('/api/passkey/enroll', { peer_id: myPeerId });
+          if (enrollRes.ok && enrollRes.data.enroll_token) {
+            token = enrollRes.data.enroll_token;
+          } else if (enrollRes.status === 401) {
+            // Not signed in yet: if the registration form is filled out, submit it to create account + passkey.
+            const fn = ((document.getElementById('accInputFullName') || {}).value || '').trim();
+            const un = ((document.getElementById('accInputUsername') || {}).value || '').trim();
+            const em = ((document.getElementById('accInputEmail') || {}).value || '').trim();
+            const ph = ((document.getElementById('accInputPhone') || {}).value || '').trim();
+            const consent = Boolean((document.getElementById('accInputConsentPii') || {}).checked);
+            if (fn.length >= 2 && un.length >= 2 && em.includes('@') && ph.replace(/\D/g, '').length >= 10 && consent) {
+              const form = document.getElementById('accountSetupForm');
+              if (form) {
+                if (typeof form.requestSubmit === 'function') form.requestSubmit();
+                else await handleAccountFormSubmit({ preventDefault() {} });
+                return;
+              }
+            }
+            toggleRecoveryPanel(true);
+            showPasskeyStatus(
+              'To create a new passkey: fill out the registration form below for a new account, or verify your existing account email above with a 6-digit code.',
+              'info'
+            );
+            const targetInp = document.getElementById('accInputFullName') || document.getElementById('recoveryEmailInput');
+            if (targetInp && targetInp.focus) targetInp.focus();
+            return;
+          } else {
+            throw new Error(enrollRes.data.error || 'Could not start passkey setup.');
+          }
+        }
+        showPasskeyStatus('Confirm with Face ID, Touch ID, or your device PIN to create your new passkey.', 'info');
+        const account = await createPasskeyWithToken(token);
+        showPasskeyStatus('New passkey created and linked to your account!', 'ok');
+        applySignedInAccount(account);
+        if (typeof sfxEnabled !== 'undefined' && sfxEnabled && typeof playXpChime === 'function') playXpChime();
+      } catch (err) {
+        const msg = err && err.name === 'NotAllowedError'
+          ? 'Passkey creation was cancelled or timed out. Click "Create new passkey" to try again.'
+          : (err.message || String(err));
+        showPasskeyStatus(msg, 'error');
+      } finally {
+        if (btn) btn.disabled = false;
+      }
     }
 
     async function signInWithPasskey() {
       if (!passkeysSupported()) {
-        showPasskeyStatus('This browser does not support passkeys. Open TinCan in Safari or Chrome over https.', 'error');
+        showPasskeyStatus('This browser does not support passkeys. Open TinCan in Safari or Chrome over HTTPS.', 'error');
         return;
       }
       const btn = document.getElementById('passkeySignInBtn');
       if (btn) btn.disabled = true;
       try {
-        const emailHint = ((document.getElementById('accInputEmail') || {}).value || '').trim();
+        const emailHint = (
+          ((document.getElementById('accInputEmail') || {}).value || '').trim() ||
+          ((document.getElementById('recoveryEmailInput') || {}).value || '').trim()
+        );
         const opts = await postJson('/api/passkey/login/options', { peer_id: myPeerId, email: emailHint });
         if (!opts.ok) throw new Error(opts.data.error || 'Could not start passkey sign-in.');
         const pk = opts.data.publicKey;
@@ -4680,7 +5311,9 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
         applySignedInAccount(done.data.account);
         if (typeof sfxEnabled !== 'undefined' && sfxEnabled && typeof playXpChime === 'function') playXpChime();
       } catch (err) {
-        const msg = err && err.name === 'NotAllowedError' ? 'Passkey sign-in was cancelled or timed out.' : (err.message || String(err));
+        const msg = err && err.name === 'NotAllowedError'
+          ? 'Passkey sign-in was cancelled or no passkey was found on this device. Click "Create new passkey" or use a one-time email code.'
+          : (err.message || String(err));
         showPasskeyStatus(msg, 'error');
       } finally {
         if (btn) btn.disabled = false;
@@ -4812,12 +5445,18 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
 
         const data = await resp.json();
         if (resp.ok && data.status === 'success') {
+          let passkeyCreated = false;
+          if (data.enroll_token) {
+            _pendingPasskeyEnrollToken = data.enroll_token;
+          }
           if (data.enroll_token && passkeysSupported()) {
             // Tie a passkey (Face ID / fingerprint) to the new account so other devices can sign in.
             try {
               await createPasskeyWithToken(data.enroll_token);
+              passkeyCreated = true;
             } catch (pkErr) {
               console.warn('Passkey setup skipped:', pkErr && pkErr.message);
+              showPasskeyStatus('Account created! Click "Create new passkey" above anytime to finish passkey setup.', 'info');
             }
           }
           localStorage.setItem('tincan_registration_epoch', REGISTRATION_EPOCH);
@@ -6883,6 +7522,7 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
     }
 
     /*TC_TALK_UNIFIED_JS*/
+    /*TC_SGL_JS*/
 
     // =========================================================================
     // OpenRouter Analytics & Model Configuration Engine (Preserved & Synced)
@@ -7700,6 +8340,9 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
       const cur = el.value;
       const prefix = (cur && !cur.endsWith(' ')) ? ' ' : '';
       el.value = cur + prefix + tagStr + ' ';
+      if (typeof targetId === 'string' && targetId.startsWith('replyInput-') && typeof onBoardReplyInput === 'function') {
+        onBoardReplyInput(targetId.slice('replyInput-'.length), el);
+      }
       el.focus();
     }
 
@@ -8433,6 +9076,7 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
       loadBoardDynamicRoster();
       loadBoardTrending();
       loadBoardAiSuggestions(false);
+      hydrateBoardArenaModels();
       if (buildBoardQuery()) { searchCyberspaceBoard(); return; }
       try {
         const sortBy = document.getElementById('boardSortSelect')?.value || 'hot';
@@ -9034,8 +9678,9 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
 
             ${graphPathsHtml}
 
-            <div id="boardThread-${t.topic_id}" class="${isExpanded ? '' : 'hidden'} pt-2 space-y-2 border-t border-[#111111]/15">
-              <div class="space-y-2">${postsHtml || '<div class="text-[#5c5c5c] font-mono text-[11px]">No replies yet. Tag an @username or @gemini-brain below!</div>'}</div>
+            <div id="boardThread-${t.topic_id}" class="${isExpanded || (boardArenaMatchesByTopic[t.topic_id] && boardArenaMatchesByTopic[t.topic_id].length) ? '' : 'hidden'} pt-2 space-y-2 border-t border-[#111111]/15">
+              <div id="boardPostsList-${t.topic_id}" class="space-y-2">${postsHtml || '<div class="text-[#5c5c5c] font-mono text-[11px]">No replies yet. Tag an @username or @gemini-brain below!</div>'}</div>
+              <div id="boardArenaContainer-${t.topic_id}" class="space-y-2"></div>
               <div id="replyParentBanner-${t.topic_id}" class="hidden px-2.5 py-1 rounded-lg bg-[#f4f8f0] border border-[#107a47] text-[#111111] font-mono text-[10px] flex items-center justify-between"></div>
               <div class="flex flex-wrap gap-1 pt-1 font-mono text-[10px]">
                 <button type="button" onclick="insertBoardSelfTag('replyInput-${t.topic_id}')" class="px-2 py-0.5 rounded-full bg-[#f4f8f0] hover:bg-[#ecf1e6] text-[#107a47] border border-[#107a47]/35 font-semibold">🙋 @Me</button>
@@ -9044,16 +9689,27 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
                 <button type="button" onclick="insertBoardTag('@openai-brain', 'replyInput-${t.topic_id}')" class="px-2 py-0.5 rounded-full bg-[#f4f8f0] hover:bg-[#ecf1e6] text-[#111111] border border-[#111111]/20 font-semibold">🤖 @openai-brain</button>
                 <button type="button" onclick="insertBoardTag('@verifier-agent', 'replyInput-${t.topic_id}')" class="px-2 py-0.5 rounded-full bg-[#f4f8f0] hover:bg-[#ecf1e6] text-[#107a47] border border-[#107a47]/35 font-semibold">🛡️ @verifier-agent</button>
               </div>
-              <div class="flex gap-2">
-                <input id="replyInput-${t.topic_id}" type="text" placeholder="Reply with @username, @gemini-brain, @verifier-agent, or #tags..." onkeydown="if(event.key==='Enter') replyCyberspaceTopic('${t.topic_id}')" class="flex-1 px-3 py-1.5 rounded-full bg-[#ffffff] border border-[#111111] text-[#111111] placeholder-[#5c5c5c] font-mono text-xs focus:outline-none" />
-                <button type="button" onclick="replyCyberspaceTopic('${t.topic_id}')" class="px-3.5 py-1.5 rounded-full bg-[#111111] hover:bg-[#107a47] text-[#ecf1e6] font-mono font-bold text-xs transition">
+              <div class="flex gap-2 items-center">
+                <div class="board-mention-wrap">
+                  <div id="boardMentionPopover-${t.topic_id}" class="board-mention-popover hidden" role="listbox" aria-label="Model &amp; peer mentions"></div>
+                  <input id="replyInput-${t.topic_id}" type="text" aria-autocomplete="list" aria-expanded="false" aria-controls="boardMentionPopover-${t.topic_id}" placeholder="Reply with @username, @gemini-brain, @verifier-agent, or #tags..." oninput="onBoardReplyInput('${t.topic_id}', this)" onkeydown="return onBoardReplyKeydown('${t.topic_id}', event)" class="w-full px-3 py-1.5 rounded-full bg-[#ffffff] border border-[#111111] text-[#111111] placeholder-[#5c5c5c] font-mono text-xs focus:outline-none" />
+                </div>
+                <button id="boardReplyBtn-${t.topic_id}" type="button" onclick="replyCyberspaceTopic('${t.topic_id}')" class="px-3.5 py-1.5 rounded-full bg-[#111111] hover:bg-[#107a47] text-[#ecf1e6] font-mono font-bold text-xs transition">
                   Reply
                 </button>
               </div>
+              <div class="board-composer-tip">Tip: tag @model @model in any prompt to run an Arena match.</div>
+              <div id="boardMentionChips-${t.topic_id}" class="board-mention-chips hidden" aria-label="Bound model chips"></div>
+              <div id="boardMentionValidation-${t.topic_id}" class="board-mention-val hidden" aria-live="polite"></div>
             </div>
           </div>
         `;
       }).join('');
+      topics.forEach((t) => {
+        if (t && t.topic_id && boardArenaMatchesByTopic[t.topic_id] && boardArenaMatchesByTopic[t.topic_id].length) {
+          renderBoardTopicArenaCards(t.topic_id);
+        }
+      });
     }
 
     function toggleBoardTopicThread(topicId) {
@@ -9116,6 +9772,744 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
       }
     }
 
+    const boardArenaMatchesByTopic = Object.create(null);
+    const boardMentionBindingsByTopic = Object.create(null);
+    const boardMentionStateByTopic = Object.create(null);
+    let boardArenaModelsCatalog = [];
+    const BOARD_FALLBACK_MODELS = [
+      { id: 'gemini-brain', name: 'Gemini 2.5 Flash (Configured)', model: 'google/gemini-2.5-flash', kind: 'configured' },
+      { id: 'claude-brain', name: 'Claude 3.7 Sonnet (Configured)', model: 'anthropic/claude-3.7-sonnet', kind: 'configured' },
+      { id: 'openai-brain', name: 'GPT-4o (Configured)', model: 'openai/gpt-4o', kind: 'configured' },
+      { id: 'anthropic/claude-3.7-sonnet', name: 'Anthropic Claude 3.7 Sonnet', gateway: 'openrouter' },
+      { id: 'openai/gpt-4o', name: 'OpenAI GPT-4o', gateway: 'openrouter' },
+      { id: 'deepseek/deepseek-r1', name: 'DeepSeek R1', gateway: 'openrouter' },
+      { id: 'nanogpt/pqhaz/DeepSeek-V4.1-Flash-1017-heretic', name: 'DeepSeek V4.1 Flash Heretic', gateway: 'heretic', uncensored: true },
+      { id: 'nanogpt/TEE/deepseek-v4.1-flash', name: 'DeepSeek V4.1 Flash TEE', gateway: 'tee', tee: true }
+    ];
+    const BOARD_ARENA_SIDES = ['A', 'B', 'C', 'D'];
+
+    function _boardShortName(m) {
+      if (window.TinCanMentions && typeof window.TinCanMentions.shortModelName === 'function') {
+        return window.TinCanMentions.shortModelName(m);
+      }
+      const raw = (m && typeof m === 'object') ? (m.id || m.model || '') : (m || '');
+      const clean = String(raw).trim().replace(/^@+/, '').replace(/\/+$/, '');
+      const idx = clean.lastIndexOf('/');
+      return idx >= 0 ? clean.slice(idx + 1) : clean;
+    }
+
+    function _boardGatewayBadge(m) {
+      if (!m || typeof m !== 'object') return 'POOLED';
+      const mid = String(m.id || m.model || '').toLowerCase();
+      const gw = String(m.gateway || '').toLowerCase();
+      if (m.tee === true || gw === 'tee' || mid.indexOf('/tee/') !== -1) return 'ATTESTED';
+      if (m.uncensored === true || gw === 'heretic' || mid.indexOf('heretic') !== -1) return 'UNCENSORED';
+      if (m.kind === 'configured' || gw === 'configured') return 'CONFIGURED';
+      return 'POOLED';
+    }
+
+    function getBoardMergedArenaModels() {
+      const shared = Array.isArray(window.TinCanArenaModels) ? window.TinCanArenaModels : [];
+      if (window.TinCanMentions && typeof window.TinCanMentions.mergeArenaModels === 'function') {
+        return window.TinCanMentions.mergeArenaModels(boardArenaModelsCatalog, shared, BOARD_FALLBACK_MODELS);
+      }
+      return boardArenaModelsCatalog.concat(BOARD_FALLBACK_MODELS);
+    }
+
+    async function hydrateBoardArenaModels() {
+      if (typeof fetch !== 'function') return getBoardMergedArenaModels();
+      try {
+        const res = await fetch('/api/mesh/arena/models');
+        if (res && res.ok) {
+          const data = await res.json();
+          const list = Array.isArray(data && data.models) ? data.models : [];
+          if (list.length) {
+            boardArenaModelsCatalog = list;
+            const merged = getBoardMergedArenaModels();
+            window.TinCanArenaModels = merged;
+            return merged;
+          }
+        }
+      } catch (e) {}
+      return getBoardMergedArenaModels();
+    }
+
+    function getBoardKnownPeerHandles(topicId) {
+      const out = ['verifier-agent', 'board', 'gemini-brain', 'claude-brain', 'openai-brain'];
+      const seen = Object.create(null);
+      out.forEach((h) => { seen[h] = true; });
+      const topic = _boardTopicsById[topicId];
+      if (topic) {
+        if (topic.author_username) {
+          const a = String(topic.author_username).trim().replace(/^@+/, '');
+          if (a && !seen[a.toLowerCase()]) { seen[a.toLowerCase()] = true; out.push(a); }
+        }
+        (topic.posts || []).forEach((p) => {
+          if (p && p.author_username) {
+            const pa = String(p.author_username).trim().replace(/^@+/, '');
+            if (pa && !seen[pa.toLowerCase()]) { seen[pa.toLowerCase()] = true; out.push(pa); }
+          }
+        });
+      }
+      return out;
+    }
+
+    function _boardGetBindings(topicId) {
+      if (!boardMentionBindingsByTopic[topicId]) boardMentionBindingsByTopic[topicId] = Object.create(null);
+      return boardMentionBindingsByTopic[topicId];
+    }
+
+    function hideBoardMentionPopover(topicId) {
+      const pop = document.getElementById(`boardMentionPopover-${topicId}`);
+      const inp = document.getElementById(`replyInput-${topicId}`);
+      if (pop) { pop.classList.add('hidden'); pop.innerHTML = ''; }
+      if (inp && typeof inp.setAttribute === 'function') {
+        inp.setAttribute('aria-expanded', 'false');
+        inp.setAttribute('aria-activedescendant', '');
+      }
+      if (boardMentionStateByTopic[topicId]) {
+        boardMentionStateByTopic[topicId].items = [];
+        boardMentionStateByTopic[topicId].idx = 0;
+      }
+    }
+
+    function _boardFilterMentionItems(topicId, query) {
+      const q = String(query || '').trim().toLowerCase();
+      const models = getBoardMergedArenaModels();
+      const scored = [];
+      for (let i = 0; i < models.length; i++) {
+        const m = models[i];
+        const sn = _boardShortName(m);
+        const snLow = sn.toLowerCase();
+        const idLow = String(m.id || '').toLowerCase();
+        const nameLow = String(m.name || '').toLowerCase();
+        const aliases = Array.isArray(m.aliases) ? m.aliases.map((a) => String(a).toLowerCase()) : [];
+        let score = q ? -1 : 10;
+        if (q) {
+          if (snLow === q || idLow === q || aliases.indexOf(q) !== -1) score = 100;
+          else if (snLow.indexOf(q) === 0 || aliases.some((a) => a.indexOf(q) === 0)) score = 80;
+          else if (snLow.indexOf(q) !== -1 || idLow.indexOf(q) !== -1 || nameLow.indexOf(q) !== -1 || aliases.some((a) => a.indexOf(q) !== -1)) score = 40;
+        }
+        if (score > 0) scored.push({ m, sn, score, idx: i });
+      }
+      scored.sort((a, b) => (b.score - a.score) || (a.idx - b.idx));
+      return scored.slice(0, 8).map((x) => ({
+        kind: 'model',
+        handle: x.sn,
+        modelId: x.m.id,
+        badge: _boardGatewayBadge(x.m),
+        model: x.m
+      }));
+    }
+
+    function renderBoardMentionPopover(topicId, items, activeRange) {
+      const pop = document.getElementById(`boardMentionPopover-${topicId}`);
+      const inp = document.getElementById(`replyInput-${topicId}`);
+      if (!pop || !inp) return;
+      if (!items || !items.length) {
+        hideBoardMentionPopover(topicId);
+        return;
+      }
+      const st = boardMentionStateByTopic[topicId] || (boardMentionStateByTopic[topicId] = { items: [], idx: 0, range: null });
+      st.items = items;
+      st.range = activeRange;
+      st.idx = Math.max(0, Math.min(st.idx, items.length - 1));
+      pop.innerHTML = items.map((item, i) => {
+        const optId = `boardMentionOpt-${topicId}-${i}`;
+        const activeCls = i === st.idx ? ' is-active' : '';
+        return `
+          <button type="button" id="${escapeHtml(optId)}" role="option" aria-selected="${i === st.idx ? 'true' : 'false'}" class="board-mention-item${activeCls}" data-board-mention-idx="${i}">
+            <span style="display:flex;flex-direction:column;min-width:0;">
+              <strong>@${escapeHtml(item.handle)}</strong>
+              <span style="font-size:10px;opacity:0.75;">${escapeHtml(item.modelId)}</span>
+            </span>
+            <span class="board-mention-gw">${escapeHtml(item.badge)}</span>
+          </button>
+        `;
+      }).join('');
+      pop.classList.remove('hidden');
+      if (typeof inp.setAttribute === 'function') {
+        inp.setAttribute('aria-expanded', 'true');
+        inp.setAttribute('aria-controls', `boardMentionPopover-${topicId}`);
+        inp.setAttribute('aria-activedescendant', `boardMentionOpt-${topicId}-${st.idx}`);
+      }
+      pop.querySelectorAll('[data-board-mention-idx]').forEach((btn) => {
+        btn.onmousedown = (ev) => { ev.preventDefault(); };
+        btn.onclick = () => {
+          const i = Number(btn.getAttribute('data-board-mention-idx'));
+          const chosen = st.items[i];
+          if (chosen) selectBoardMentionItem(topicId, chosen);
+        };
+      });
+    }
+
+    function renderBoardMentionChips(topicId) {
+      const strip = document.getElementById(`boardMentionChips-${topicId}`);
+      if (!strip) return;
+      const bindings = _boardGetBindings(topicId);
+      const keys = Object.keys(bindings);
+      if (!keys.length) {
+        strip.classList.add('hidden');
+        strip.innerHTML = '';
+        return;
+      }
+      strip.innerHTML = keys.map((k) => (
+        `<span class="board-mention-chip" data-model-id="${escapeHtml(bindings[k])}"><span>@${escapeHtml(k)}</span><button type="button" class="board-mention-chip-rm" data-board-rm-chip="${escapeHtml(k)}" aria-label="Remove @${escapeHtml(k)}">&times;</button></span>`
+      )).join('');
+      strip.classList.remove('hidden');
+      strip.querySelectorAll('[data-board-rm-chip]').forEach((btn) => {
+        btn.onclick = () => {
+          const k = btn.getAttribute('data-board-rm-chip') || '';
+          delete bindings[k];
+          const inp = document.getElementById(`replyInput-${topicId}`);
+          if (inp) {
+            const escRe = k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            inp.value = String(inp.value || '').replace(new RegExp('(^|[\\s(\\[{"\'`,;])@' + escRe + '(?=$|[\\s.,;:!?\\])}"\'])', 'gi'), '$1').replace(/[ \t]{2,}/g, ' ').replace(/^\s+/, '');
+          }
+          renderBoardMentionChips(topicId);
+          validateBoardReplyMentions(topicId);
+        };
+      });
+    }
+
+    function syncBoardMentionBindings(topicId) {
+      const inp = document.getElementById(`replyInput-${topicId}`);
+      const mApi = window.TinCanMentions;
+      if (!inp || !mApi || typeof mApi.parseMentions !== 'function') return;
+      const bindings = _boardGetBindings(topicId);
+      const parsed = mApi.parseMentions(inp.value || '');
+      const present = Object.create(null);
+      (parsed.mentions || []).forEach((m) => { present[String(m).toLowerCase()] = true; });
+      Object.keys(bindings).forEach((k) => { if (!present[k]) delete bindings[k]; });
+      renderBoardMentionChips(topicId);
+    }
+
+    function selectBoardMentionItem(topicId, item) {
+      const inp = document.getElementById(`replyInput-${topicId}`);
+      if (!inp || !item) return;
+      const val = String(inp.value || '');
+      const st = boardMentionStateByTopic[topicId];
+      const range = st && st.range;
+      if (range) {
+        const prefix = val.slice(0, range.start);
+        const suffix = val.slice(range.end);
+        const spacer = suffix.startsWith(' ') ? '' : ' ';
+        inp.value = prefix + '@' + item.handle + spacer + suffix;
+      } else {
+        inp.value = val.replace(/@([^\s]*)$/, '@' + item.handle + ' ');
+      }
+      if (item.modelId) {
+        _boardGetBindings(topicId)[item.handle.toLowerCase()] = item.modelId;
+        renderBoardMentionChips(topicId);
+      }
+      hideBoardMentionPopover(topicId);
+      validateBoardReplyMentions(topicId);
+      if (typeof inp.focus === 'function') inp.focus();
+    }
+
+    function replaceBoardMentionToken(topicId, rawHandle, modelId, shortName) {
+      const inp = document.getElementById(`replyInput-${topicId}`);
+      if (!inp || !rawHandle || !modelId) return;
+      const sn = shortName || _boardShortName(modelId);
+      const escRe = String(rawHandle).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      inp.value = String(inp.value || '').replace(new RegExp('(^|[\\s(\\[{"\'`,;])@' + escRe + '(?=$|[\\s.,;:!?\\])}"\'])', 'i'), '$1@' + sn);
+      _boardGetBindings(topicId)[sn.toLowerCase()] = modelId;
+      renderBoardMentionChips(topicId);
+      validateBoardReplyMentions(topicId);
+      if (typeof inp.focus === 'function') inp.focus();
+    }
+
+    function validateBoardReplyMentions(topicId) {
+      const inp = document.getElementById(`replyInput-${topicId}`);
+      const box = document.getElementById(`boardMentionValidation-${topicId}`);
+      const btn = document.getElementById(`boardReplyBtn-${topicId}`);
+      const raw = String((inp && inp.value) || '');
+      const mApi = window.TinCanMentions;
+      if (!raw || raw.indexOf('@') === -1 || !mApi || typeof mApi.resolvePromptMentions !== 'function') {
+        if (box) { box.classList.add('hidden'); box.innerHTML = ''; }
+        if (btn) { btn.disabled = false; if (typeof btn.setAttribute === 'function') btn.setAttribute('aria-disabled', 'false'); }
+        return null;
+      }
+      const res = mApi.resolvePromptMentions(raw, getBoardMergedArenaModels(), {
+        knownPeerHandles: getBoardKnownPeerHandles(topicId),
+        bindings: _boardGetBindings(topicId),
+      });
+      const hasAmbiguous = Boolean(res.ambiguous && res.ambiguous.length);
+      if (btn) {
+        btn.disabled = hasAmbiguous;
+        if (typeof btn.setAttribute === 'function') btn.setAttribute('aria-disabled', hasAmbiguous ? 'true' : 'false');
+      }
+      if (!box) return res;
+      if (!hasAmbiguous && (!res.overflow || !res.overflow.length)) {
+        box.classList.add('hidden');
+        box.innerHTML = '';
+        return res;
+      }
+      const lines = [];
+      const candMap = Object.create(null);
+      (res.ambiguous || []).forEach((item) => {
+        const pills = (item.candidates || []).slice(0, 4).map((c, idx) => {
+          const sn = _boardShortName(c);
+          const key = `bamb_${item.raw}_${idx}`;
+          candMap[key] = { raw: item.raw, modelId: c.id, sn };
+          return `<button type="button" class="board-mention-cand-btn" data-board-cand="${escapeHtml(key)}">@${escapeHtml(sn)} (${escapeHtml(c.id)})</button>`;
+        }).join('');
+        lines.push(`<div><span class="board-mention-bad-tok">@${escapeHtml(item.raw)}</span> is ambiguous. Did you mean:</div><div class="flex flex-wrap gap-1">${pills}</div>`);
+      });
+      if (!hasAmbiguous && res.overflow && res.overflow.length) {
+        const ignored = res.overflow.map((m) => '@' + _boardShortName(m)).join(', ');
+        lines.push(`<div>Arena capped at 4 models — extra mentions ignored: ${escapeHtml(ignored)}</div>`);
+      }
+      box.className = 'board-mention-val' + (hasAmbiguous ? '' : ' is-warning');
+      box.innerHTML = lines.join('');
+      box.classList.remove('hidden');
+      box.querySelectorAll('[data-board-cand]').forEach((cbtn) => {
+        cbtn.onclick = () => {
+          const rec = candMap[cbtn.getAttribute('data-board-cand')];
+          if (rec) replaceBoardMentionToken(topicId, rec.raw, rec.modelId, rec.sn);
+        };
+      });
+      return res;
+    }
+
+    function onBoardReplyInput(topicId, inpEl) {
+      syncBoardMentionBindings(topicId);
+      const val = String((inpEl && inpEl.value) || '');
+      const caret = typeof inpEl.selectionStart === 'number' ? inpEl.selectionStart : val.length;
+      const before = val.slice(0, caret);
+      const m = before.match(/(?:^|([\s(\[{"'`,;]))@([\w.\-\/:]*)$/);
+      if (m) {
+        const q = m[2] || '';
+        const start = before.length - q.length - 1;
+        const st = boardMentionStateByTopic[topicId] || (boardMentionStateByTopic[topicId] = { items: [], idx: 0, range: null });
+        st.idx = 0;
+        renderBoardMentionPopover(topicId, _boardFilterMentionItems(topicId, q), { start, end: caret });
+      } else {
+        hideBoardMentionPopover(topicId);
+      }
+      validateBoardReplyMentions(topicId);
+    }
+
+    function onBoardReplyKeydown(topicId, ev) {
+      if (!ev) return true;
+      const pop = document.getElementById(`boardMentionPopover-${topicId}`);
+      const st = boardMentionStateByTopic[topicId];
+      const popOpen = Boolean(pop && !pop.classList.contains('hidden') && st && st.items && st.items.length);
+      if (popOpen) {
+        if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
+          if (typeof ev.preventDefault === 'function') ev.preventDefault();
+          const step = ev.key === 'ArrowDown' ? 1 : -1;
+          st.idx = (st.idx + step + st.items.length) % st.items.length;
+          renderBoardMentionPopover(topicId, st.items, st.range);
+          return false;
+        }
+        if (ev.key === 'Enter' || ev.key === 'Tab') {
+          if (typeof ev.preventDefault === 'function') ev.preventDefault();
+          const chosen = st.items[Math.max(0, Math.min(st.idx, st.items.length - 1))];
+          if (chosen) selectBoardMentionItem(topicId, chosen);
+          return false;
+        }
+        if (ev.key === 'Escape') {
+          if (typeof ev.preventDefault === 'function') ev.preventDefault();
+          hideBoardMentionPopover(topicId);
+          return false;
+        }
+      }
+      if (ev.key === 'Enter' && !ev.shiftKey) {
+        if (typeof ev.preventDefault === 'function') ev.preventDefault();
+        replyCyberspaceTopic(topicId);
+        return false;
+      }
+      return true;
+    }
+
+    function _boardComputeCardTotals(card) {
+      let totalCost = 0;
+      let totalToks = 0;
+      (card.sides || []).forEach((s) => {
+        const col = card.columns[s];
+        if (col && col.status === 'done') {
+          totalCost += Number(col.costUsd || 0);
+          totalToks += Number(col.tokens || 0);
+        }
+      });
+      return { totalCost, totalToks };
+    }
+
+    function renderBoardTopicArenaCards(topicId) {
+      const container = document.getElementById(`boardArenaContainer-${topicId}`);
+      if (!container) return;
+      const cards = boardArenaMatchesByTopic[topicId] || [];
+      if (!cards.length) {
+        container.innerHTML = '';
+        return;
+      }
+      const merged = getBoardMergedArenaModels();
+      container.innerHTML = cards.map((card) => {
+        if (card.single) {
+          const col = card.columns.A || {};
+          return `
+            <div class="board-arena-card" data-board-card-id="${escapeHtml(card.cardId)}">
+              <div class="board-arena-hdr">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="px-2 py-0.5 rounded-full bg-[#107a47] text-[#ffffff] font-bold">@${escapeHtml(_boardShortName(card.models[0]))}</span>
+                  <span>${escapeHtml(String(card.prompt || '').slice(0, 60))}</span>
+                </div>
+                <span class="text-[#5c5c5c]">${Number(col.tokens || 0)} tok · ${Number(col.elapsedMs || 0)} ms · $${Number(col.costUsd || 0).toFixed(5)}</span>
+              </div>
+              <div class="board-arena-col">
+                <div class="board-arena-col-hdr"><span>${escapeHtml(card.models[0].id)}</span><span>${escapeHtml(_boardGatewayBadge(card.models[0]))}</span></div>
+                <div class="board-arena-col-body${col.status === 'error' ? ' is-error' : ''}">${escapeHtml(col.text || 'Running…')}</div>
+              </div>
+            </div>
+          `;
+        }
+        const totals = _boardComputeCardTotals(card);
+        const colsCount = card.sides.length;
+        const revealNames = !card.blind || Boolean(card.votedSide);
+        const allSettled = card.sides.every((s) => {
+          const c = card.columns[s];
+          return c && (c.status === 'done' || c.status === 'error');
+        });
+        const doneCount = card.sides.filter((s) => {
+          const c = card.columns[s];
+          return c && c.status === 'done';
+        }).length;
+        const errHtml = card.matchError
+          ? `<div class="board-arena-errbar">${escapeHtml(card.matchError)}</div>`
+          : '';
+        const colsHtml = card.sides.map((side, idx) => {
+          const m = card.models[idx];
+          const col = card.columns[side] || { status: 'running', text: 'Dispatching…', tokens: 0, elapsedMs: 0, costUsd: 0 };
+          const title = revealNames ? (m.id || _boardShortName(m)) : `Blind: Model ${side}`;
+          const isWin = card.votedSide === side;
+          const swapOpts = revealNames ? merged.map((cand) =>
+            `<option value="${escapeHtml(cand.id)}"${cand.id === m.id ? ' selected' : ''}>${escapeHtml(_boardShortName(cand) + ' · ' + cand.id)}</option>`
+          ).join('') : '';
+          const swapHtml = revealNames
+            ? `<div><select class="board-arena-swap" aria-label="Swap model for side ${escapeHtml(side)}" data-board-swap="${escapeHtml(card.cardId)}" data-side-idx="${idx}"${card.running ? ' disabled' : ''}>${swapOpts}</select></div>`
+            : '<div><select class="board-arena-swap" aria-label="Swap model hidden during Blind Mode" disabled><option value="" selected>Blind — vote to reveal</option></select></div>';
+          const badgeHtml = col.refunded
+            ? '<span class="board-arena-refund">Refunded</span>'
+            : (col.status === 'running'
+                ? `<span>Running… ${Number(col.elapsedMs || 0)} ms</span>`
+                : `<span>${escapeHtml(revealNames ? _boardGatewayBadge(m) : 'BLIND')}</span>`);
+          const voteDisabled = Boolean(card.votedSide) || Boolean(card.matchError) || col.status !== 'done' || !allSettled || doneCount < 2;
+          const voteLbl = isWin ? `Voted ${side} · +150 XP` : `Vote ${side} (+150 XP)`;
+          return `
+            <div class="board-arena-col${isWin ? ' is-winner' : ''}">
+              <div class="board-arena-col-hdr">
+                <span>${escapeHtml(side + ' · ' + title)}</span>
+                ${badgeHtml}
+              </div>
+              ${swapHtml}
+              <div class="board-arena-col-body${col.status === 'error' ? ' is-error' : ''}">${escapeHtml(col.text || (col.status === 'running' ? 'Dispatching…' : ''))}</div>
+              <div class="board-arena-col-foot">
+                <span>${Number(col.tokens || 0)} tok · ${Number(col.elapsedMs || 0)} ms · $${Number(col.costUsd || 0).toFixed(5)}</span>
+                <button type="button" data-board-act="vote" data-card-id="${escapeHtml(card.cardId)}" data-side="${escapeHtml(side)}" class="px-2 py-0.5 rounded-full border border-[#111111] ${isWin ? 'bg-[#107a47] text-[#ffffff]' : 'bg-[#ffffff] text-[#111111]'} font-bold text-[10px]"${voteDisabled ? ' disabled aria-disabled="true"' : ''}>${escapeHtml(voteLbl)}</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+        return `
+          <div class="board-arena-card" data-board-card-id="${escapeHtml(card.cardId)}">
+            <div class="board-arena-hdr">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="px-2 py-0.5 rounded-full bg-[#111111] text-[#ecf1e6] font-bold">${colsCount}-Way Arena</span>
+                <span class="px-2 py-0.5 rounded-full bg-[#f4f8f0] text-[#107a47] border border-[#107a47]/40 font-bold">Total: $${totals.totalCost.toFixed(5)} · ${totals.totalToks} tok</span>
+                <span>${escapeHtml(String(card.prompt || '').slice(0, 60))}</span>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <button type="button" data-board-act="blind" data-card-id="${escapeHtml(card.cardId)}" class="px-2 py-0.5 rounded-full border border-[#111111] ${card.blind ? 'bg-[#111111] text-[#ecf1e6]' : 'bg-[#ffffff] text-[#111111]'} font-bold">${card.blind ? 'Blind: ON' : 'Blind Mode'}</button>
+                <button type="button" data-board-act="rerun" data-card-id="${escapeHtml(card.cardId)}" class="px-2 py-0.5 rounded-full border border-[#111111] bg-[#ffffff] text-[#111111] font-bold"${card.running ? ' disabled' : ''}>Re-run</button>
+              </div>
+            </div>
+            ${errHtml}
+            <div class="board-arena-grid" style="--board-arena-cols:${colsCount};">
+              ${colsHtml}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      container.querySelectorAll('[data-board-act]').forEach((btn) => {
+        btn.onclick = () => {
+          const act = btn.getAttribute('data-board-act');
+          const cid = btn.getAttribute('data-card-id');
+          const side = btn.getAttribute('data-side');
+          const card = (boardArenaMatchesByTopic[topicId] || []).find((c) => c.cardId === cid);
+          if (!card) return;
+          if (act === 'blind') {
+            card.blind = !card.blind;
+            renderBoardTopicArenaCards(topicId);
+          } else if (act === 'rerun' && !card.running) {
+            runBoardInlineArena(topicId, card.models, card.prompt, card.overflow || [], card.cardId);
+          } else if (act === 'vote') {
+            voteBoardInlineArenaCard(topicId, card, side);
+          }
+        };
+      });
+      container.querySelectorAll('[data-board-swap]').forEach((sel) => {
+        sel.onchange = () => {
+          const cid = sel.getAttribute('data-board-swap');
+          const idx = Number(sel.getAttribute('data-side-idx'));
+          const nextId = sel.value;
+          const card = (boardArenaMatchesByTopic[topicId] || []).find((c) => c.cardId === cid);
+          if (!card || !nextId || card.running) return;
+          if (card.models.some((m, i) => i !== idx && m.id === nextId)) {
+            renderBoardTopicArenaCards(topicId);
+            return;
+          }
+          const chosen = merged.find((m) => m.id === nextId);
+          if (!chosen) return;
+          const nextModels = card.models.slice();
+          nextModels[idx] = chosen;
+          runBoardInlineArena(topicId, nextModels, card.prompt, card.overflow || [], card.cardId);
+        };
+      });
+    }
+
+    async function _boardPostChat(body, onChunk) {
+      const res = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      const ct = (res.headers && typeof res.headers.get === 'function') ? String(res.headers.get('content-type') || '').toLowerCase() : '';
+      if (res.ok && ct.indexOf('text/event-stream') !== -1 && res.body && typeof res.body.getReader === 'function') {
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buf = '';
+        let accText = '';
+        let lastMeta = {};
+        while (true) {
+          const step = await reader.read();
+          if (step.done) break;
+          buf += decoder.decode(step.value, { stream: true });
+          const lines = buf.split('\n');
+          buf = lines.pop() || '';
+          for (let i = 0; i < lines.length; i++) {
+            const ln = lines[i].trim();
+            if (!ln.startsWith('data:')) continue;
+            const payload = ln.slice(5).trim();
+            if (!payload || payload === '[DONE]') continue;
+            try {
+              const obj = JSON.parse(payload);
+              const delta = (obj.choices && obj.choices[0] && obj.choices[0].delta && obj.choices[0].delta.content) || obj.delta || '';
+              if (delta) { accText += delta; if (typeof onChunk === 'function') onChunk(accText); }
+              if (obj.usage || obj.billing || obj.cost_usd !== undefined) lastMeta = obj;
+            } catch (e) {}
+          }
+        }
+        const toks = (lastMeta.usage && lastMeta.usage.total_tokens) || (lastMeta.billing && (lastMeta.billing.tokens_billed || lastMeta.billing.total_tokens)) || 0;
+        const costUsd = Number((lastMeta.billing && lastMeta.billing.cost_usd != null ? lastMeta.billing.cost_usd : lastMeta.cost_usd) ?? 0);
+        return { text: accText || '(empty response)', tokens: toks, costUsd };
+      }
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const err = new Error((data && (data.error || data.message)) || ('HTTP ' + res.status));
+        err.status = res.status;
+        err.data = data;
+        throw err;
+      }
+      const text = (data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) ||
+        data.reply || data.text || '(empty response)';
+      const toks = (data.usage && data.usage.total_tokens) || (data.billing && (data.billing.tokens_billed || data.billing.total_tokens)) || 0;
+      const costUsd = Number((data.billing && data.billing.cost_usd != null ? data.billing.cost_usd : data.cost_usd) ?? 0);
+      return { text, tokens: toks, costUsd };
+    }
+
+    async function runBoardInlineSingleModel(topicId, model, cleanedPrompt) {
+      if (!boardArenaMatchesByTopic[topicId]) boardArenaMatchesByTopic[topicId] = [];
+      const prompt = String(cleanedPrompt || '').trim() || 'Analyze this thread.';
+      const card = {
+        cardId: 'board-single-' + Date.now().toString(36),
+        single: true,
+        prompt,
+        models: [model],
+        sides: ['A'],
+        running: true,
+        columns: { A: { status: 'running', text: 'Running…', tokens: 0, elapsedMs: 0, costUsd: 0 } },
+      };
+      boardArenaMatchesByTopic[topicId].push(card);
+      renderBoardTopicArenaCards(topicId);
+      const t0 = Date.now();
+      try {
+        const chatRes = await _boardPostChat({
+          peer_id: myPeerId,
+          model: model.id,
+          prompt,
+        }, (partial) => {
+          card.columns.A.text = partial;
+          card.columns.A.elapsedMs = Math.max(1, Date.now() - t0);
+          renderBoardTopicArenaCards(topicId);
+        });
+        card.columns.A = { status: 'done', text: chatRes.text, tokens: chatRes.tokens, elapsedMs: Math.max(1, Date.now() - t0), costUsd: chatRes.costUsd };
+      } catch (err) {
+        card.columns.A = { status: 'error', text: 'Error: ' + (err && err.message ? err.message : 'Chat failed'), tokens: 0, elapsedMs: Math.max(1, Date.now() - t0), costUsd: 0 };
+      } finally {
+        card.running = false;
+        renderBoardTopicArenaCards(topicId);
+      }
+    }
+
+    async function runBoardInlineArena(topicId, models, cleanedPrompt, overflow, replaceCardId) {
+      const modelList = (models || []).slice(0, 4);
+      if (modelList.length < 2) return;
+      if (!boardArenaMatchesByTopic[topicId]) boardArenaMatchesByTopic[topicId] = [];
+      const sides = BOARD_ARENA_SIDES.slice(0, modelList.length);
+      const prompt = String(cleanedPrompt || '').trim() || 'Evaluate architectural trade-offs.';
+      let card = replaceCardId ? boardArenaMatchesByTopic[topicId].find((c) => c.cardId === replaceCardId) : null;
+      if (!card) {
+        card = {
+          cardId: 'board-arena-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6),
+          single: false,
+          prompt,
+          models: modelList,
+          sides,
+          overflow: overflow || [],
+          blind: false,
+          votedSide: '',
+          matchId: '',
+          matchError: '',
+          running: true,
+          columns: Object.create(null),
+        };
+        boardArenaMatchesByTopic[topicId].push(card);
+      } else {
+        card.prompt = prompt;
+        card.models = modelList;
+        card.sides = sides;
+        card.overflow = overflow || [];
+        card.votedSide = '';
+        card.matchId = '';
+        card.matchError = '';
+        card.running = true;
+        card.columns = Object.create(null);
+      }
+      sides.forEach((s) => {
+        card.columns[s] = { status: 'running', text: 'Dispatching…', tokens: 0, elapsedMs: 0, costUsd: 0, refunded: false };
+      });
+      renderBoardTopicArenaCards(topicId);
+
+      const modelIds = modelList.map((m) => m.id);
+      const matchBody = { models: modelIds, prompt, max_tokens: 512 };
+      if (modelIds.length === 2) {
+        matchBody.model_a = modelIds[0];
+        matchBody.model_b = modelIds[1];
+      }
+      try {
+        const mRes = await fetch('/api/mesh/arena/match', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(matchBody),
+        });
+        const mData = await mRes.json().catch(() => ({}));
+        if (!mRes.ok) {
+          const msg = (mData && (mData.error || mData.message)) || ('Match error HTTP ' + mRes.status);
+          card.matchError = msg;
+          card.running = false;
+          sides.forEach((s) => {
+            card.columns[s] = { status: 'error', text: msg, tokens: 0, elapsedMs: 0, costUsd: 0, refunded: false };
+          });
+          renderBoardTopicArenaCards(topicId);
+          return;
+        }
+        card.matchId = (mData.match && mData.match.match_id) || mData.match_id || '';
+      } catch (err) {
+        const msg = (err && err.message) || 'Arena match failed';
+        card.matchError = msg;
+        card.running = false;
+        sides.forEach((s) => {
+          card.columns[s] = { status: 'error', text: msg, tokens: 0, elapsedMs: 0, costUsd: 0, refunded: false };
+        });
+        renderBoardTopicArenaCards(topicId);
+        return;
+      }
+
+      await Promise.allSettled(sides.map(async (side, idx) => {
+        const m = modelList[idx];
+        const t0 = Date.now();
+        let timer = setInterval(() => {
+          if (!card.columns[side] || card.columns[side].status !== 'running') return;
+          card.columns[side].elapsedMs = Math.max(1, Date.now() - t0);
+        }, 100);
+        try {
+          const chatRes = await _boardPostChat({
+            peer_id: myPeerId,
+            model: m.id,
+            prompt,
+            arena: true,
+            match_id: card.matchId,
+            arena_side: side,
+          }, (partial) => {
+            card.columns[side].text = partial;
+            card.columns[side].elapsedMs = Math.max(1, Date.now() - t0);
+            renderBoardTopicArenaCards(topicId);
+          });
+          card.columns[side] = {
+            status: 'done',
+            text: chatRes.text,
+            tokens: chatRes.tokens,
+            elapsedMs: Math.max(1, Date.now() - t0),
+            costUsd: chatRes.costUsd,
+            refunded: false,
+          };
+        } catch (sideErr) {
+          const errData = (sideErr && sideErr.data) || {};
+          const isRefunded = Boolean(errData.refunded || sideErr.status === 502);
+          card.columns[side] = {
+            status: 'error',
+            text: 'Error: ' + ((sideErr && sideErr.message) || 'Provider failed'),
+            tokens: 0,
+            elapsedMs: Math.max(1, Date.now() - t0),
+            costUsd: 0,
+            refunded: isRefunded,
+          };
+        } finally {
+          if (timer) { clearInterval(timer); timer = null; }
+          renderBoardTopicArenaCards(topicId);
+        }
+      }));
+
+      card.running = false;
+      renderBoardTopicArenaCards(topicId);
+    }
+
+    async function voteBoardInlineArenaCard(topicId, card, winnerSide) {
+      if (!card || card.votedSide || !winnerSide) return;
+      const idx = card.sides.indexOf(winnerSide);
+      if (idx < 0) return;
+      const modelIds = card.models.map((m) => m.id);
+      const body = {
+        peer_id: myPeerId,
+        winner_side: winnerSide,
+        winner_alias: modelIds[idx],
+        models: modelIds,
+        model_a: modelIds[0],
+        model_b: modelIds[1],
+        prompt_preview: String(card.prompt || '').slice(0, 40),
+        display_name: (localStorage.getItem('tincan_username') || '').trim() || myPeerId,
+      };
+      if (card.matchId) body.match_id = card.matchId;
+      try {
+        const res = await fetch('/api/mesh/arena/vote', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        });
+        if (!res.ok) return;
+        card.votedSide = winnerSide;
+        renderBoardTopicArenaCards(topicId);
+        if (typeof window.playXpChime === 'function') {
+          try { window.playXpChime(); } catch (e) {}
+        }
+        if (typeof window.pollMeshState === 'function') {
+          try { window.pollMeshState(); } catch (e) {}
+        }
+      } catch (e) {}
+    }
+
     async function replyCyberspaceTopic(topicId) {
       if (!requireVerifiedIdentity('reply on the Cyberspace Knowledge Board')) {
         requestAgentVerificationForm();
@@ -9124,6 +10518,13 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
       const inp = document.getElementById(`replyInput-${topicId}`);
       const body = inp ? inp.value.trim() : '';
       if (!body) return;
+      const mRes = body.indexOf('@') !== -1 ? validateBoardReplyMentions(topicId) : null;
+      if (mRes && mRes.ambiguous && mRes.ambiguous.length) {
+        return;
+      }
+      const modelCount = (mRes && mRes.resolved) ? mRes.resolved.length : 0;
+      const isInlineArena = modelCount >= 2;
+      const isSingleExternalModel = modelCount === 1 && ['gemini-brain', 'claude-brain', 'openai-brain'].indexOf(String(mRes.resolved[0].id || '').toLowerCase()) === -1;
       const username = (localStorage.getItem('tincan_username') || '').trim();
       const parentPostId = activeReplyParentPostByTopic[topicId] || '';
       try {
@@ -9136,7 +10537,7 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
             username,
             body,
             parent_post_id: parentPostId,
-            auto_agent_reply: true
+            auto_agent_reply: !(isInlineArena || isSingleExternalModel)
           })
         });
         const data = await res.json();
@@ -9146,11 +10547,48 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
         }
         if (res.ok) {
           if (inp) inp.value = '';
+          delete boardMentionBindingsByTopic[topicId];
+          renderBoardMentionChips(topicId);
+          validateBoardReplyMentions(topicId);
+          hideBoardMentionPopover(topicId);
           clearReplyToNestedPost(topicId);
           activeBoardTopicId = topicId;
           playXpChime();
           spawnPacketFlight(myPeerId, 'relay', 'cyberspace_reply', '💬 Board Reply');
-          await loadCyberspaceBoard();
+          if (isInlineArena) {
+            const postsList = document.getElementById(`boardPostsList-${topicId}`);
+            if (postsList) {
+              const authorUn = username || myPeerId || 'peer';
+              const newPostHtml = `
+                <div class="p-2.5 rounded-lg border bg-[#ffffff] border-[#111111]/20 space-y-1.5">
+                  <div class="flex flex-wrap items-center justify-between gap-1 font-mono text-[10px]">
+                    <span class="font-bold text-[#111111]">✅ @${escapeHtml(authorUn)}</span>
+                    <span class="text-[#5c5c5c]">just now</span>
+                  </div>
+                  <div class="text-[#111111] text-xs leading-relaxed">${formatBoardMentions(body)}</div>
+                </div>
+              `;
+              postsList.insertAdjacentHTML('beforeend', newPostHtml);
+            }
+            await runBoardInlineArena(topicId, mRes.resolved, mRes.prompt, mRes.overflow || []);
+          } else if (isSingleExternalModel) {
+            const postsList = document.getElementById(`boardPostsList-${topicId}`);
+            if (postsList) {
+              const authorUn = username || myPeerId || 'peer';
+              postsList.insertAdjacentHTML('beforeend', `
+                <div class="p-2.5 rounded-lg border bg-[#ffffff] border-[#111111]/20 space-y-1.5">
+                  <div class="flex flex-wrap items-center justify-between gap-1 font-mono text-[10px]">
+                    <span class="font-bold text-[#111111]">✅ @${escapeHtml(authorUn)}</span>
+                    <span class="text-[#5c5c5c]">just now</span>
+                  </div>
+                  <div class="text-[#111111] text-xs leading-relaxed">${formatBoardMentions(body)}</div>
+                </div>
+              `);
+            }
+            await runBoardInlineSingleModel(topicId, mRes.resolved[0], mRes.prompt);
+          } else {
+            await loadCyberspaceBoard();
+          }
         } else {
           alert('Reply error: ' + (data.error || 'Unknown error'));
         }
@@ -9172,10 +10610,28 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
       } catch (e) {}
     }
 
+    function _syncBoardGraphCanvasSize(canvas) {
+      if (!canvas) return { w: 860, h: 380, dpr: 1 };
+      const rect = typeof canvas.getBoundingClientRect === 'function'
+        ? canvas.getBoundingClientRect()
+        : { width: 860, height: 380 };
+      const w = Math.max(1, Math.round(rect.width || canvas.clientWidth || 860));
+      const h = Math.max(1, Math.round(rect.height || canvas.clientHeight || 380));
+      const dpr = Math.min((typeof window !== 'undefined' && window.devicePixelRatio) || 1, 2);
+      const targetW = Math.round(w * dpr);
+      const targetH = Math.round(h * dpr);
+      if (canvas.width !== targetW || canvas.height !== targetH) {
+        canvas.width = targetW;
+        canvas.height = targetH;
+      }
+      return { w, h, dpr };
+    }
+
     function layoutBoardGraphNodes() {
       const canvas = document.getElementById('boardGraphCanvas');
-      const w = canvas ? canvas.width : 860;
-      const h = canvas ? canvas.height : 380;
+      const dims = _syncBoardGraphCanvasSize(canvas);
+      const w = dims.w;
+      const h = dims.h;
       const nodes = (boardGraphSnapshot.nodes || []).slice(0, 48);
       const edges = boardGraphSnapshot.edges || [];
 
@@ -9237,10 +10693,15 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
 
     function drawBoardGraphCanvas() {
       const canvas = document.getElementById('boardGraphCanvas');
-      if (!canvas) return;
+      if (!canvas || typeof canvas.getContext !== 'function') return;
+      const dims = _syncBoardGraphCanvasSize(canvas);
+      const w = dims.w;
+      const h = dims.h;
       const ctx = canvas.getContext('2d');
-      const w = canvas.width;
-      const h = canvas.height;
+      if (!ctx) return;
+      if (typeof ctx.setTransform === 'function') {
+        ctx.setTransform(dims.dpr, 0, 0, dims.dpr, 0, 0);
+      }
       ctx.clearRect(0, 0, w, h);
 
       const idMap = {};
@@ -9283,15 +10744,22 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
     }
 
     (function initBoardGraphCanvasInteraction() {
-      setTimeout(() => {
+      const _bindBoardGraph = () => {
         const canvas = document.getElementById('boardGraphCanvas');
         if (!canvas) return;
+        if (typeof ResizeObserver === 'function' && !canvas._boardGraphRo) {
+          canvas._boardGraphRo = new ResizeObserver(() => {
+            drawBoardGraphCanvas();
+          });
+          canvas._boardGraphRo.observe(canvas);
+        }
+        if (canvas.dataset && canvas.dataset.boardBound === '1') return;
+        if (canvas.dataset) canvas.dataset.boardBound = '1';
+        if (typeof canvas.addEventListener !== 'function') return;
         canvas.addEventListener('click', (ev) => {
           const rect = canvas.getBoundingClientRect();
-          const scaleX = canvas.width / rect.width;
-          const scaleY = canvas.height / rect.height;
-          const mx = (ev.clientX - rect.left) * scaleX;
-          const my = (ev.clientY - rect.top) * scaleY;
+          const mx = ev.clientX - rect.left;
+          const my = ev.clientY - rect.top;
           let clicked = null;
           for (const n of boardGraphLayoutNodes) {
             const dx = mx - n.x;
@@ -9316,7 +10784,9 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
             }
           }
         });
-      }, 400);
+      };
+      _bindBoardGraph();
+      setTimeout(_bindBoardGraph, 400);
     })();
 
     async function findCyberspaceEntityPath() {
@@ -9642,6 +11112,33 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
       }
     }
 
+    function _buildSpaceRawUrl(scope, ownerId, fpath, sha256) {
+      let u = `/api/space/file?scope=${encodeURIComponent(scope || 'user')}&owner_id=${encodeURIComponent(ownerId || 'default')}&path=${encodeURIComponent(fpath)}&raw=1`;
+      if (sha256) u += `&v=${encodeURIComponent(sha256)}`;
+      return u;
+    }
+
+    function _findSpaceLsEntry(path) {
+      if (!Array.isArray(spaceVfsAllFiles) || !path) return null;
+      const norm = '/' + String(path).replace(/^\/+/, '');
+      return spaceVfsAllFiles.find(f => f && ('/' + String(f.path || '').replace(/^\/+/, '')) === norm) || null;
+    }
+
+    async function _probeSpaceMedia(scope, ownerId, path) {
+      try {
+        const resp = await fetch('/api/media/probe', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ scope, owner_id: ownerId, path }),
+        });
+        if (!resp.ok) return null;
+        const data = await resp.json();
+        return (data && data.ok && data.probe) ? data.probe : null;
+      } catch (_e) {
+        return null;
+      }
+    }
+
     async function openAgentSpaceFile(path) {
       currentSpaceFile = path;
       window.currentSpaceFile = currentSpaceFile;
@@ -9655,30 +11152,62 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
       markRangerSelected(path);
 
       try {
+        const lsEntry = _findSpaceLsEntry(path);
+        const lsSha = (lsEntry && lsEntry.sha256) || '';
+        const lsSize = (lsEntry && lsEntry.size_bytes != null) ? lsEntry.size_bytes : null;
+        const lsMime = (lsEntry && lsEntry.mime_type) || '';
+        const lsMtime = lsEntry ? lsEntry.updated_at : null;
+        const ext = rangerExt(path);
+        const hintKind = rangerKind(path, lsMime);
+        const isStreamedMedia = ['video', 'audio', 'model', 'pdf', 'font'].includes(hintKind) || (hintKind === 'image' && ext !== 'svg');
+
+        if (isStreamedMedia) {
+          const probe = await _probeSpaceMedia(currentSpaceScope, currentSpaceOwner, path);
+          const sha256 = (probe && probe.sha256) || lsSha || '';
+          const sizeBytes = (probe && probe.size_bytes != null) ? probe.size_bytes : lsSize;
+          const mimeType = (probe && probe.mime_type) || lsMime || 'application/octet-stream';
+          const mediaUrl = _buildSpaceRawUrl(currentSpaceScope, currentSpaceOwner, path, sha256);
+          if (editor) {
+            editor.value = `[Binary Asset: ${sizeBytes != null ? sizeBytes + ' bytes' : path}${sha256 ? ' | SHA256: ' + sha256 : ''}]\n(Streaming via /api/space/file?raw=1)`;
+          }
+          const pagesUrl = `/pages/${encodeURIComponent(currentSpaceScope || 'user')}/${encodeURIComponent(currentSpaceOwner || 'default')}${path.startsWith('/') ? path : '/' + path}`;
+          showFileInViewer({
+            source: 'space', path, name: path.split('/').pop(),
+            size: sizeBytes, mtime: lsMtime, mime: mimeType,
+            sha256, mediaProbe: probe,
+            text: null, binary: true, mediaUrl, downloadUrl: mediaUrl, pagesUrl,
+            b64: null,
+          });
+          return;
+        }
+
         const resp = await fetch(`/api/space/file?scope=${currentSpaceScope}&owner_id=${encodeURIComponent(currentSpaceOwner)}&path=${encodeURIComponent(path)}`);
         if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
         const rec = await resp.json();
         const isText = rec.content !== null && rec.content !== undefined;
+        const sha256 = rec.sha256 || lsSha || '';
+        const sizeBytes = rec.size_bytes != null ? rec.size_bytes : lsSize;
         if (editor) {
-          editor.value = isText ? rec.content : `[Binary Asset: ${rec.size_bytes} bytes | SHA256: ${rec.sha256}]\n(Base64 payload available in .space)`;
+          editor.value = isText ? rec.content : `[Binary Asset: ${sizeBytes} bytes | SHA256: ${sha256}]\n(Streaming via /api/space/file?raw=1)`;
         }
         const fpath = rec.path || path;
         const kind = rangerKind(fpath, rec.mime_type);
         let mediaUrl = null;
         if (['image', 'video', 'audio', 'model', 'pdf', 'html', 'font'].includes(kind)) {
-          if (rec.content_b64 && (rec.size_bytes || 0) <= 48 * 1024 * 1024) {
-            mediaUrl = rangerObjectUrl(b64ToBlob(rec.content_b64, rec.mime_type || 'application/octet-stream'));
-          } else if (isText) {
-            const extMime = kind === 'html' ? 'text/html' : (rangerExt(fpath) === 'svg' ? 'image/svg+xml' : (rec.mime_type || 'text/plain'));
-            mediaUrl = rangerObjectUrl(new Blob([rec.content], { type: extMime }));
-          }
+          mediaUrl = _buildSpaceRawUrl(currentSpaceScope, currentSpaceOwner, fpath, sha256);
+        }
+        let probe = null;
+        if (['image', 'video', 'audio', 'model', 'pdf', 'dxf'].includes(kind)) {
+          probe = await _probeSpaceMedia(currentSpaceScope, currentSpaceOwner, fpath);
         }
         const pagesUrl = `/pages/${encodeURIComponent(currentSpaceScope || 'user')}/${encodeURIComponent(currentSpaceOwner || 'default')}${fpath.startsWith('/') ? fpath : '/' + fpath}`;
         showFileInViewer({
           source: 'space', path: fpath, name: fpath.split('/').pop(),
-          size: rec.size_bytes, mtime: rec.updated_at, mime: rec.mime_type || 'text/plain',
-          text: isText ? rec.content : null, binary: !isText, mediaUrl, pagesUrl,
-          b64: rec.content_b64 || null,
+          size: sizeBytes, mtime: rec.updated_at, mime: rec.mime_type || 'text/plain',
+          sha256: (probe && probe.sha256) || sha256, mediaProbe: probe,
+          text: isText ? rec.content : null, binary: !isText, mediaUrl,
+          downloadUrl: mediaUrl, pagesUrl,
+          b64: null,
         });
         if (String(fpath || '').toLowerCase().endsWith('.nodes.json') &&
             window.TinCanNodeStudio && typeof window.TinCanNodeStudio.loadGraphFromSpace === 'function') {
@@ -10552,7 +12081,7 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
       if (['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'bmp', 'ico', 'avif', 'tif', 'tiff'].includes(e)) return 'image';
       if (['mp4', 'webm', 'mov', 'm4v', 'ogv', 'mkv'].includes(e)) return 'video';
       if (['mp3', 'wav', 'ogg', 'm4a', 'flac', 'aac', 'opus'].includes(e)) return 'audio';
-      if (['glb', 'gltf', 'obj', 'stl', 'ply'].includes(e)) return 'model';
+      if (['glb', 'gltf', 'obj', 'stl', 'ply', 'spz'].includes(e)) return 'model';
       if (e === 'pdf' || mime === 'application/pdf') return 'pdf';
       if (['html', 'htm', 'xhtml'].includes(e) || mime === 'text/html') return 'html';
       if (['csv', 'tsv'].includes(e)) return 'table';
@@ -10564,6 +12093,7 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
       if (mime && /^image\//.test(mime) && !/^image\/vnd\./.test(mime)) return 'image';
       if (mime && /^video\//.test(mime)) return 'video';
       if (mime && /^audio\//.test(mime)) return 'audio';
+      if (mime && /^model\//.test(mime)) return 'model';
       if (mime && /^font\//.test(mime)) return 'font';
       return 'text';
     }
@@ -10613,6 +12143,7 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
             name: rel,
             size: f.size_bytes,
             mime: f.mime_type,
+            sha256: f.sha256 || '',
           });
         } else {
           const subName = rel.slice(0, slashIdx);
@@ -10695,8 +12226,16 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
         const size = it.kind === 'file' && it.size != null
           ? rangerFmtSize(it.size)
           : (it.kind === 'dir' ? (it.count != null ? `${it.count} ›` : '›') : '');
+        let lead = `<span class="shrink-0">${rangerIcon(it)}</span>`;
+        if (it.kind === 'file' && it.source === 'space') {
+          const fKind = rangerKind(it.path, it.mime);
+          if (fKind === 'image' || fKind === 'video') {
+            const thumbUrl = `/api/media/preview?scope=${encodeURIComponent(currentSpaceScope || 'user')}&owner_id=${encodeURIComponent(currentSpaceOwner || 'default')}&path=${encodeURIComponent(it.path)}&w=48&h=48&fit=cover${it.sha256 ? '&v=' + encodeURIComponent(it.sha256) : ''}`;
+            lead = `<img loading="lazy" decoding="async" src="${rangerEsc(thumbUrl)}" alt="" class="w-5 h-5 rounded object-cover shrink-0 border border-[#111111]/20 bg-[#f4f8f0]" onerror="this.style.display='none'; if(this.nextElementSibling) this.nextElementSibling.classList.remove('hidden');"><span class="shrink-0 hidden">${rangerIcon(it)}</span>`;
+          }
+        }
         return `<div role="option" data-idx="${i}" title="${rangerEsc(it.path || it.name)}" class="ranger-row px-2 py-1.5 cursor-pointer flex items-center justify-between gap-2 transition ${bg}">
-              <div class="flex items-center gap-1.5 min-w-0 flex-1"><span class="shrink-0">${rangerIcon(it)}</span><span class="tc-truncate min-w-0">${rangerEsc(it.name)}</span></div>
+              <div class="flex items-center gap-1.5 min-w-0 flex-1">${lead}<span class="tc-truncate min-w-0">${rangerEsc(it.name)}</span></div>
               <span class="text-[9px] text-slate-500 shrink-0 font-mono">${rangerEsc(size)}</span>
             </div>`;
       }).join('');
@@ -11021,7 +12560,12 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
 
     // ---- Viewer -------------------------------------------------------------
     const RANGER_PANES = ['finderVideoContainer', 'finderAudioContainer', 'finderImageContainer', 'finder3dContainer', 'finderPdfContainer', 'finderHtmlContainer', 'finderRichContainer', 'finderBinaryContainer', 'finderViewerContainer', 'finderCodeContainer', 'ideEmptyPane'];
-    function rangerShowPane(id) { RANGER_PANES.forEach(p => { const el = document.getElementById(p); if (el) el.classList.toggle('hidden', p !== id); }); }
+    function rangerShowPane(id) {
+      if (id !== 'finder3dContainer' && typeof disposeFinderSparkViewer === 'function') {
+        disposeFinderSparkViewer();
+      }
+      RANGER_PANES.forEach(p => { const el = document.getElementById(p); if (el) el.classList.toggle('hidden', p !== id); });
+    }
 
     function showViewerError(path, msg) {
       rangerShowPane('finderBinaryContainer');
@@ -11191,7 +12735,7 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
             <span>📐 DXF Wireframe (${(data.segments || []).length} lines, ${(data.circles || []).length} circles)</span>
             <button type="button" onclick="launchArtCraftWasmApp('cadcraft')" class="px-2 py-0.5 bg-cyan-700 hover:bg-cyan-600 text-white rounded text-[10px]">Open in CadCraft Web ↗</button>
           </div>
-          <svg viewBox="${minx - pad} ${-maxy - pad} ${w + pad * 2} ${h + pad * 2}" class="w-full h-[380px] bg-slate-950 rounded border border-slate-800">${linesSvg}${circSvg}</svg>`;
+          <svg viewBox="${minx - pad} ${-maxy - pad} ${w + pad * 2} ${h + pad * 2}" class="finder-dxf-svg w-full h-[380px] bg-[#111111] rounded border border-[#111111]">${linesSvg}${circSvg}</svg>`;
         return;
       }
       if (data.kind === 'gzip_text') {
@@ -11242,6 +12786,432 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
       }
     }
 
+    let _finderMediaZoomMode = 'fit';
+    let _finderMediaZoomScale = 1.0;
+    let _finderHtmlViewportPreset = 'fit';
+    let _finderLastWavePeaks = null;
+    let _finderSparkCtx = null;
+
+    function _formatMediaProbeBadge(view) {
+      const p = view && view.mediaProbe;
+      if (p) {
+        const parts = [];
+        if (p.width && p.height) parts.push(`${p.width}×${p.height}`);
+        if (p.ext) parts.push(String(p.ext).toUpperCase());
+        if (p.duration_sec != null) parts.push(`${Number(p.duration_sec).toFixed(1)}s`);
+        if (p.fps != null) parts.push(`${Math.round(Number(p.fps))}fps`);
+        if (p.sample_rate) parts.push(`${(p.sample_rate / 1000).toFixed(1)}kHz`);
+        if (p.channels) parts.push(`${p.channels}ch`);
+        if (p.lufs_integrated != null) parts.push(`${Number(p.lufs_integrated).toFixed(1)} LUFS`);
+        if (p.vertex_count != null) {
+          parts.push(String(p.ext || '').toLowerCase() === 'spz'
+            ? `${Number(p.vertex_count).toLocaleString()} splats`
+            : `${Number(p.vertex_count).toLocaleString()} verts`);
+        }
+        if (p.splat_sh_degree != null) parts.push(`SH${p.splat_sh_degree}`);
+        if (p.is_rigged) parts.push('rigged');
+        if (p.dxf_segment_count != null) parts.push(`${p.dxf_segment_count} lines`);
+        if (p.pdf_page_count != null) parts.push(`${p.pdf_page_count}p`);
+        if (p.is_animated && p.frame_count > 1) parts.push(`${p.frame_count} frames`);
+        if (p.size_bytes != null) parts.push(rangerFmtSize(p.size_bytes));
+        if (parts.length) return parts.join(' · ');
+      }
+      const fallback = [];
+      if (view && view.kind) fallback.push(String(view.kind).toUpperCase());
+      if (view && view.size != null) fallback.push(rangerFmtSize(view.size));
+      return fallback.join(' · ') || 'Media';
+    }
+
+    function drawFinderAudioWaveform(peaks) {
+      _finderLastWavePeaks = Array.isArray(peaks) ? peaks : null;
+      const canvas = document.getElementById('finderAudioWaveform');
+      if (!canvas || typeof canvas.getContext !== 'function') return;
+      if (typeof ResizeObserver === 'function' && !canvas._finderWaveRo) {
+        canvas._finderWaveRo = new ResizeObserver(() => drawFinderAudioWaveform(_finderLastWavePeaks));
+        canvas._finderWaveRo.observe(canvas);
+      }
+      const rect = typeof canvas.getBoundingClientRect === 'function'
+        ? canvas.getBoundingClientRect()
+        : { width: 480, height: 64 };
+      const w = Math.max(1, Math.round(rect.width || canvas.clientWidth || 480));
+      const h = Math.max(1, Math.round(rect.height || canvas.clientHeight || 64));
+      const dpr = Math.min((typeof window !== 'undefined' && window.devicePixelRatio) || 1, 2);
+      const targetW = Math.round(w * dpr);
+      const targetH = Math.round(h * dpr);
+      if (canvas.width !== targetW || canvas.height !== targetH) {
+        canvas.width = targetW;
+        canvas.height = targetH;
+      }
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      if (typeof ctx.setTransform === 'function') {
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+      ctx.clearRect(0, 0, w, h);
+      const midY = h / 2;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, w, h);
+      const buckets = (_finderLastWavePeaks && _finderLastWavePeaks.length)
+        ? _finderLastWavePeaks
+        : null;
+      if (!buckets) {
+        ctx.strokeStyle = 'rgba(17, 17, 17, 0.25)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(0, midY);
+        ctx.lineTo(w, midY);
+        ctx.stroke();
+        return;
+      }
+      const n = buckets.length;
+      const barW = Math.max(1, w / n);
+      ctx.fillStyle = '#107a47';
+      for (let i = 0; i < n; i++) {
+        const amp = Math.max(0.04, Math.min(1, Number(buckets[i]) || 0));
+        const barH = Math.max(2, amp * (h - 8));
+        const x = i * barW;
+        const y = midY - barH / 2;
+        ctx.fillRect(x, y, Math.max(1, barW - 1), barH);
+      }
+    }
+
+    function _applyFinderMediaZoom() {
+      const fitBtn = document.getElementById('finderMediaZoomFit');
+      const pctBtn = document.getElementById('finderMediaZoom100');
+      const label = document.getElementById('finderMediaZoomLabel');
+      const imgBox = document.getElementById('finderImageContainer');
+      const img = document.getElementById('finderImagePreview');
+      const pdfFrame = document.getElementById('finderPdfFrame');
+      const dxfSvg = document.querySelector('#finderRichContainer .finder-dxf-svg');
+      const isFit = _finderMediaZoomMode === 'fit';
+      if (fitBtn) fitBtn.classList.toggle('is-active', isFit);
+      if (pctBtn) pctBtn.classList.toggle('is-active', !isFit && Math.abs(_finderMediaZoomScale - 1) < 0.01);
+      if (label) label.textContent = isFit ? 'Fit' : `${Math.round(_finderMediaZoomScale * 100)}%`;
+
+      if (imgBox && img) {
+        imgBox.classList.toggle('is-zoomed', !isFit);
+        if (isFit) {
+          img.style.width = '';
+          img.style.height = '';
+          img.style.transform = '';
+        } else {
+          const nw = img.naturalWidth || (rangerView && rangerView.mediaProbe && rangerView.mediaProbe.width) || 0;
+          if (nw > 0) {
+            img.style.width = `${Math.round(nw * _finderMediaZoomScale)}px`;
+            img.style.height = 'auto';
+            img.style.transform = '';
+          } else {
+            img.style.width = '';
+            img.style.transform = `scale(${_finderMediaZoomScale})`;
+            img.style.transformOrigin = 'top left';
+          }
+        }
+      }
+      if (pdfFrame) {
+        if (isFit) {
+          pdfFrame.style.transform = '';
+          pdfFrame.style.transformOrigin = '';
+          pdfFrame.style.width = '';
+          pdfFrame.style.height = '';
+        } else {
+          pdfFrame.style.transform = `scale(${_finderMediaZoomScale})`;
+          pdfFrame.style.transformOrigin = 'top left';
+        }
+      }
+      if (dxfSvg) {
+        if (isFit) {
+          dxfSvg.style.transform = '';
+          dxfSvg.style.transformOrigin = '';
+        } else {
+          dxfSvg.style.transform = `scale(${_finderMediaZoomScale})`;
+          dxfSvg.style.transformOrigin = 'top left';
+        }
+      }
+    }
+
+    function setFinderMediaZoom(mode) {
+      if (mode === 'fit') {
+        _finderMediaZoomMode = 'fit';
+        _finderMediaZoomScale = 1.0;
+      } else {
+        _finderMediaZoomMode = 'custom';
+        _finderMediaZoomScale = 1.0;
+      }
+      _applyFinderMediaZoom();
+    }
+
+    function stepFinderMediaZoom(delta) {
+      _finderMediaZoomMode = 'custom';
+      _finderMediaZoomScale = Math.max(0.25, Math.min(4.0, Number((_finderMediaZoomScale + delta).toFixed(2))));
+      _applyFinderMediaZoom();
+    }
+
+    function setFinderHtmlViewport(preset) {
+      _finderHtmlViewportPreset = preset || 'fit';
+      const frame = document.getElementById('finderHtmlFrame');
+      const bar = document.getElementById('finderHtmlViewportBar');
+      const dims = {
+        desktop: { w: '1280px', h: '800px' },
+        tablet: { w: '768px', h: '1024px' },
+        mobile: { w: '390px', h: '844px' },
+      };
+      if (bar) {
+        bar.querySelectorAll('[data-viewport]').forEach(btn => {
+          btn.classList.toggle('is-active', btn.getAttribute('data-viewport') === _finderHtmlViewportPreset);
+        });
+      }
+      if (frame) {
+        const d = dims[_finderHtmlViewportPreset];
+        if (d) {
+          frame.classList.add('is-preset');
+          frame.style.width = d.w;
+          frame.style.height = d.h;
+        } else {
+          frame.classList.remove('is-preset');
+          frame.style.width = '';
+          frame.style.height = '';
+        }
+      }
+    }
+
+    function toggleFinderTransformDrawer(force) {
+      const drawer = document.getElementById('finderTransformDrawer');
+      if (!drawer) return;
+      const show = typeof force === 'boolean' ? force : drawer.classList.contains('hidden');
+      drawer.classList.toggle('hidden', !show);
+      if (show && rangerView && rangerView.mediaProbe) {
+        const wEl = document.getElementById('finderTransformWidth');
+        const hEl = document.getElementById('finderTransformHeight');
+        if (wEl && !wEl.value && rangerView.mediaProbe.width) wEl.value = String(rangerView.mediaProbe.width);
+        if (hEl && !hEl.value && rangerView.mediaProbe.height) hEl.value = String(rangerView.mediaProbe.height);
+      }
+    }
+
+    function onFinderTransformAspectChange() {
+      const aspectEl = document.getElementById('finderTransformAspect');
+      const wEl = document.getElementById('finderTransformWidth');
+      const hEl = document.getElementById('finderTransformHeight');
+      if (!aspectEl || !wEl || !hEl) return;
+      const ratio = aspectEl.value;
+      const wVal = parseInt(wEl.value, 10);
+      const map = { '16:9': 16 / 9, '4:3': 4 / 3, '1:1': 1, '9:16': 9 / 16 };
+      if (map[ratio] && wVal > 0) {
+        hEl.value = String(Math.max(16, Math.round(wVal / map[ratio])));
+      }
+    }
+
+    function _collectFinderTransformSpec() {
+      const val = id => {
+        const el = document.getElementById(id);
+        return el ? el.value : '';
+      };
+      const spec = {};
+      const tw = parseInt(val('finderTransformWidth'), 10);
+      const th = parseInt(val('finderTransformHeight'), 10);
+      if (Number.isFinite(tw) && tw > 0) spec.target_width = tw;
+      if (Number.isFinite(th) && th > 0) spec.target_height = th;
+      const aspect = val('finderTransformAspect') || 'original';
+      if (aspect === 'original' || aspect === 'free') {
+        spec.aspect_mode = aspect;
+      } else {
+        spec.aspect_mode = 'preset';
+        spec.aspect_ratio = aspect;
+      }
+      spec.fit_mode = val('finderTransformFit') || 'contain';
+      const fmt = val('finderTransformFormat');
+      if (fmt) spec.output_format = fmt;
+      const q = parseInt(val('finderTransformQuality'), 10);
+      if (Number.isFinite(q) && q >= 1 && q <= 100) spec.quality = q;
+
+      const cx = parseFloat(val('finderTransformCropX'));
+      const cy = parseFloat(val('finderTransformCropY'));
+      const cw = parseFloat(val('finderTransformCropW'));
+      const ch = parseFloat(val('finderTransformCropH'));
+      if ([cx, cy, cw, ch].every(Number.isFinite) && (cx !== 0 || cy !== 0 || cw !== 1 || ch !== 1)) {
+        spec.crop_norm = { x: cx, y: cy, w: cw, h: ch };
+      }
+
+      const mScale = parseFloat(val('finderTransformMeshScale'));
+      if (Number.isFinite(mScale) && mScale > 0) spec.mesh_scale = [mScale, mScale, mScale];
+      const maxTex = parseInt(val('finderTransformMaxTex'), 10);
+      if (Number.isFinite(maxTex) && maxTex > 0) spec.mesh_max_texture_px = maxTex;
+      const sr = parseInt(val('finderTransformSampleRate'), 10);
+      if (Number.isFinite(sr) && sr > 0) spec.audio_sample_rate = sr;
+      const lufsEl = document.getElementById('finderTransformLufs');
+      if (lufsEl && lufsEl.checked) spec.audio_lufs = -14.0;
+      const dxfEl = document.getElementById('finderDxfScaleInput');
+      if (rangerView && rangerView.kind === 'dxf' && dxfEl) {
+        const dScale = parseFloat(dxfEl.value);
+        if (Number.isFinite(dScale) && dScale > 0 && dScale !== 1.0) spec.dxf_unit_scale = dScale;
+      }
+      return spec;
+    }
+
+    async function _resolveExpectedSha256(view) {
+      if (!view) return '';
+      if (view.sha256) return view.sha256;
+      if (view.mediaProbe && view.mediaProbe.sha256) return view.mediaProbe.sha256;
+      const ls = _findSpaceLsEntry(view.path);
+      if (ls && ls.sha256) return ls.sha256;
+      const probe = await _probeSpaceMedia(currentSpaceScope || 'user', currentSpaceOwner || 'default', view.path);
+      if (probe && probe.sha256) {
+        view.sha256 = probe.sha256;
+        view.mediaProbe = probe;
+        return probe.sha256;
+      }
+      return '';
+    }
+
+    async function submitFinderTransform(mode, overrideSpec) {
+      const view = rangerView;
+      const statusEl = document.getElementById('finderTransformStatus');
+      if (!view || view.source !== 'space') {
+        if (statusEl) statusEl.textContent = 'Transform requires a .space file.';
+        return;
+      }
+      const spec = overrideSpec || _collectFinderTransformSpec();
+      const body = {
+        scope: currentSpaceScope || 'user',
+        owner_id: currentSpaceOwner || 'default',
+        path: view.path,
+        spec,
+        mode: mode || 'save_copy',
+        updated_by: (typeof myPeerId !== 'undefined' && myPeerId) ? myPeerId : 'user',
+      };
+      if (body.mode === 'overwrite') {
+        body.expected_sha256 = await _resolveExpectedSha256(view);
+      }
+      if (statusEl) {
+        statusEl.className = 'text-[10px] text-[#4a4a4a]';
+        statusEl.textContent = `Applying ${body.mode}…`;
+      }
+      try {
+        const resp = await fetch('/api/media/transform', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        });
+        const data = await resp.json();
+        if (!resp.ok || !data.ok) {
+          throw new Error(data.error || `HTTP ${resp.status}`);
+        }
+        view.sha256 = data.sha256 || view.sha256;
+        if (data.probe) view.mediaProbe = data.probe;
+        if (statusEl) {
+          const warnTxt = Array.isArray(data.warnings) && data.warnings.length ? ` (${data.warnings.join('; ')})` : '';
+          statusEl.className = 'text-[10px] text-[#107a47]';
+          statusEl.textContent = `✓ Saved ${data.path}${warnTxt}`;
+        }
+        if (typeof refreshAgentSpace === 'function') {
+          try { await refreshAgentSpace('background'); } catch (_e) {}
+        }
+        if (data.path && typeof openAgentSpaceFile === 'function') {
+          await openAgentSpaceFile(data.path);
+        }
+      } catch (err) {
+        if (statusEl) {
+          statusEl.className = 'text-[10px] text-[#8a1c1c]';
+          statusEl.textContent = `Transform failed: ${err.message}`;
+        }
+      }
+    }
+
+    async function submitFinderExport(overrideSpec) {
+      const view = rangerView;
+      const statusEl = document.getElementById('finderTransformStatus');
+      if (!view) return;
+      const spec = overrideSpec || _collectFinderTransformSpec();
+      const body = {
+        scope: currentSpaceScope || 'user',
+        owner_id: currentSpaceOwner || 'default',
+        path: view.path,
+        spec,
+      };
+      if (statusEl) {
+        statusEl.className = 'text-[10px] text-[#4a4a4a]';
+        statusEl.textContent = 'Preparing export…';
+      }
+      try {
+        const resp = await fetch('/api/media/export', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        });
+        if (!resp.ok) {
+          const errData = await resp.json().catch(() => ({}));
+          throw new Error(errData.error || `HTTP ${resp.status}`);
+        }
+        const blob = await resp.blob();
+        const disp = resp.headers && resp.headers.get ? (resp.headers.get('Content-Disposition') || '') : '';
+        const fnMatch = /filename="([^"]+)"/i.exec(disp);
+        const outName = fnMatch ? fnMatch[1] : ((view.name || 'export').replace(/\.[^.]+$/, '') + '.' + (spec.output_format || rangerExt(view.path) || 'bin'));
+        const url = rangerObjectUrl(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = outName;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        if (statusEl) {
+          statusEl.className = 'text-[10px] text-[#107a47]';
+          statusEl.textContent = `✓ Exported ${outName}`;
+        }
+      } catch (err) {
+        if (statusEl) {
+          statusEl.className = 'text-[10px] text-[#8a1c1c]';
+          statusEl.textContent = `Export failed: ${err.message}`;
+        }
+      }
+    }
+
+    function applyFinderDxfScale() {
+      const inp = document.getElementById('finderDxfScaleInput');
+      const scale = parseFloat((inp && inp.value) || '1');
+      if (!Number.isFinite(scale) || scale <= 0) return;
+      return submitFinderTransform('save_copy', { dxf_unit_scale: scale });
+    }
+
+    function exportFinderDxfSvg() {
+      const inp = document.getElementById('finderDxfScaleInput');
+      const scale = parseFloat((inp && inp.value) || '1');
+      const spec = { output_format: 'svg' };
+      if (Number.isFinite(scale) && scale > 0 && scale !== 1.0) spec.dxf_unit_scale = scale;
+      return submitFinderExport(spec);
+    }
+
+    function updateFinderMediaToolbar(view) {
+      const tb = document.getElementById('finderMediaToolbar');
+      const drawer = document.getElementById('finderTransformDrawer');
+      const badge = document.getElementById('finderMediaMetaBadge');
+      const zoomGrp = document.getElementById('finderMediaZoomGroup');
+      const htmlBar = document.getElementById('finderHtmlViewportBar');
+      const dxfGrp = document.getElementById('finderDxfControls');
+      const toggleBtn = document.getElementById('finderTransformToggleBtn');
+      const showMediaBar = Boolean(
+        view && !rangerEditing && !rangerRaw &&
+        ['image', 'video', 'audio', 'model', 'pdf', 'html', 'dxf'].includes(view.kind)
+      );
+      if (tb) tb.classList.toggle('hidden', !showMediaBar);
+      if (!showMediaBar && drawer) drawer.classList.add('hidden');
+      if (!showMediaBar) return;
+
+      if (badge) badge.textContent = _formatMediaProbeBadge(view);
+      const ext = rangerExt(view.path);
+      if (zoomGrp) zoomGrp.classList.toggle('hidden', !['image', 'pdf', 'dxf'].includes(view.kind));
+      if (htmlBar) htmlBar.classList.toggle('hidden', view.kind !== 'html');
+      if (dxfGrp) dxfGrp.classList.toggle('hidden', view.kind !== 'dxf');
+      if (toggleBtn) {
+        const canTransform = view.source === 'space' && ['image', 'video', 'audio', 'model', 'dxf'].includes(view.kind) && ext !== 'spz';
+        toggleBtn.classList.toggle('hidden', !canTransform);
+      }
+      const wEl = document.getElementById('finderTransformWidth');
+      const hEl = document.getElementById('finderTransformHeight');
+      if (wEl) wEl.value = (view.mediaProbe && view.mediaProbe.width) ? String(view.mediaProbe.width) : '';
+      if (hEl) hEl.value = (view.mediaProbe && view.mediaProbe.height) ? String(view.mediaProbe.height) : '';
+      if (view.kind === 'html') setFinderHtmlViewport(_finderHtmlViewportPreset);
+      else _applyFinderMediaZoom();
+    }
+
     function showFileInViewer(view) {
       if (!rangerView || rangerView.mediaUrl !== view.mediaUrl) {
         // free blob URLs from the previous file (keep the new one)
@@ -11249,6 +13219,9 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
       }
       rangerView = view;
       rangerRaw = false;
+      _finderMediaZoomMode = 'fit';
+      _finderMediaZoomScale = 1.0;
+      _finderHtmlViewportPreset = 'fit';
       if (view.source !== 'space') rangerEditing = false;
       const kind = view.binary && !view.mediaUrl ? rangerKind(view.path, view.mime) : rangerKind(view.path, view.mime);
       view.kind = kind;
@@ -11280,6 +13253,7 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
         vs.href = ok ? 'vscode://file' + encodeURI(view.absPath) : '#';
       }
       renderViewerBody();
+      updateFinderMediaToolbar(view);
       ideOnView(view);
     }
 
@@ -11287,8 +13261,8 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
       const view = rangerView;
       if (!view) return;
       const kind = view.kind;
-      if (rangerEditing && view.source === 'space' && view.text != null) { rangerShowPane('finderCodeContainer'); return; }
-      if (rangerRaw && view.text != null) { rangerShowPane('finderViewerContainer'); renderTextView(view); return; }
+      if (rangerEditing && view.source === 'space' && view.text != null) { rangerShowPane('finderCodeContainer'); updateFinderMediaToolbar(view); return; }
+      if (rangerRaw && view.text != null) { rangerShowPane('finderViewerContainer'); renderTextView(view); updateFinderMediaToolbar(view); return; }
       if (kind === 'image' && view.mediaUrl) {
         rangerShowPane('finderImageContainer');
         const img = document.getElementById('finderImagePreview'); if (img) { img.src = view.mediaUrl; img.alt = view.name; }
@@ -11298,6 +13272,7 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
       } else if (kind === 'audio' && view.mediaUrl) {
         rangerShowPane('finderAudioContainer');
         const a = document.getElementById('finderAudioPlayer'); if (a) a.src = view.mediaUrl;
+        drawFinderAudioWaveform(view.mediaProbe && view.mediaProbe.waveform_peaks);
       } else if (kind === 'pdf' && view.mediaUrl) {
         rangerShowPane('finderPdfContainer');
         const pf = document.getElementById('finderPdfFrame'); if (pf) pf.src = view.mediaUrl;
@@ -11309,13 +13284,17 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
         if (hf) hf.src = target;
         if (hl) hl.textContent = view.pagesUrl ? ('Live URL: ' + view.pagesUrl) : ('HTML Preview · ' + view.name);
       } else if (kind === 'model' && view.mediaUrl) {
-        if (['glb', 'gltf'].includes(rangerExt(view.path))) {
+        const ext = rangerExt(view.path);
+        if (ext === 'spz') {
+          rangerShowPane('finder3dContainer');
+          renderSpzSplatPreview(view.mediaUrl, view);
+        } else if (['glb', 'gltf'].includes(ext)) {
           rangerShowPane('finder3dContainer');
           renderModelPreview(view.mediaUrl);
         } else {
           rangerShowPane('finderRichContainer');
           const box = document.getElementById('finderRichContainer');
-          if (box) box.innerHTML = `<div class="text-cyan-300">Converting ${rangerEsc(view.name)} to glTF 2.0 3D preview…</div>`;
+          if (box) box.innerHTML = `<div class="text-[#107a47]">Converting ${rangerEsc(view.name)} to glTF 2.0 3D preview…</div>`;
           renderBinaryInspectView(view, true);
         }
       } else if (kind === 'table' && view.text != null) {
@@ -11337,6 +13316,7 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
         rangerShowPane('finderRichContainer');
         renderBinaryInspectView(view, false);
       }
+      updateFinderMediaToolbar(view);
     }
 
     function renderTextView(view) {
@@ -11397,7 +13377,7 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
     function downloadViewerFile() {
       const v = rangerView;
       if (!v) return;
-      let url = v.downloadUrl;
+      let url = v.downloadUrl || v.mediaUrl;
       if (!url) {
         let blob = null;
         if (v.file) blob = v.file;
@@ -11552,14 +13532,152 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
       }
     }
 
+    function disposeFinderSparkViewer() {
+      const ctx = _finderSparkCtx;
+      _finderSparkCtx = null;
+      if (ctx) {
+        if (ctx.rafId && typeof window !== 'undefined' && typeof window.cancelAnimationFrame === 'function') {
+          try { window.cancelAnimationFrame(ctx.rafId); } catch (_e) {}
+        }
+        if (ctx.ro && typeof ctx.ro.disconnect === 'function') {
+          try { ctx.ro.disconnect(); } catch (_e) {}
+        }
+        if (ctx.controls && typeof ctx.controls.dispose === 'function') {
+          try { ctx.controls.dispose(); } catch (_e) {}
+        }
+        if (ctx.splatMesh && typeof ctx.splatMesh.dispose === 'function') {
+          try { ctx.splatMesh.dispose(); } catch (_e) {}
+        }
+        if (ctx.renderer && typeof ctx.renderer.dispose === 'function') {
+          try { ctx.renderer.dispose(); } catch (_e) {}
+        }
+      }
+    }
+
+    function updateFinderSplatViewport() {
+      const scaleEl = document.getElementById('finderSplatRenderScale');
+      const budgetEl = document.getElementById('finderSplatBudget');
+      const statusEl = document.getElementById('finderSplatStatus');
+      const renderScale = parseFloat((scaleEl && scaleEl.value) || '1') || 1;
+      const budget = parseInt((budgetEl && budgetEl.value) || '1000000', 10) || 0;
+      const ctx = _finderSparkCtx;
+      if (ctx && ctx.renderer && ctx.stage) {
+        const dpr = Math.min((typeof window !== 'undefined' && window.devicePixelRatio) || 1, 2) * renderScale;
+        const w = Math.max(1, ctx.stage.clientWidth || 640);
+        const h = Math.max(1, ctx.stage.clientHeight || 360);
+        ctx.renderer.setPixelRatio(dpr);
+        ctx.renderer.setSize(w, h);
+        if (ctx.camera) {
+          ctx.camera.aspect = w / h;
+          ctx.camera.updateProjectionMatrix();
+        }
+        if (budget > 0) {
+          if (ctx.spark && 'maxSplats' in ctx.spark) ctx.spark.maxSplats = budget;
+          if (ctx.splatMesh && 'maxSplats' in ctx.splatMesh) ctx.splatMesh.maxSplats = budget;
+        }
+      }
+      if (statusEl) {
+        const bLabel = budget > 0 ? (budget >= 1000000 ? (budget / 1000000) + 'M' : Math.round(budget / 1000) + 'K') : 'Full';
+        statusEl.textContent = `Spark WebGL · ${renderScale}× · ${bLabel} splats`;
+      }
+    }
+
+    async function renderSpzSplatPreview(url, view) {
+      const stage = document.getElementById('finder3dStage');
+      const note = document.getElementById('finder3dNote');
+      const fallback = document.getElementById('finder3dFallback');
+      const rigBar = document.getElementById('finder3dRigBar');
+      const splatControls = document.getElementById('finderSplatControls');
+      if (!stage) return;
+      disposeFinderSparkViewer();
+      stage.innerHTML = '';
+      activeFinder3dViewer = null;
+      if (rigBar) rigBar.classList.add('hidden');
+      if (splatControls) splatControls.classList.remove('hidden');
+      if (fallback) fallback.classList.remove('hidden');
+      if (note) note.textContent = 'Loading .SPZ Gaussian Splat via Spark WebGL…';
+      updateFinderSplatViewport();
+
+      try {
+        const THREE = await import('https://esm.sh/three@0.174.0');
+        const ctrlMod = await import('https://esm.sh/three@0.174.0/examples/jsm/controls/OrbitControls.js');
+        const sparkMod = await import('https://esm.sh/@sparkjsdev/spark@0.1.10?deps=three@0.174.0');
+        if (!rangerView || rangerView.mediaUrl !== url) return;
+
+        const OrbitControls = ctrlMod.OrbitControls;
+        const SparkRenderer = sparkMod.SparkRenderer;
+        const SplatMesh = sparkMod.SplatMesh;
+        const scaleEl = document.getElementById('finderSplatRenderScale');
+        const budgetEl = document.getElementById('finderSplatBudget');
+        const renderScale = parseFloat((scaleEl && scaleEl.value) || '1') || 1;
+        const budget = parseInt((budgetEl && budgetEl.value) || '1000000', 10) || 0;
+
+        const w = Math.max(1, stage.clientWidth || 640);
+        const h = Math.max(1, stage.clientHeight || 360);
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setPixelRatio(Math.min((typeof window !== 'undefined' && window.devicePixelRatio) || 1, 2) * renderScale);
+        renderer.setSize(w, h);
+        stage.innerHTML = '';
+        stage.appendChild(renderer.domElement);
+
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x05070a);
+        const camera = new THREE.PerspectiveCamera(60, w / h, 0.05, 500);
+        camera.position.set(0, 1.0, 2.5);
+
+        const spark = new SparkRenderer({ renderer });
+        if (budget > 0 && 'maxSplats' in spark) spark.maxSplats = budget;
+        scene.add(spark);
+
+        const splatMesh = new SplatMesh({ url });
+        if (budget > 0 && 'maxSplats' in splatMesh) splatMesh.maxSplats = budget;
+        scene.add(splatMesh);
+
+        const controls = new OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.target.set(0, 0.5, -1.5);
+        controls.update();
+
+        if (fallback) fallback.classList.add('hidden');
+        const ctx = { renderer, scene, camera, controls, spark, splatMesh, stage, ro: null, rafId: null };
+        _finderSparkCtx = ctx;
+        if (typeof ResizeObserver === 'function') {
+          ctx.ro = new ResizeObserver(() => {
+            if (_finderSparkCtx === ctx) updateFinderSplatViewport();
+          });
+          ctx.ro.observe(stage);
+        }
+        updateFinderSplatViewport();
+        function tick() {
+          if (_finderSparkCtx !== ctx) return;
+          controls.update();
+          renderer.render(scene, camera);
+          if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+            ctx.rafId = window.requestAnimationFrame(tick);
+          }
+        }
+        tick();
+      } catch (err) {
+        disposeFinderSparkViewer();
+        const probe = view && view.mediaProbe;
+        const splatInfo = (probe && probe.vertex_count) ? ` (${probe.vertex_count.toLocaleString()} splats)` : '';
+        if (note) note.textContent = `Spark WebGL .spz preview unavailable${splatInfo}: ${(err && err.message) || 'WebGL/CDN unavailable'}`;
+      }
+    }
+
     function renderModelPreview(url) {
       const stage = document.getElementById('finder3dStage');
       const note = document.getElementById('finder3dNote');
       const fallback = document.getElementById('finder3dFallback');
       const sel = document.getElementById('finder3dAnimSelect');
+      const rigBar = document.getElementById('finder3dRigBar');
+      const splatControls = document.getElementById('finderSplatControls');
       if (!stage) return;
+      disposeFinderSparkViewer();
       stage.innerHTML = '';
       activeFinder3dViewer = null;
+      if (rigBar) rigBar.classList.remove('hidden');
+      if (splatControls) splatControls.classList.add('hidden');
       if (sel) sel.classList.add('hidden');
       if (fallback) fallback.classList.remove('hidden');
       if (note) note.textContent = 'Loading 3D preview…';
@@ -11785,7 +13903,7 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
     const IDE_LANGS = { py: 'Python', js: 'JavaScript', mjs: 'JavaScript', jsx: 'JavaScript React', ts: 'TypeScript', tsx: 'TypeScript React', json: 'JSON', rs: 'Rust', go: 'Go',
       c: 'C', h: 'C', cpp: 'C++', java: 'Java', kt: 'Kotlin', swift: 'Swift', cs: 'C#', css: 'CSS', scss: 'SCSS', html: 'HTML', htm: 'HTML', xml: 'XML', svg: 'SVG', md: 'Markdown',
       txt: 'Plain Text', log: 'Log', csv: 'CSV', sh: 'Shell', bash: 'Shell', zsh: 'Shell', yml: 'YAML', yaml: 'YAML', toml: 'TOML', sql: 'SQL', rb: 'Ruby', lua: 'Lua',
-      wasm: 'WebAssembly', glb: '3D model', gltf: '3D model', png: 'Image', jpg: 'Image', jpeg: 'Image', gif: 'Image', webp: 'Image', mp4: 'Video', webm: 'Video', mp3: 'Audio', wav: 'Audio' };
+      wasm: 'WebAssembly', glb: '3D model', gltf: '3D model', spz: '3D Gaussian Splat', png: 'Image', jpg: 'Image', jpeg: 'Image', gif: 'Image', webp: 'Image', mp4: 'Video', webm: 'Video', mp3: 'Audio', wav: 'Audio' };
 
     function ideEsc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
     function ideKey(view) { return (view.source || 'space') + ':' + view.path; }
@@ -11869,6 +13987,7 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
       set('activeFilePath', ''); set('activeFileMime', ''); set('viewerFileSize', ''); set('viewerFileMtime', '');
       const actions = document.getElementById('viewerSpaceActions'); if (actions) actions.classList.add('hidden');
       rangerShowPane('ideEmptyPane');
+      if (typeof updateFinderMediaToolbar === 'function') updateFinderMediaToolbar(null);
       ideUpdateStatus();
     }
 
@@ -12137,6 +14256,7 @@ from .arena_duel_ui import apply_arena_duel  # noqa: E402
 MESH_OS_HTML_UI = apply_arena_duel(MESH_OS_HTML_UI)
 
 # Dedicated TinCan Workstation Studio (NanoGPT OpenRouter/TEE/Heretic + Hyper3D Rodin + Space Bridge).
+from .arena_mentions import render_arena_mentions_js  # noqa: E402
 from .workstation_ui import render_workstation_window_html  # noqa: E402
 from .browser_ui import render_browser_window_html  # noqa: E402
 from .localhost_ui import render_localhost_window_html  # noqa: E402
@@ -12164,10 +14284,25 @@ MESH_OS_HTML_UI = MESH_OS_HTML_UI.replace("/*TC_TALK_UNIFIED_CSS*/", render_talk
 MESH_OS_HTML_UI = MESH_OS_HTML_UI.replace("<!--TC_TALK_UNIFIED_WINDOWS-->", render_talk_unified_html(), 1)
 MESH_OS_HTML_UI = MESH_OS_HTML_UI.replace("/*TC_TALK_UNIFIED_JS*/", render_talk_unified_script(), 1)
 
+MESH_OS_HTML_UI = MESH_OS_HTML_UI.replace(
+    "<!--TC_ARENA_MENTIONS_JS-->",
+    f'<script id="arenaMentionsScript">\n{render_arena_mentions_js()}\n</script>',
+    1,
+)
 MESH_OS_HTML_UI = MESH_OS_HTML_UI.replace("<!--TC_WORKSTATION_WINDOW-->", render_workstation_window_html(), 1)
 MESH_OS_HTML_UI = MESH_OS_HTML_UI.replace("<!--TC_BROWSER_WINDOW-->", render_browser_window_html(), 1)
 MESH_OS_HTML_UI = MESH_OS_HTML_UI.replace("<!--TC_LOCALHOST_WINDOW-->", render_localhost_window_html(), 1)
 MESH_OS_HTML_UI = MESH_OS_HTML_UI.replace("<!--TC_NODES_WINDOW-->", render_node_studio_window_html(), 1)
+
+from .skill_graph_ui import (  # noqa: E402
+    render_sgl_script,
+    render_sgl_styles,
+    render_sgl_window_html,
+)
+
+MESH_OS_HTML_UI = MESH_OS_HTML_UI.replace("/*TC_SGL_CSS*/", render_sgl_styles(), 1)
+MESH_OS_HTML_UI = MESH_OS_HTML_UI.replace("<!--TC_SGL_WINDOW-->", render_sgl_window_html(), 1)
+MESH_OS_HTML_UI = MESH_OS_HTML_UI.replace("/*TC_SGL_JS*/", render_sgl_script(), 1)
 
 # TinCan Terminal AI components: Home AI Command Hub, Copilot Router, and Token Vault Store.
 from .ai_home_shell import apply_ai_home_shell  # noqa: E402

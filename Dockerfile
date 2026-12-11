@@ -37,7 +37,7 @@ ENV DEBIAN_FRONTEND=noninteractive \
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
       build-essential git curl wget unzip pkg-config libssl-dev \
-      python3-pip python3-venv ca-certificates procps file locales \
+      python3-pip python3-venv ca-certificates procps file locales ffmpeg \
  && rm -rf /var/lib/apt/lists/*
 
 # Node LTS (node, npm, npx) from the official image. (Node 25+ no longer
@@ -100,7 +100,7 @@ RUN npm install -g --no-audit --no-fund \
 
 WORKDIR /app
 
-RUN pip install --no-cache-dir pynacl cryptography "webauthn==3.0.1" playwright \
+RUN pip install --no-cache-dir pynacl cryptography "webauthn==3.0.1" "pillow>=10.4.0" playwright \
  && python3 -m playwright install --with-deps chromium \
  && rm -rf /var/lib/apt/lists/*
 
@@ -109,7 +109,8 @@ COPY . .
 # Fail the build early if any tool or non-interactive coding harness is missing.
 RUN node -v && npm -v && npx -v && cargo --version && rustc --version \
  && brew --version && git --version && python3 -m venv --help >/dev/null \
- && python3 -c "import playwright.sync_api" \
+ && ffmpeg -version >/dev/null && ffprobe -version >/dev/null \
+ && python3 -c "import PIL, playwright.sync_api" \
  && claude --version && opencode --version && codex --version \
  && gemini --version && dsx --help >/dev/null && goose --version
 

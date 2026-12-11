@@ -48,17 +48,17 @@ SCRAPPED_NODE_DESIGN_ASSETS = (
 
 EXPECTED_GALLERY_ENTRIES = (
     (
-        "/assets/designs/tincan_gemini_node_studio_01.png",
+        "/assets/designs/node-studio/tincan_gemini_node_studio_01.png",
         "Nano Banana Gemini Node Studio · Infinite Canvas, Prompt Island & Lumina Library",
         "/nodes",
     ),
     (
-        "/assets/designs/tincan_gemini_node_spec_02.png",
+        "/assets/designs/node-studio/tincan_gemini_node_spec_02.png",
         "Nano Banana Gemini Node Studio · Modes, Model Selector & API Spec",
         "/gemini-node-studio",
     ),
     (
-        "/assets/designs/tincan_gemini_node_sheet.png",
+        "/assets/designs/node-studio/tincan_gemini_node_sheet.png",
         "Nano Banana Gemini Node Studio · Composite Contact Sheet",
         "/nodes",
     ),
@@ -112,7 +112,7 @@ def test_designs_gallery_keeps_only_nano_banana_node_studio_mockups():
 
 
 def test_node_studio_design_assets_exist_and_scrapped_removed(live_node_server):
-    assets_dir = os.path.join(WORKTREE_DIR, "assets", "designs")
+    assets_dir = os.path.join(WORKTREE_DIR, "assets", "designs", "node-studio")
     for fname in EXPECTED_NODE_DESIGN_ASSETS:
         fpath = os.path.join(assets_dir, fname)
         assert os.path.isfile(fpath), f"Missing asset file: {fpath}"
@@ -412,6 +412,7 @@ def test_nodes_video_status_and_sync_mirroring_to_space(live_node_server, tmp_pa
 
     fake_mp4 = b"\x00\x00\x00\x18ftypmp42\x00\x00\x00\x00mp42isom" + b"VIDEOBYTES" * 8
     media_srv, media_base = _start_fixture_media_server({"/clip.mp4": ("video/mp4", fake_mp4)})
+    monkeypatch.setattr(server, "_validate_external_media_url", lambda u: u)
     try:
         remote_mp4_url = f"{media_base}/clip.mp4"
         eng = server._get_node_studio_engine()
@@ -499,6 +500,7 @@ def test_nodes_mesh_status_and_omni_route_3d_async_vs_completed(live_node_server
 
     real_glb = generate_minimal_glb_bytes("guardian_mech")
     media_srv, media_base = _start_fixture_media_server({"/mesh.glb": ("model/gltf-binary", real_glb)})
+    monkeypatch.setattr(server, "_validate_external_media_url", lambda u: u)
     try:
         remote_glb_url = f"{media_base}/mesh.glb"
 
@@ -744,3 +746,88 @@ def test_nodes_audio_status_and_omni_route_audio_streaming(live_node_server, tmp
     d_err = json.loads(raw_err)
     assert d_err["ok"] is False
     assert "quota exceeded" in d_err["error"]
+
+
+def test_mirror_remote_media_blocks_ssrf_targets(tmp_path, monkeypatch):
+    temp_mgr = AgentSpaceManager(base_dir=str(tmp_path / "spaces"), ai_router=server.router)
+    monkeypatch.setattr(server, "_space_manager", temp_mgr)
+    monkeypatch.setattr(server, "_get_space_manager", lambda: temp_mgr)
+    sp = temp_mgr.get_or_create_space("user", "ssrf_peer")
+    for blocked in (
+        "http://127.0.0.1:8080/secret.png",
+        "http://169.254.169.254/latest/meta-data/",
+        "http://10.0.0.1/internal.mp4",
+        "http://[::1]/local.glb",
+        "file:///etc/passwd",
+    ):
+        with pytest.raises(server.SSRFBlockedError):
+            server._validate_external_media_url(blocked)
+        out = server._mirror_remote_media_to_space(
+            blocked,
+            "user",
+            "ssrf_peer",
+            "/images",
+            "test",
+            ".png",
+            "image/png",
+        )
+        assert out == (None, None, 0, b"")
+        assert [f for f in sp.list_files() if f["path"].startswith("/images")] == []
+
+
+def test_space_file_raw_svg_csp_sandbox_and_etag(live_node_server, tmp_path, monkeypatch):
+    temp_mgr = AgentSpaceManager(base_dir=str(tmp_path / "spaces"), ai_router=server.router)
+    monkeypatch.setattr(server, "_space_manager", temp_mgr)
+    monkeypatch.setattr(server, "_get_space_manager", lambda: temp_mgr)
+    sp = temp_mgr.get_or_create_space("user", "svg_peer")
+    svg_bytes = b'<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10"/></svg>'
+    sp.write_file("/art/icon.svg", svg_bytes, mime_type="image/svg+xml", updated_by="test")
+
+    url = f"{live_node_server}/api/space/file?raw=1&scope=user&owner_id=svg_peer&path=/art/icon.svg"
+    st, body, hdrs = _http_req_bytes(url)
+    assert st == 200
+    assert body == svg_bytes
+    assert hdrs.get("x-content-type-options") == "nosniff"
+    assert hdrs.get("content-security-policy") == "sandbox"
+    etag = hdrs.get("etag")
+    assert etag
+
+    st_304, body_304, _ = _http_req_bytes(url, headers={"If-None-Match": etag})
+    assert st_304 == 304
+    assert body_304 == b""
+
+
+def test_videos_mp4_rfc7233_range_206_416_and_304(live_node_server, tmp_path, monkeypatch):
+    import iot_federated_agent_memory.video_playlist as vp
+
+    vdir = tmp_path / "videos"
+    vdir.mkdir()
+    monkeypatch.setattr(vp, "VIDEOS_DIR", str(vdir))
+    payload = (b"\x00\x00\x00\x18ftypmp42" + b"0123456789ABCDEF") * 64
+    vid_file = vdir / "testclip123.mp4"
+    vid_file.write_bytes(payload)
+
+    url = f"{live_node_server}/videos/testclip123.mp4"
+    st_200, full_body, hdrs = _http_req_bytes(url)
+    assert st_200 == 200
+    assert full_body == payload
+    assert hdrs.get("accept-ranges") == "bytes"
+    etag = hdrs.get("etag")
+    assert etag
+
+    st_304, _, _ = _http_req_bytes(url, headers={"If-None-Match": etag})
+    assert st_304 == 304
+
+    st_slice, slice_body, slice_hdrs = _http_req_bytes(url, headers={"Range": "bytes=0-15"})
+    assert st_slice == 206
+    assert slice_body == payload[:16]
+    assert slice_hdrs.get("content-range") == f"bytes 0-15/{len(payload)}"
+
+    st_suffix, suffix_body, suffix_hdrs = _http_req_bytes(url, headers={"Range": "bytes=-10"})
+    assert st_suffix == 206
+    assert suffix_body == payload[-10:]
+    assert suffix_hdrs.get("content-range") == f"bytes {len(payload) - 10}-{len(payload) - 1}/{len(payload)}"
+
+    st_416, _, hdrs_416 = _http_req_bytes(url, headers={"Range": f"bytes={len(payload) + 100}-"})
+    assert st_416 == 416
+    assert hdrs_416.get("content-range") == f"bytes */{len(payload)}"

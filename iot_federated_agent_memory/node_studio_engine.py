@@ -1009,6 +1009,29 @@ def _resolve_provider_for_model(model_id: str, fallback: str = "nanogpt") -> str
     return fallback
 
 
+def _parse_crop_flag_value(val_str: str) -> Any:
+    raw = str(val_str or "").strip()
+    if not raw:
+        return val_str
+    if raw.startswith("{"):
+        try:
+            obj = json.loads(raw)
+            if isinstance(obj, dict) and all(k in obj for k in ("x", "y", "w", "h")):
+                return {k: float(obj[k]) for k in ("x", "y", "w", "h")}
+        except (ValueError, TypeError):
+            return val_str
+    sep = "," if "," in raw else (":" if ":" in raw else None)
+    if sep:
+        parts = [p.strip() for p in raw.split(sep)]
+        if len(parts) == 4:
+            try:
+                x, y, w, h = (float(p) for p in parts)
+                return {"x": x, "y": y, "w": w, "h": h}
+            except ValueError:
+                return val_str
+    return val_str
+
+
 def parse_omni_slash_command(raw_input: str) -> Dict[str, Any]:
     """Parse any slash command from Prompt Island, Workstation Omnibar, or TinCanShell (.tcsh)."""
     text = (raw_input or "").strip()
@@ -1022,6 +1045,7 @@ def parse_omni_slash_command(raw_input: str) -> Dict[str, Any]:
             "model": "gemini-nano-banana-2.1",
             "atlas_task": None,
             "flags": {},
+            "transform": {},
             "target_path": None,
             "prompt": text,
             "pill_label": "● /image",
@@ -1040,6 +1064,7 @@ def parse_omni_slash_command(raw_input: str) -> Dict[str, Any]:
             "model": "gemini-nano-banana-2.1",
             "atlas_task": None,
             "flags": {},
+            "transform": {},
             "target_path": tokens[0] if _looks_like_target_path(tokens[0]) else None,
             "prompt": text,
             "pill_label": "● /image",
@@ -1150,6 +1175,7 @@ def parse_omni_slash_command(raw_input: str) -> Dict[str, Any]:
         provider = "local"
 
     flags: Dict[str, Any] = {}
+    transform: Dict[str, Any] = {}
     if command == "rig" and subcommand in _RIG_ANIMATIONS:
         flags["anim"] = subcommand
         flags["rig"] = subcommand
@@ -1199,7 +1225,10 @@ def parse_omni_slash_command(raw_input: str) -> Dict[str, Any]:
 
             if flag_name in ("views", "fps") and isinstance(val_str, str):
                 try:
-                    flags[flag_name] = int(val_str)
+                    parsed_int = int(val_str)
+                    flags[flag_name] = parsed_int
+                    if flag_name == "fps":
+                        transform["video_fps"] = parsed_int
                 except ValueError:
                     flags[flag_name] = val_str
             elif flag_name == "seconds" and isinstance(val_str, str):
@@ -1209,19 +1238,73 @@ def parse_omni_slash_command(raw_input: str) -> Dict[str, Any]:
                     flags["seconds"] = val_str
             elif flag_name == "lufs" and isinstance(val_str, str):
                 try:
-                    flags["lufs"] = float(val_str)
+                    lufs_val = float(val_str)
+                    flags["lufs"] = lufs_val
+                    transform["audio_lufs"] = lufs_val
                 except ValueError:
                     flags["lufs"] = val_str
             elif flag_name == "res" and isinstance(val_str, str):
                 if "x" in val_str.lower():
                     parts = val_str.lower().split("x", 1)
                     try:
-                        flags["res"] = [int(parts[0]), int(parts[1])]
+                        rw, rh = int(parts[0]), int(parts[1])
+                        flags["res"] = [rw, rh]
                         flags["resolution"] = val_str
+                        transform["target_width"] = rw
+                        transform["target_height"] = rh
                     except ValueError:
                         flags["res"] = val_str
                 else:
                     flags["res"] = val_str
+            elif flag_name == "crop" and isinstance(val_str, str):
+                crop_val = _parse_crop_flag_value(val_str)
+                flags["crop"] = crop_val
+                if isinstance(crop_val, dict):
+                    transform["crop_norm"] = crop_val
+            elif flag_name == "fit" and isinstance(val_str, str):
+                fit_val = val_str.strip().lower()
+                flags["fit"] = fit_val
+                transform["fit_mode"] = fit_val
+            elif flag_name == "scale" and isinstance(val_str, str):
+                s_raw = val_str.strip()
+                if "," in s_raw:
+                    try:
+                        vec = [float(p.strip()) for p in s_raw.split(",")]
+                        flags["scale"] = vec
+                        if len(vec) == 3:
+                            transform["mesh_scale"] = vec
+                    except ValueError:
+                        flags["scale"] = s_raw
+                else:
+                    try:
+                        s_val = float(s_raw)
+                        flags["scale"] = s_val
+                        transform["scale_factor"] = s_val
+                    except ValueError:
+                        flags["scale"] = s_raw
+            elif flag_name == "format" and isinstance(val_str, str):
+                fmt_val = val_str.strip().lstrip(".").lower()
+                flags["format"] = fmt_val
+                transform["output_format"] = fmt_val
+            elif flag_name in ("max-tex", "max_tex") and isinstance(val_str, str):
+                try:
+                    tex_px = int(val_str)
+                    flags["max_tex"] = tex_px
+                    transform["mesh_max_texture_px"] = tex_px
+                except ValueError:
+                    flags["max_tex"] = val_str
+            elif flag_name in ("unit-scale", "unit_scale") and isinstance(val_str, str):
+                try:
+                    u_val = float(val_str)
+                    flags["unit_scale"] = u_val
+                    transform["dxf_unit_scale"] = u_val
+                except ValueError:
+                    flags["unit_scale"] = val_str
+            elif flag_name == "aspect" and isinstance(val_str, str):
+                ar_val = val_str.strip()
+                flags["aspect"] = ar_val
+                transform["aspect_ratio"] = ar_val
+                transform["aspect_mode"] = "preset"
             elif flag_name in ("model", "engine") and isinstance(val_str, str):
                 flags[flag_name] = val_str
                 resolved_m = MODEL_ALIASES.get(val_str, val_str)
@@ -1290,6 +1373,7 @@ def parse_omni_slash_command(raw_input: str) -> Dict[str, Any]:
         "model": model,
         "atlas_task": atlas_task,
         "flags": flags,
+        "transform": transform,
         "target_path": target_path,
         "prompt": cleaned_prompt,
         "pill_label": pill_label,

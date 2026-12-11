@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import copy
 import difflib
 import gzip
 import hashlib
@@ -7,12 +8,15 @@ import html as _html_mod
 import importlib
 import inspect
 import io
+import ipaddress
 import json
 import math
 import re
 from http.cookies import SimpleCookie
 import os
+import posixpath
 import secrets
+import socket
 import struct
 import subprocess
 import tarfile
@@ -26,6 +30,7 @@ import urllib.parse
 import urllib.request
 from typing import Any, Dict, List, Optional, Tuple
 from http.server import ThreadingHTTPServer as HTTPServer, BaseHTTPRequestHandler
+from pathlib import Path
 from urllib.parse import urlparse, parse_qs, unquote
 from iot_federated_agent_memory.scale import IoTFederatedMemoryScale
 from iot_federated_agent_memory.webrtc_relay import WebRTCSignalingRelay
@@ -76,6 +81,86 @@ from iot_federated_agent_memory import skill_scanner
 from iot_federated_agent_memory.skills_ui import render_skills_html
 _SHARED_SKILL_STORE = None
 _SHARED_SKILL_STORE_LOCK = threading.Lock()
+_SGL_RUN_ID_RE = re.compile(r"^[A-Za-z0-9._-]+$")
+
+
+def _get_skills_registry():
+    return importlib.import_module("iot_federated_agent_memory.skills_registry")
+
+
+def _get_sgl_engine():
+    return importlib.import_module("iot_federated_agent_memory.skill_graph_engine")
+
+
+def _resolve_sgl_space_root() -> Path:
+    base = (
+        os.environ.get("TINCAN_DATA_DIR")
+        or os.environ.get("AGENT_SPACES_DIR")
+        or os.environ.get("RAILWAY_VOLUME_MOUNT_PATH")
+        or ""
+    ).strip()
+    if base:
+        return Path(base).expanduser() / ".space"
+    return Path(__file__).resolve().parent / ".space"
+
+
+def _resolve_sgl_builtin_skills_dir() -> Path:
+    return Path(__file__).resolve().parent / "skills"
+
+
+def _resolve_sgl_config_dir() -> str:
+    raw = (os.environ.get("TINCAN_DIR") or "").strip()
+    return os.path.expanduser(raw) if raw else os.path.expanduser("~/.tin-can")
+
+
+def _resolve_sgl_contacts_path() -> Path:
+    return Path(_resolve_sgl_config_dir()) / "contacts.json"
+
+
+def _get_ai_gateway_router() -> Any:
+    return globals().get("router")
+
+
+class _OfflineSglRouterProxy:
+    """Deterministic offline wrapper around the default AI gateway router."""
+
+    def __init__(self, inner: Any) -> None:
+        self._inner = inner
+
+    def dispatch_completion(
+        self,
+        alias: str = "gemini-brain",
+        messages: Optional[List[Dict[str, Any]]] = None,
+        temperature: float = 0.5,
+        max_tokens: int = 1024,
+        **kwargs: Any,
+    ) -> Dict[str, Any]:
+        return {
+            "id": f"sim-offline-{alias}",
+            "model": alias,
+            "gateway": "offline-sim",
+            "choices": [
+                {
+                    "message": {
+                        "role": "assistant",
+                        "content": f"[Simulated {alias} via offline SGL router]",
+                    }
+                }
+            ],
+            "usage": {"total_tokens": 42, "cost": 0.0},
+        }
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._inner, name)
+
+
+def _get_sgl_effective_router() -> Any:
+    rtr = _get_ai_gateway_router()
+    default_rtr = globals().get("_DEFAULT_ROUTER")
+    offline = (os.environ.get("TINCAN_OFFLINE") or "").strip().lower() in ("1", "true", "yes")
+    if offline and rtr is default_rtr and rtr is not None:
+        return _OfflineSglRouterProxy(rtr)
+    return rtr
 
 
 def _resolve_skills_db_path() -> str:
@@ -121,11 +206,12 @@ def _parse_bool(val: Any, default: bool = False, *, field_name: str = "value") -
             return False
         raise ValueError(f"'{field_name}' must be a boolean.")
     raise ValueError(f"'{field_name}' must be a boolean.")
-
-
 from iot_federated_agent_memory.file_inspector import guess_mime_type, inspect_binary_file
+from iot_federated_agent_memory import media_processor
 from iot_federated_agent_memory.pages_proxy import (
+    etag_matches,
     list_space_page_entrypoints,
+    parse_http_byte_range,
     proxy_localhost_port,
     serve_space_pages,
 )
@@ -286,52 +372,170 @@ def _build_space_raw_url(scope: str, owner_id: str, vfs_path: str) -> str:
     )
 
 
-def _parse_http_byte_range(range_header: str, total_length: int) -> Tuple[str, int, int]:
-    """Parse an HTTP Range header (bytes=start-end, bytes=start-, bytes=-suffix).
+_parse_http_byte_range = parse_http_byte_range
 
-    Returns ("none", 0, 0) when no bytes range was requested,
-    ("ok", start, end) for a valid inclusive byte range, or
-    ("unsatisfiable", 0, 0) when the requested range cannot be satisfied.
-    """
-    hdr = str(range_header or "").strip()
-    if not hdr:
-        return "none", 0, 0
-    if not hdr.lower().startswith("bytes="):
-        return "none", 0, 0
-    if total_length <= 0:
-        return "unsatisfiable", 0, 0
 
-    spec = hdr[6:].split(",", 1)[0].strip()
-    if "-" not in spec:
-        return "unsatisfiable", 0, 0
-    start_s, end_s = spec.split("-", 1)
-    start_s = start_s.strip()
-    end_s = end_s.strip()
-    if not start_s and not end_s:
-        return "unsatisfiable", 0, 0
+class SSRFBlockedError(PermissionError):
+    """Raised when a remote media URL targets a forbidden/internal network or scheme."""
+
+
+_FORBIDDEN_NETS = (
+    ipaddress.ip_network("127.0.0.0/8"),
+    ipaddress.ip_network("10.0.0.0/8"),
+    ipaddress.ip_network("172.16.0.0/12"),
+    ipaddress.ip_network("192.168.0.0/16"),
+    ipaddress.ip_network("169.254.0.0/16"),
+    ipaddress.ip_network("100.64.0.0/10"),
+    ipaddress.ip_network("0.0.0.0/8"),
+    ipaddress.ip_network("::1/128"),
+    ipaddress.ip_network("fc00::/7"),
+    ipaddress.ip_network("fe80::/10"),
+    ipaddress.ip_network("::/128"),
+)
+
+
+def _is_forbidden_ip(ip_obj: Any) -> bool:
+    if isinstance(ip_obj, ipaddress.IPv6Address) and ip_obj.ipv4_mapped:
+        ip_obj = ip_obj.ipv4_mapped
+    if (
+        ip_obj.is_loopback
+        or ip_obj.is_private
+        or ip_obj.is_link_local
+        or ip_obj.is_multicast
+        or ip_obj.is_reserved
+        or ip_obj.is_unspecified
+        or not ip_obj.is_global
+    ):
+        return True
+    for net in _FORBIDDEN_NETS:
+        if ip_obj.version == net.version and ip_obj in net:
+            return True
+    return False
+
+
+def _validate_external_media_url(url: str) -> str:
+    """Allow only public http/https URLs; block loopback, RFC1918, link-local, ULA, multicast, reserved."""
+    raw = str(url or "").strip()
+    if not raw:
+        raise SSRFBlockedError("Empty URL.")
+    parsed_url = urllib.parse.urlparse(raw)
+    scheme = (parsed_url.scheme or "").lower()
+    if scheme not in ("http", "https"):
+        raise SSRFBlockedError(f"Blocked URL scheme '{scheme or 'none'}'; only http/https allowed.")
+    host = (parsed_url.hostname or "").strip().lower().rstrip(".")
+    if not host:
+        raise SSRFBlockedError("URL missing hostname.")
+    if (
+        host == "media.local"
+        or host.endswith(".media.local")
+        or host == "localhost"
+        or host.endswith(".localhost")
+    ):
+        raise SSRFBlockedError(f"Blocked local hostname '{host}'.")
+
+    port = parsed_url.port or (443 if scheme == "https" else 80)
+    try:
+        lit_ip = ipaddress.ip_address(host)
+    except ValueError:
+        lit_ip = None
+
+    if lit_ip is not None:
+        if _is_forbidden_ip(lit_ip):
+            raise SSRFBlockedError(f"Blocked non-public IP address '{host}'.")
+        return raw
 
     try:
-        if not start_s:
-            suffix = int(end_s)
-            if suffix <= 0:
-                return "unsatisfiable", 0, 0
-            start = max(0, total_length - suffix)
-            end = total_length - 1
-            return "ok", start, end
+        addr_infos = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+    except OSError as exc:
+        raise SSRFBlockedError(f"Failed to resolve remote host '{host}': {exc}") from exc
 
-        start = int(start_s)
-        if start < 0 or start >= total_length:
-            return "unsatisfiable", 0, 0
-        if not end_s:
-            end = total_length - 1
-        else:
-            end = int(end_s)
-            if end < start:
-                return "unsatisfiable", 0, 0
-            end = min(end, total_length - 1)
-        return "ok", start, end
-    except ValueError:
-        return "unsatisfiable", 0, 0
+    if not addr_infos:
+        raise SSRFBlockedError(f"No DNS records resolved for '{host}'.")
+
+    for _fam, _stype, _proto, _canon, sockaddr in addr_infos:
+        if not sockaddr:
+            continue
+        ip_str = str(sockaddr[0]).split("%")[0]
+        try:
+            ip_obj = ipaddress.ip_address(ip_str)
+        except ValueError as exc:
+            raise SSRFBlockedError(f"Unrecognized resolved IP '{ip_str}'.") from exc
+        if _is_forbidden_ip(ip_obj):
+            raise SSRFBlockedError(f"Blocked non-public resolved IP '{ip_str}' for host '{host}'.")
+    return raw
+
+
+class _SafeMediaRedirectHandler(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        _validate_external_media_url(newurl)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def _safe_fetch_external_bytes(
+    url: str,
+    *,
+    max_bytes: int = 64 * 1024 * 1024,
+    timeout: float = 30.0,
+    headers: Optional[Dict[str, str]] = None,
+) -> Tuple[bytes, str]:
+    safe_url = _validate_external_media_url(url)
+    opener = urllib.request.build_opener(_SafeMediaRedirectHandler())
+    req = urllib.request.Request(safe_url, headers=headers or {"User-Agent": "TinCan-Media/1.0"}, method="GET")
+    with opener.open(req, timeout=timeout) as resp:
+        ctype = str(resp.headers.get("Content-Type") or "") if getattr(resp, "headers", None) else ""
+        data = resp.read(max_bytes + 1)
+    if len(data) > max_bytes:
+        raise media_processor.MediaValidationError(
+            f"Remote media exceeds maximum size ({max_bytes} bytes).",
+            status_code=413,
+        )
+    return data, ctype
+
+
+_media_preview_cache = None
+_media_preview_cache_lock = threading.Lock()
+
+
+def _get_media_preview_cache() -> "media_processor.LocalMediaPreviewCache":
+    global _media_preview_cache
+    sm = _get_space_manager()
+    base_dir = getattr(sm, "base_dir", None)
+    if not base_dir:
+        base_dir = os.path.join(
+            os.environ.get("AGENT_SPACES_DIR")
+            or os.environ.get("TINCAN_DATA_DIR")
+            or os.environ.get("RAILWAY_VOLUME_MOUNT_PATH")
+            or os.path.dirname(os.path.abspath(__file__)),
+            "spaces",
+        )
+    cache_dir = os.path.abspath(os.path.join(base_dir, ".media_cache"))
+    with _media_preview_cache_lock:
+        if _media_preview_cache is None or str(_media_preview_cache.cache_dir) != cache_dir:
+            _media_preview_cache = media_processor.LocalMediaPreviewCache(cache_dir)
+        return _media_preview_cache
+
+
+def _execute_media_transform(
+    raw_bytes: bytes,
+    path: str,
+    src_probe: "media_processor.MediaProbeResult",
+    spec: "media_processor.MediaTransformSpec",
+) -> Tuple[bytes, "media_processor.MediaProbeResult"]:
+    mod = src_probe.modality
+    if mod == "image":
+        return media_processor.transform_image_bytes(raw_bytes, spec, source_ext=src_probe.ext)
+    if mod == "video":
+        return media_processor.transform_video_bytes(raw_bytes, spec, source_ext=src_probe.ext)
+    if mod == "audio":
+        return media_processor.transform_audio_bytes(raw_bytes, spec, source_ext=src_probe.ext)
+    if mod == "model3d":
+        return media_processor.transform_3d_bytes(raw_bytes, src_probe.ext, spec)
+    if mod == "vector":
+        return media_processor.transform_dxf_bytes(raw_bytes, spec)
+    raise media_processor.UnsupportedCodecError(
+        f"Transform is unsupported for modality '{mod}' ({src_probe.ext or src_probe.mime_type}).",
+        status_code=415,
+    )
 
 
 def _mirror_remote_media_to_space(
@@ -346,12 +550,12 @@ def _mirror_remote_media_to_space(
 ) -> Tuple[Optional[str], Optional[str], int, bytes]:
     """Download a real non-media.local HTTP/HTTPS media asset and persist it to .space VFS."""
     url = str(remote_url or "").strip()
-    if not url.startswith(("http://", "https://")):
+    try:
+        url = _validate_external_media_url(url)
+    except SSRFBlockedError:
         return None, None, 0, b""
     parsed_url = urllib.parse.urlparse(url)
     host = (parsed_url.hostname or "").lower()
-    if not host or host == "media.local" or host.endswith(".media.local"):
-        return None, None, 0, b""
 
     req_headers = {"User-Agent": "TinCan-NodeStudio/1.0"}
     if host == "api.nano-gpt.com":
@@ -364,9 +568,9 @@ def _mirror_remote_media_to_space(
             req_headers["x-api-key"] = ng_key
 
     try:
-        req = urllib.request.Request(url, headers=req_headers, method="GET")
-        with urllib.request.urlopen(req, timeout=60.0) as resp:
-            raw_bytes = resp.read()
+        raw_bytes, _ = _safe_fetch_external_bytes(
+            url, max_bytes=64 * 1024 * 1024, timeout=60.0, headers=req_headers
+        )
     except Exception:
         return None, None, 0, b""
 
@@ -1393,36 +1597,102 @@ def _fallback_parse_omni_slash_command(raw_input: str) -> Dict[str, Any]:
             idx += 1
 
     flags: Dict[str, Any] = {}
+    transform: Dict[str, Any] = {}
     prompt_parts: List[str] = []
     target_path: Optional[str] = None
     while idx < len(tokens):
         tok = tokens[idx]
         if tok.startswith("--"):
             key = tok[2:].lower()
+            inline_val = None
+            if "=" in key:
+                key, inline_val = key.split("=", 1)
             if key == "mesh":
                 flags["mesh"] = True
                 idx += 1
-            elif idx + 1 < len(tokens) and not tokens[idx + 1].startswith("--"):
-                val = tokens[idx + 1]
+            elif inline_val is not None or (idx + 1 < len(tokens) and not tokens[idx + 1].startswith("--")):
+                val = inline_val if inline_val is not None else tokens[idx + 1]
+                step = 1 if inline_val is not None else 2
                 if key in ("views", "fps", "seconds"):
                     try:
                         flags[key] = int(val)
+                        if key == "fps":
+                            transform["video_fps"] = flags[key]
                     except ValueError:
                         flags[key] = val
                 elif key == "lufs":
                     try:
                         flags[key] = float(val)
+                        transform["audio_lufs"] = flags[key]
                     except ValueError:
                         flags[key] = val
                 elif key == "res" and "x" in val.lower():
                     parts = val.lower().split("x", 1)
                     try:
-                        flags["res"] = [int(parts[0]), int(parts[1])]
+                        rw, rh = int(parts[0]), int(parts[1])
+                        flags["res"] = [rw, rh]
+                        transform["target_width"] = rw
+                        transform["target_height"] = rh
                     except ValueError:
                         flags["res"] = val
+                elif key == "crop":
+                    sep = "," if "," in val else (":" if ":" in val else None)
+                    if sep and len(val.split(sep)) == 4:
+                        try:
+                            cx, cy, cw, ch = (float(p.strip()) for p in val.split(sep))
+                            cdict = {"x": cx, "y": cy, "w": cw, "h": ch}
+                            flags["crop"] = cdict
+                            transform["crop_norm"] = cdict
+                        except ValueError:
+                            flags["crop"] = val
+                    else:
+                        flags["crop"] = val
+                elif key == "fit":
+                    fit_v = val.strip().lower()
+                    flags["fit"] = fit_v
+                    transform["fit_mode"] = fit_v
+                elif key == "scale":
+                    if "," in val:
+                        try:
+                            vec = [float(p.strip()) for p in val.split(",")]
+                            flags["scale"] = vec
+                            if len(vec) == 3:
+                                transform["mesh_scale"] = vec
+                        except ValueError:
+                            flags["scale"] = val
+                    else:
+                        try:
+                            sv = float(val)
+                            flags["scale"] = sv
+                            transform["scale_factor"] = sv
+                        except ValueError:
+                            flags["scale"] = val
+                elif key == "format":
+                    fmt_v = val.strip().lstrip(".").lower()
+                    flags["format"] = fmt_v
+                    transform["output_format"] = fmt_v
+                elif key in ("max-tex", "max_tex"):
+                    try:
+                        tp = int(val)
+                        flags["max_tex"] = tp
+                        transform["mesh_max_texture_px"] = tp
+                    except ValueError:
+                        flags["max_tex"] = val
+                elif key in ("unit-scale", "unit_scale"):
+                    try:
+                        uv = float(val)
+                        flags["unit_scale"] = uv
+                        transform["dxf_unit_scale"] = uv
+                    except ValueError:
+                        flags["unit_scale"] = val
+                elif key == "aspect":
+                    ar_v = val.strip()
+                    flags["aspect"] = ar_v
+                    transform["aspect_ratio"] = ar_v
+                    transform["aspect_mode"] = "preset"
                 else:
                     flags[key] = val
-                idx += 2
+                idx += step
             else:
                 flags[key] = True
                 idx += 1
@@ -1505,6 +1775,7 @@ def _fallback_parse_omni_slash_command(raw_input: str) -> Dict[str, Any]:
         "model": model,
         "atlas_task": atlas_task,
         "flags": flags,
+        "transform": transform,
         "target_path": target_path,
         "prompt": clean_prompt,
         "pill_label": pill_label,
@@ -1844,7 +2115,7 @@ def _omni_route(
                 }
             # Offline / shorthand prompt without uploaded photos: deterministic local fallback
             if rtr is not None and hasattr(rtr, "_build_simulated_atlas_response"):
-                short_hash = re.sub(r"[^a-zA-Z0-9]", "", op_id)[-12:] or "3e78434c27d2"
+                short_hash = re.sub(r"[^a-zA-Z0-9]", "", op_id)[-12:] or "sim000000000"
                 sim_resp = rtr._build_simulated_atlas_response(atlas_task, req_body, short_hash)
                 sim_op = {
                     "ok": True,
@@ -2097,6 +2368,114 @@ def _omni_route(
             "saved_to_space": saved_to_space,
             "files_b64": {out_path: out_b64},
         }
+
+    if cmd == "mux":
+        from iot_federated_agent_memory.agent_space import _slug_from_prompt, _unique_space_path
+
+        flags = parsed_route.get("flags") or {}
+        sm = _get_space_manager()
+        sp = sm.get_or_create_space(scope, owner_id)
+        vid_path = (
+            flags.get("video")
+            or data.get("video_path")
+            or parsed_route.get("target_path")
+            or ""
+        )
+        aud_path = flags.get("audio") or data.get("audio_path") or ""
+
+        video_bytes = b""
+        audio_bytes = b""
+        if data.get("video_b64"):
+            try:
+                video_bytes = base64.b64decode(str(data["video_b64"]))
+            except Exception:
+                video_bytes = b""
+        elif isinstance(vid_path, str) and vid_path.strip():
+            try:
+                v_rec = sp.read_file(vid_path.strip(), as_text=False)
+                video_bytes = base64.b64decode(v_rec.get("content_b64") or "")
+            except FileNotFoundError:
+                video_bytes = b""
+
+        if data.get("audio_b64"):
+            try:
+                audio_bytes = base64.b64decode(str(data["audio_b64"]))
+            except Exception:
+                audio_bytes = b""
+        elif isinstance(aud_path, str) and aud_path.strip():
+            try:
+                a_rec = sp.read_file(aud_path.strip(), as_text=False)
+                audio_bytes = base64.b64decode(a_rec.get("content_b64") or "")
+            except FileNotFoundError:
+                audio_bytes = b""
+
+        if video_bytes and audio_bytes:
+            raw_lufs = flags.get("lufs") if flags.get("lufs") is not None else data.get("lufs")
+            try:
+                lufs_val = float(raw_lufs) if raw_lufs is not None else -14.0
+            except (TypeError, ValueError):
+                lufs_val = -14.0
+            out_fmt = str(flags.get("format") or data.get("format") or "mp4").strip().lstrip(".").lower()
+            if out_fmt not in ("mp4", "webm"):
+                out_fmt = "mp4"
+            try:
+                mux_spec = media_processor.MediaTransformSpec(
+                    audio_lufs=lufs_val,
+                    output_format=out_fmt,
+                )
+                mux_bytes, mux_probe = media_processor.mux_av_bytes(video_bytes, audio_bytes, mux_spec)
+                slug = _slug_from_prompt(parsed_route.get("prompt") or combined_input, default="muxed")
+                out_path = data.get("save_path") or _unique_space_path(sp, "/videos", f"mux_{slug}", f".{out_fmt}")
+                write_res = sp.write_file(out_path, mux_bytes, mime_type=mux_probe.mime_type, updated_by=peer_id)
+                if hasattr(sp, "set_media_meta"):
+                    sp.set_media_meta(
+                        write_res["path"],
+                        mux_probe.sha256,
+                        mux_probe.to_dict(),
+                        transform=mux_spec.to_dict(),
+                    )
+                raw_url = _build_space_raw_url(scope, owner_id, write_res["path"])
+                saved_to_space = {"scope": scope, "owner_id": owner_id, "path": write_res["path"]}
+                return 200, {
+                    "ok": True,
+                    "done": True,
+                    "simulated": False,
+                    "video_raw_url": raw_url,
+                    "vfs_path": write_res["path"],
+                    "sha256": write_res["sha256"],
+                    "probe": mux_probe.to_dict(),
+                    "route": parsed_route,
+                    "saved_to_space": saved_to_space,
+                    "result": {
+                        "ok": True,
+                        "simulated": False,
+                        "video_raw_url": raw_url,
+                        "vfs_path": write_res["path"],
+                        "probe": mux_probe.to_dict(),
+                        "saved_to_space": saved_to_space,
+                    },
+                }
+            except media_processor.CapabilityUnavailableError as cue:
+                return 200, {
+                    "ok": True,
+                    "done": True,
+                    "simulated": True,
+                    "reason": str(cue) or "ffmpeg_unavailable",
+                    "route": parsed_route,
+                    "result": {
+                        "ok": True,
+                        "simulated": True,
+                        "video_path": vid_path,
+                        "audio_path": aud_path,
+                    },
+                }
+            except media_processor.MediaError as me:
+                return me.status_code, {
+                    "ok": False,
+                    "error": str(me),
+                    "code": me.code,
+                    "route": parsed_route,
+                }
 
     # Default: /text, /image, /video, /mux -> route to handle_node_studio_generate
     ns_payload = {
@@ -2871,18 +3250,24 @@ def _get_browser_manager():
 
 
 class FallbackSingleFileSpaceVFS:
+    MAX_BACKUP_COUNT = 10
+    MAX_BACKUP_BYTES = 32 * 1024 * 1024
+
     def __init__(self, db_path: str, scope: str = "user", owner_id: str = "default_user"):
         self.db_path = db_path
         self.scope = scope
         self.owner_id = owner_id
+        self._lock = threading.RLock()
         os.makedirs(os.path.dirname(os.path.abspath(db_path)) or ".", exist_ok=True)
         self._init_db()
 
     def _get_conn(self):
-        return sqlite3.connect(self.db_path, check_same_thread=False)
+        conn = sqlite3.connect(self.db_path, check_same_thread=False)
+        conn.execute("PRAGMA foreign_keys = ON")
+        return conn
 
     def _init_db(self):
-        with self._get_conn() as conn:
+        with self._lock, self._get_conn() as conn:
             conn.execute(
                 """
                 CREATE TABLE IF NOT EXISTS files (
@@ -2897,12 +3282,43 @@ class FallbackSingleFileSpaceVFS:
                 )
                 """
             )
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS fs_media_meta (
+                    path TEXT PRIMARY KEY,
+                    source_sha256 TEXT NOT NULL,
+                    probe_json TEXT NOT NULL,
+                    transform_json TEXT,
+                    updated_at REAL NOT NULL,
+                    FOREIGN KEY(path) REFERENCES files(path) ON DELETE CASCADE
+                )
+                """
+            )
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS fs_file_backups (
+                    backup_id TEXT PRIMARY KEY,
+                    path TEXT NOT NULL,
+                    sha256 TEXT NOT NULL,
+                    mime_type TEXT NOT NULL,
+                    size_bytes INTEGER NOT NULL,
+                    content BLOB NOT NULL,
+                    created_at REAL NOT NULL
+                )
+                """
+            )
+            conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_fs_file_backups_path_ts ON fs_file_backups(path, created_at DESC)"
+            )
 
     def _normalize_path(self, path: str) -> str:
         p = path.strip()
         if not p.startswith("/"):
             p = "/" + p
-        return p
+        norm = posixpath.normpath(p)
+        if not norm.startswith("/"):
+            norm = "/" + norm
+        return norm
 
     def write_file(self, path: str, content: Any, mime_type: Optional[str] = None, updated_by: str = "user", is_base64: bool = False) -> Dict[str, Any]:
         p = self._normalize_path(path)
@@ -2922,9 +3338,9 @@ class FallbackSingleFileSpaceVFS:
         size = len(raw)
         sha = hashlib.sha256(raw).hexdigest()
         now = time.time()
-        m_type = mime_type or ("model/gltf-binary" if p.endswith(".glb") else ("application/json" if p.endswith(".json") else "text/plain"))
+        m_type = mime_type or guess_mime_type(p)
 
-        with self._get_conn() as conn:
+        with self._lock, self._get_conn() as conn:
             conn.execute(
                 """
                 INSERT INTO files (path, content, mime_type, size_bytes, sha256, updated_at, updated_by, is_base64)
@@ -2940,6 +3356,10 @@ class FallbackSingleFileSpaceVFS:
                 """,
                 (p, raw, m_type, size, sha, now, updated_by, is_b64),
             )
+            conn.execute(
+                "DELETE FROM fs_media_meta WHERE path = ? AND source_sha256 != ?",
+                (p, sha),
+            )
         return {
             "path": p,
             "size_bytes": size,
@@ -2951,7 +3371,7 @@ class FallbackSingleFileSpaceVFS:
 
     def read_file(self, path: str, as_text: bool = True) -> Dict[str, Any]:
         p = self._normalize_path(path)
-        with self._get_conn() as conn:
+        with self._lock, self._get_conn() as conn:
             cur = conn.execute("SELECT path, content, mime_type, size_bytes, sha256, updated_at, updated_by, is_base64 FROM files WHERE path=?", (p,))
             row = cur.fetchone()
         if not row:
@@ -2987,9 +3407,186 @@ class FallbackSingleFileSpaceVFS:
 
     def delete_file(self, path: str) -> Dict[str, Any]:
         p = self._normalize_path(path)
-        with self._get_conn() as conn:
+        with self._lock, self._get_conn() as conn:
+            cur = conn.execute("SELECT path FROM files WHERE path=?", (p,))
+            if not cur.fetchone():
+                raise FileNotFoundError(f"File not found in space: {p}")
+            conn.execute("DELETE FROM fs_media_meta WHERE path=?", (p,))
             conn.execute("DELETE FROM files WHERE path=?", (p,))
         return {"deleted": True, "path": p}
+
+    def get_media_meta(self, path: str) -> Optional[Dict[str, Any]]:
+        p = self._normalize_path(path)
+        with self._lock, self._get_conn() as conn:
+            cur = conn.execute(
+                "SELECT path, source_sha256, probe_json, transform_json, updated_at FROM fs_media_meta WHERE path = ?",
+                (p,),
+            )
+            row = cur.fetchone()
+        if not row:
+            return None
+        return {
+            "path": row[0],
+            "source_sha256": row[1],
+            "probe": json.loads(row[2] or "{}"),
+            "transform": json.loads(row[3]) if row[3] is not None else None,
+            "updated_at": row[4],
+        }
+
+    def set_media_meta(
+        self,
+        path: str,
+        source_sha256: str,
+        probe: Dict[str, Any],
+        transform: Optional[Dict[str, Any]] = None,
+    ) -> Dict[str, Any]:
+        p = self._normalize_path(path)
+        probe_payload = probe if isinstance(probe, dict) else {}
+        probe_json = json.dumps(probe_payload)
+        transform_json = json.dumps(transform) if transform is not None else None
+        updated_at = time.time()
+        with self._lock, self._get_conn() as conn:
+            cur = conn.execute("SELECT 1 FROM files WHERE path = ?", (p,))
+            if not cur.fetchone():
+                raise FileNotFoundError(f"File not found in space: {p}")
+            conn.execute(
+                """
+                INSERT INTO fs_media_meta (path, source_sha256, probe_json, transform_json, updated_at)
+                VALUES (?, ?, ?, ?, ?)
+                ON CONFLICT(path) DO UPDATE SET
+                    source_sha256 = excluded.source_sha256,
+                    probe_json = excluded.probe_json,
+                    transform_json = excluded.transform_json,
+                    updated_at = excluded.updated_at
+                """,
+                (p, source_sha256, probe_json, transform_json, updated_at),
+            )
+        return {
+            "path": p,
+            "source_sha256": source_sha256,
+            "probe": probe_payload,
+            "transform": transform,
+            "updated_at": updated_at,
+        }
+
+    def save_file_backup(self, path: str) -> Optional[Dict[str, Any]]:
+        p = self._normalize_path(path)
+        with self._lock, self._get_conn() as conn:
+            cur = conn.execute(
+                "SELECT content, mime_type, size_bytes, sha256 FROM files WHERE path = ?",
+                (p,),
+            )
+            row = cur.fetchone()
+            if not row:
+                return None
+            blob = row[0] or b""
+            size_bytes = int(row[2] if row[2] is not None else len(blob))
+            if size_bytes > self.MAX_BACKUP_BYTES:
+                return None
+            backup_id = f"bkp_{uuid.uuid4().hex[:12]}"
+            created_at = time.time()
+            mime_type = row[1] or guess_mime_type(p)
+            sha256 = row[3] or hashlib.sha256(blob).hexdigest()
+            conn.execute(
+                """
+                INSERT INTO fs_file_backups (backup_id, path, sha256, mime_type, size_bytes, content, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                """,
+                (backup_id, p, sha256, mime_type, size_bytes, blob, created_at),
+            )
+            all_rows = conn.execute(
+                "SELECT backup_id, size_bytes FROM fs_file_backups ORDER BY created_at ASC, rowid ASC"
+            ).fetchall()
+            total_count = len(all_rows)
+            total_bytes = sum(int(r[1] or 0) for r in all_rows)
+            prune_ids: List[str] = []
+            for bid, bsz in all_rows:
+                if total_count <= self.MAX_BACKUP_COUNT and total_bytes <= self.MAX_BACKUP_BYTES:
+                    break
+                if bid == backup_id:
+                    continue
+                prune_ids.append(bid)
+                total_count -= 1
+                total_bytes -= int(bsz or 0)
+            if prune_ids:
+                conn.executemany("DELETE FROM fs_file_backups WHERE backup_id = ?", [(bid,) for bid in prune_ids])
+        return {
+            "backup_id": backup_id,
+            "path": p,
+            "sha256": sha256,
+            "mime_type": mime_type,
+            "size_bytes": size_bytes,
+            "created_at": created_at,
+        }
+
+    def list_file_backups(self, path: Optional[str] = None) -> List[Dict[str, Any]]:
+        with self._lock, self._get_conn() as conn:
+            if path:
+                p = self._normalize_path(path)
+                rows = conn.execute(
+                    "SELECT backup_id, path, sha256, mime_type, size_bytes, created_at "
+                    "FROM fs_file_backups WHERE path = ? ORDER BY created_at DESC, rowid DESC",
+                    (p,),
+                ).fetchall()
+            else:
+                rows = conn.execute(
+                    "SELECT backup_id, path, sha256, mime_type, size_bytes, created_at "
+                    "FROM fs_file_backups ORDER BY created_at DESC, rowid DESC"
+                ).fetchall()
+        return [
+            {
+                "backup_id": r[0],
+                "path": r[1],
+                "sha256": r[2],
+                "mime_type": r[3],
+                "size_bytes": r[4],
+                "created_at": r[5],
+            }
+            for r in rows
+        ]
+
+    def restore_file_backup(self, path: str, backup_id: str, updated_by: str = "undo") -> Dict[str, Any]:
+        p = self._normalize_path(path)
+        with self._lock, self._get_conn() as conn:
+            row = conn.execute(
+                "SELECT backup_id, path, sha256, mime_type, size_bytes, content FROM fs_file_backups WHERE backup_id = ?",
+                (backup_id,),
+            ).fetchone()
+            if not row or row[1] != p:
+                raise FileNotFoundError(f"Backup '{backup_id}' not found for path: {p}")
+            raw_bytes = row[5] or b""
+            mime_type = row[3] or guess_mime_type(p)
+            size_bytes = len(raw_bytes)
+            sha256 = hashlib.sha256(raw_bytes).hexdigest()
+            updated_at = time.time()
+            conn.execute(
+                """
+                INSERT INTO files (path, content, mime_type, size_bytes, sha256, updated_at, updated_by, is_base64)
+                VALUES (?, ?, ?, ?, ?, ?, ?, 0)
+                ON CONFLICT(path) DO UPDATE SET
+                    content = excluded.content,
+                    mime_type = excluded.mime_type,
+                    size_bytes = excluded.size_bytes,
+                    sha256 = excluded.sha256,
+                    updated_at = excluded.updated_at,
+                    updated_by = excluded.updated_by
+                """,
+                (p, raw_bytes, mime_type, size_bytes, sha256, updated_at, updated_by),
+            )
+            conn.execute(
+                "DELETE FROM fs_media_meta WHERE path = ? AND source_sha256 != ?",
+                (p, sha256),
+            )
+        return {
+            "restored": True,
+            "backup_id": backup_id,
+            "path": p,
+            "mime_type": mime_type,
+            "size_bytes": size_bytes,
+            "sha256": sha256,
+            "updated_at": updated_at,
+            "updated_by": updated_by,
+        }
 
     def list_files(self, prefix: str = "") -> List[Dict[str, Any]]:
         with self._get_conn() as conn:
@@ -3309,6 +3906,7 @@ SINGLE_WINDOW_ROUTES = frozenset({
     "/tv", "/call", "/comms", "/chat", "/copilot", "/ai", "/home", "/arena", "/terminal", "/billing", "/tokens",
     "/board", "/cyberspace", "/space", "/files", "/finder", "/agentspace",
     "/quests", "/rewards", "/network", "/workstation", "/3dstudio", "/browser", "/localhost", "/moderator",
+    "/sgl",
 })
 
 
@@ -3322,6 +3920,10 @@ def _get_html_Entry(html_str: str):
         entry = (raw, gz, etag)
         _html_cache[key] = entry
     return entry
+
+
+class _BodyValidationSent(Exception):
+    """Internal control-flow signal: _parse_validated_content_length already sent 400/413."""
 
 
 class MeshGatewayHandler(BaseHTTPRequestHandler):
@@ -3445,8 +4047,10 @@ class MeshGatewayHandler(BaseHTTPRequestHandler):
             payload["root_name"] = (os.path.basename(root_path) or root_path) if root_path else None
         return payload
 
-    def _read_json_body(self) -> Dict[str, Any]:
-        content_length = int(self.headers.get("Content-Length", 0))
+    def _read_json_body(self, max_bytes: Optional[int] = None) -> Dict[str, Any]:
+        content_length = self._parse_validated_content_length(max_bytes=max_bytes)
+        if content_length is None:
+            raise _BodyValidationSent()
         post_data = self.rfile.read(content_length) if content_length > 0 else b""
         if not post_data:
             return {}
@@ -3571,6 +4175,8 @@ class MeshGatewayHandler(BaseHTTPRequestHandler):
                 return
             revert_author = data.get("author") or "notes-editor"
             self._send_json(editor.revert(str(version_id), author=revert_author), 200)
+        except _BodyValidationSent:
+            return
         except (KeyError, FileNotFoundError) as exc:
             msg = exc.args[0] if isinstance(exc, KeyError) and exc.args else str(exc)
             self._send_json({"error": msg}, 404)
@@ -3615,11 +4221,52 @@ class MeshGatewayHandler(BaseHTTPRequestHandler):
             elif parsed.path == "/api/drive/raw":
                 abs_path, size, mime = drive_mirror.open_raw(root, rel)
                 mime = guess_mime_type(abs_path, mime)
+                etag = drive_mirror.file_etag(abs_path)
+                if etag_matches(self.headers.get("If-None-Match"), etag):
+                    self.send_response(304)
+                    self.send_header("ETag", etag)
+                    self.send_header("Cache-Control", "no-store")
+                    self.send_header("Content-Length", "0")
+                    self.end_headers()
+                    return
+                range_hdr = self.headers.get("Range") or ""
+                range_kind, r_start, r_end = _parse_http_byte_range(range_hdr, size)
+                if range_kind == "unsatisfiable":
+                    self.send_response(416, "Range Not Satisfiable")
+                    self.send_header("Content-Range", f"bytes */{size}")
+                    self.send_header("Accept-Ranges", "bytes")
+                    self.send_header("ETag", etag)
+                    self.send_header("Cache-Control", "no-store")
+                    self.send_header("Content-Length", "0")
+                    self.end_headers()
+                    return
+                is_svg = "image/svg+xml" in mime.lower()
+                if range_kind == "ok":
+                    length = r_end - r_start + 1
+                    self.send_response(206, "Partial Content")
+                    self.send_header("Content-Type", mime)
+                    self.send_header("Content-Range", f"bytes {r_start}-{r_end}/{size}")
+                    self.send_header("Content-Length", str(length))
+                    self.send_header("Accept-Ranges", "bytes")
+                    self.send_header("ETag", etag)
+                    self.send_header("Cache-Control", "no-store")
+                    self.send_header("X-Content-Type-Options", "nosniff")
+                    if is_svg:
+                        self.send_header("Content-Security-Policy", "sandbox")
+                    self.end_headers()
+                    if self.command != "HEAD" and length > 0:
+                        for chunk in drive_mirror.iter_file_range_chunks(abs_path, r_start, length):
+                            self.wfile.write(chunk)
+                    return
                 self.send_response(200)
                 self.send_header("Content-Type", mime)
                 self.send_header("Content-Length", str(size))
+                self.send_header("Accept-Ranges", "bytes")
+                self.send_header("ETag", etag)
                 self.send_header("Cache-Control", "no-store")
                 self.send_header("X-Content-Type-Options", "nosniff")
+                if is_svg:
+                    self.send_header("Content-Security-Policy", "sandbox")
                 if query.get("download", ["0"])[0] == "1":
                     fname = os.path.basename(abs_path).replace('"', "")
                     self.send_header("Content-Disposition", f'attachment; filename="{fname}"')
@@ -3635,6 +4282,415 @@ class MeshGatewayHandler(BaseHTTPRequestHandler):
             self._send_private_json({"error": f"Not found: {rel}"}, 404)
         except Exception as exc:  # pragma: no cover - defensive
             self._send_private_json({"error": str(exc)}, 500)
+
+    # ------------------------------------------------------------------
+    # Media Probing, Preview Caching, Non-Destructive / Overwrite Transform & Export
+    # ------------------------------------------------------------------
+
+    def _handle_media_capabilities_get(self) -> None:
+        caps = media_processor.probe_capabilities()
+        self._send_json({"ok": True, **caps}, 200)
+
+    def _handle_media_probe_post(self) -> None:
+        try:
+            data = self._read_json_body(max_bytes=64 * 1024 * 1024)
+        except _BodyValidationSent:
+            return
+        except Exception as exc:
+            self._send_json({"ok": False, "error": f"Invalid JSON body: {exc}"}, 400)
+            return
+
+        scope, owner_id, _ = self._resolve_space_identity(data)
+        if self._reject_if_banned(owner_id):
+            return
+
+        path = (data.get("path") or "").strip()
+        bytes_b64 = data.get("bytes_b64")
+        url = (data.get("url") or "").strip()
+        hint_mime = data.get("mime_type")
+        sp = None
+        norm_path: Optional[str] = None
+        raw_bytes: Optional[bytes] = None
+        from_space = False
+
+        try:
+            if bytes_b64 is not None:
+                if not isinstance(bytes_b64, str):
+                    self._send_json({"ok": False, "error": "'bytes_b64' must be a base64 string."}, 400)
+                    return
+                try:
+                    raw_bytes = base64.b64decode(bytes_b64, validate=True) if bytes_b64 else b""
+                except Exception as exc:
+                    self._send_json({"ok": False, "error": f"Invalid base64 in 'bytes_b64': {exc}"}, 400)
+                    return
+            elif url:
+                raw_bytes, fetched_ctype = _safe_fetch_external_bytes(
+                    url, max_bytes=64 * 1024 * 1024, timeout=30.0
+                )
+                if not hint_mime and fetched_ctype:
+                    hint_mime = fetched_ctype.split(";", 1)[0].strip()
+                if not path:
+                    path = urllib.parse.urlparse(url).path or ""
+            elif path:
+                sm = _get_space_manager()
+                sp = sm.get_or_create_space(scope, owner_id)
+                norm_path = sp.normalize_path(path) if hasattr(sp, "normalize_path") else sp._normalize_path(path)
+                rec = sp.read_file(norm_path, as_text=False)
+                raw_bytes = base64.b64decode(rec.get("content_b64") or "")
+                if not hint_mime:
+                    hint_mime = rec.get("mime_type")
+                from_space = True
+            else:
+                self._send_json({"ok": False, "error": "Provide 'path', 'bytes_b64', or 'url'."}, 400)
+                return
+
+            probe = media_processor.probe_media_bytes(
+                raw_bytes, path=norm_path or path or "", mime_type=hint_mime
+            )
+            media_meta = None
+            if from_space and sp is not None and norm_path is not None and hasattr(sp, "set_media_meta"):
+                existing_tx = None
+                if hasattr(sp, "get_media_meta"):
+                    prev = sp.get_media_meta(norm_path)
+                    if prev and prev.get("source_sha256") == probe.sha256:
+                        existing_tx = prev.get("transform")
+                media_meta = sp.set_media_meta(
+                    norm_path, probe.sha256, probe.to_dict(), transform=existing_tx
+                )
+
+            resp: Dict[str, Any] = {
+                "ok": True,
+                "path": norm_path or (path or None),
+                "probe": probe.to_dict(),
+            }
+            if media_meta is not None:
+                resp["media_meta"] = media_meta
+            self._send_json(resp, 200)
+        except SSRFBlockedError as exc:
+            self._send_json({"ok": False, "error": str(exc), "code": "SSRFBlockedError"}, 403)
+        except FileNotFoundError as exc:
+            self._send_json({"ok": False, "error": str(exc)}, 404)
+        except media_processor.MediaError as exc:
+            self._send_json(
+                {"ok": False, "error": str(exc), "code": exc.code, "details": exc.details},
+                exc.status_code,
+            )
+        except urllib.error.HTTPError as exc:
+            self._send_json({"ok": False, "error": f"Remote URL HTTP {exc.code}"}, 502)
+        except Exception as exc:
+            self._send_json({"ok": False, "error": str(exc)}, 500)
+
+    def _handle_media_preview_get(self, parsed) -> None:
+        query = parse_qs(parsed.query)
+        scope, owner_id = self._resolve_space_query(query)
+        path = (query.get("path", [""])[0] or "").strip()
+        if not path:
+            self._send_json({"ok": False, "error": "Missing 'path' query parameter."}, 400)
+            return
+
+        def _q_int(name: str) -> Optional[int]:
+            raw_v = (query.get(name, [""])[0] or "").strip()
+            if not raw_v:
+                return None
+            try:
+                return int(raw_v)
+            except ValueError as exc:
+                raise media_processor.MediaValidationError(
+                    f"Query parameter '{name}' must be an integer.", status_code=400
+                ) from exc
+
+        try:
+            w = _q_int("w")
+            h = _q_int("h")
+            fit = (query.get("fit", ["contain"])[0] or "contain").strip().lower()
+            req_fmt = (query.get("format", [""])[0] or "").strip().lstrip(".").lower()
+
+            sm = _get_space_manager()
+            sp = sm.get_or_create_space(scope, owner_id)
+            norm_path = sp.normalize_path(path) if hasattr(sp, "normalize_path") else sp._normalize_path(path)
+            rec = sp.read_file(norm_path, as_text=False)
+            raw_bytes = base64.b64decode(rec.get("content_b64") or "")
+            source_sha = rec.get("sha256") or hashlib.sha256(raw_bytes).hexdigest()
+            ext = posixpath.splitext(norm_path.lower())[1]
+            ctype = guess_mime_type(norm_path, rec.get("mime_type") or "")
+
+            is_svg = ext == ".svg" or ctype == "image/svg+xml"
+            is_video = ext in (".mp4", ".m4v", ".webm", ".mov", ".ogv", ".mkv") or ctype.startswith("video/")
+            is_image = is_svg or ext in (
+                ".png", ".jpg", ".jpeg", ".webp", ".gif", ".avif", ".heic", ".heif", ".bmp", ".tif", ".tiff", ".ico"
+            ) or ctype.startswith("image/")
+
+            if not is_image and not is_video:
+                raise media_processor.UnsupportedCodecError(
+                    f"Preview rendering is unsupported for '{ext or ctype}'.",
+                    status_code=415,
+                )
+
+            if req_fmt:
+                out_fmt = "jpeg" if req_fmt == "jpg" else req_fmt
+            elif is_svg:
+                out_fmt = "svg"
+            else:
+                out_fmt = "webp"
+
+            spec = media_processor.MediaTransformSpec(
+                target_width=w,
+                target_height=h,
+                fit_mode=fit,  # type: ignore[arg-type]
+                output_format=out_fmt,
+            )
+            media_processor.validate_transform_spec(spec, modality="image")
+
+            spec_sha = spec.spec_sha256()
+            etag = f'"{source_sha[:24]}-{spec_sha[:16]}-{out_fmt}"'
+            if etag_matches(self.headers.get("If-None-Match"), etag):
+                self.send_response(304)
+                self.send_header("ETag", etag)
+                self.send_header("Cache-Control", "public, max-age=3600")
+                self.send_header("Access-Control-Allow-Origin", "*")
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
+
+            cache = _get_media_preview_cache()
+            rendered = cache.get(source_sha, spec_sha, out_fmt)
+            if rendered is None:
+                if is_video:
+                    rendered = media_processor.extract_video_poster_bytes(
+                        raw_bytes, w=w, h=h, fmt=out_fmt
+                    )
+                else:
+                    rendered, _ = media_processor.transform_image_bytes(
+                        raw_bytes, spec, source_ext=ext
+                    )
+                cache.put(source_sha, spec_sha, out_fmt, rendered)
+
+            out_mime = media_processor._FORMAT_TO_MIME.get(out_fmt, "image/webp")
+            self.send_response(200)
+            self.send_header("Content-Type", out_mime)
+            self.send_header("Content-Length", str(len(rendered)))
+            self.send_header("ETag", etag)
+            self.send_header("Cache-Control", "public, max-age=3600")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Access-Control-Allow-Origin", "*")
+            if out_mime == "image/svg+xml":
+                self.send_header("Content-Security-Policy", "sandbox")
+            self.end_headers()
+            if getattr(self, "command", "GET") != "HEAD" and rendered:
+                self.wfile.write(rendered)
+        except FileNotFoundError as exc:
+            self._send_json({"ok": False, "error": str(exc)}, 404)
+        except media_processor.MediaError as exc:
+            self._send_json(
+                {"ok": False, "error": str(exc), "code": exc.code, "details": exc.details},
+                exc.status_code,
+            )
+        except Exception as exc:
+            self._send_json({"ok": False, "error": str(exc)}, 500)
+
+    def _handle_media_transform_post(self) -> None:
+        try:
+            data = self._read_json_body(max_bytes=16 * 1024 * 1024)
+        except _BodyValidationSent:
+            return
+        except Exception as exc:
+            self._send_json({"ok": False, "error": f"Invalid JSON body: {exc}"}, 400)
+            return
+
+        scope, owner_id, updated_by = self._resolve_space_identity(data)
+        if self._reject_if_banned(owner_id, updated_by):
+            return
+
+        path = (data.get("path") or "").strip()
+        if not path:
+            self._send_json({"ok": False, "error": "Missing 'path'."}, 400)
+            return
+        mode = str(data.get("mode") or "save_copy").strip().lower()
+        if mode not in ("metadata_only", "save_copy", "overwrite"):
+            self._send_json(
+                {"ok": False, "error": f"Invalid mode '{mode}'; expected metadata_only, save_copy, or overwrite."},
+                400,
+            )
+            return
+
+        try:
+            from iot_federated_agent_memory.agent_space import _unique_space_path
+
+            spec = media_processor.MediaTransformSpec.from_dict(data.get("spec") or {})
+            sm = _get_space_manager()
+            sp = sm.get_or_create_space(scope, owner_id)
+            norm_path = sp.normalize_path(path) if hasattr(sp, "normalize_path") else sp._normalize_path(path)
+            rec = sp.read_file(norm_path, as_text=False)
+            raw_bytes = base64.b64decode(rec.get("content_b64") or "")
+            current_sha = rec.get("sha256") or hashlib.sha256(raw_bytes).hexdigest()
+
+            src_probe = media_processor.probe_media_bytes(
+                raw_bytes, path=norm_path, mime_type=rec.get("mime_type")
+            )
+            media_processor.validate_transform_spec(spec, modality=src_probe.modality)
+
+            if mode == "metadata_only":
+                if hasattr(sp, "set_media_meta"):
+                    sp.set_media_meta(
+                        norm_path, current_sha, src_probe.to_dict(), transform=spec.to_dict()
+                    )
+                self._send_json({
+                    "ok": True,
+                    "mode": "metadata_only",
+                    "path": norm_path,
+                    "source_path": norm_path,
+                    "sha256": current_sha,
+                    "probe": src_probe.to_dict(),
+                    "spec": spec.to_dict(),
+                    "raw_url": _build_space_raw_url(scope, owner_id, norm_path),
+                    "warnings": list(src_probe.warnings),
+                }, 200)
+                return
+
+            backup_id: Optional[str] = None
+            if mode == "overwrite":
+                if_match_hdr = (self.headers.get("If-Match") or "").strip()
+                if if_match_hdr.startswith("W/"):
+                    if_match_hdr = if_match_hdr[2:].strip()
+                if_match_hdr = if_match_hdr.strip('"')
+                expected_sha = str(data.get("expected_sha256") or if_match_hdr or "").strip().strip('"')
+                if not expected_sha or expected_sha != current_sha:
+                    self._send_json({
+                        "ok": False,
+                        "error": "Conflict: expected_sha256 / If-Match does not match current file SHA-256.",
+                        "expected_sha256": expected_sha or None,
+                        "current_sha256": current_sha,
+                    }, 409)
+                    return
+
+            out_bytes, out_probe = _execute_media_transform(raw_bytes, norm_path, src_probe, spec)
+
+            if mode == "overwrite":
+                if hasattr(sp, "save_file_backup"):
+                    bkp = sp.save_file_backup(norm_path)
+                    if bkp:
+                        backup_id = bkp.get("backup_id")
+                dest_path = norm_path
+            else:
+                save_path = (data.get("save_path") or "").strip()
+                if save_path:
+                    dest_path = sp.normalize_path(save_path) if hasattr(sp, "normalize_path") else sp._normalize_path(save_path)
+                else:
+                    dname = posixpath.dirname(norm_path) or "/"
+                    stem = posixpath.splitext(posixpath.basename(norm_path))[0] or "media"
+                    out_ext = out_probe.ext or posixpath.splitext(norm_path)[1] or ".bin"
+                    if out_probe.width and out_probe.height:
+                        base_stem = f"{stem}_{out_probe.width}x{out_probe.height}"
+                    else:
+                        base_stem = f"{stem}_tx"
+                    dest_path = _unique_space_path(sp, dname, base_stem, out_ext)
+
+            write_res = sp.write_file(
+                dest_path, out_bytes, mime_type=out_probe.mime_type, updated_by=updated_by
+            )
+            if hasattr(sp, "set_media_meta"):
+                sp.set_media_meta(
+                    write_res["path"], out_probe.sha256, out_probe.to_dict(), transform=spec.to_dict()
+                )
+
+            resp: Dict[str, Any] = {
+                "ok": True,
+                "mode": mode,
+                "path": write_res["path"],
+                "source_path": norm_path,
+                "sha256": write_res["sha256"],
+                "probe": out_probe.to_dict(),
+                "spec": spec.to_dict(),
+                "raw_url": _build_space_raw_url(scope, owner_id, write_res["path"]),
+                "warnings": list(out_probe.warnings),
+            }
+            if backup_id is not None:
+                resp["backup_id"] = backup_id
+            self._send_json(resp, 200)
+        except FileNotFoundError as exc:
+            self._send_json({"ok": False, "error": str(exc)}, 404)
+        except media_processor.MediaError as exc:
+            self._send_json(
+                {"ok": False, "error": str(exc), "code": exc.code, "details": exc.details},
+                exc.status_code,
+            )
+        except Exception as exc:
+            self._send_json({"ok": False, "error": str(exc)}, 500)
+
+    def _handle_media_export_post(self) -> None:
+        try:
+            data = self._read_json_body(max_bytes=64 * 1024 * 1024)
+        except _BodyValidationSent:
+            return
+        except Exception as exc:
+            self._send_json({"ok": False, "error": f"Invalid JSON body: {exc}"}, 400)
+            return
+
+        scope, owner_id, _ = self._resolve_space_identity(data)
+        if self._reject_if_banned(owner_id):
+            return
+
+        path = (data.get("path") or "").strip()
+        bytes_b64 = data.get("bytes_b64")
+        hint_mime = data.get("mime_type")
+
+        try:
+            spec = media_processor.MediaTransformSpec.from_dict(data.get("spec") or {})
+            if bytes_b64 is not None:
+                if not isinstance(bytes_b64, str):
+                    self._send_json({"ok": False, "error": "'bytes_b64' must be a base64 string."}, 400)
+                    return
+                try:
+                    raw_bytes = base64.b64decode(bytes_b64, validate=True) if bytes_b64 else b""
+                except Exception as exc:
+                    self._send_json({"ok": False, "error": f"Invalid base64 in 'bytes_b64': {exc}"}, 400)
+                    return
+                eff_path = path or "export"
+            elif path:
+                sm = _get_space_manager()
+                sp = sm.get_or_create_space(scope, owner_id)
+                eff_path = sp.normalize_path(path) if hasattr(sp, "normalize_path") else sp._normalize_path(path)
+                rec = sp.read_file(eff_path, as_text=False)
+                raw_bytes = base64.b64decode(rec.get("content_b64") or "")
+                if not hint_mime:
+                    hint_mime = rec.get("mime_type")
+            else:
+                self._send_json({"ok": False, "error": "Provide 'path' or 'bytes_b64'."}, 400)
+                return
+
+            src_probe = media_processor.probe_media_bytes(raw_bytes, path=eff_path, mime_type=hint_mime)
+            media_processor.validate_transform_spec(spec, modality=src_probe.modality)
+            out_bytes, out_probe = _execute_media_transform(raw_bytes, eff_path, src_probe, spec)
+
+            raw_stem = posixpath.splitext(posixpath.basename(eff_path))[0] or "export"
+            safe_stem = re.sub(r"[^A-Za-z0-9._-]+", "_", raw_stem).strip("._-") or "export"
+            out_ext = (out_probe.ext or posixpath.splitext(eff_path)[1] or ".bin").lstrip(".")
+            safe_ext = re.sub(r"[^A-Za-z0-9]+", "", out_ext) or "bin"
+            if out_probe.width and out_probe.height:
+                filename = f"{safe_stem}_{out_probe.width}x{out_probe.height}.{safe_ext}"
+            else:
+                filename = f"{safe_stem}_export.{safe_ext}"
+
+            self.send_response(200)
+            self.send_header("Content-Type", out_probe.mime_type)
+            self.send_header("Content-Length", str(len(out_bytes)))
+            self.send_header("Content-Disposition", f'attachment; filename="{filename}"')
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.send_header("Access-Control-Expose-Headers", "Content-Disposition, Content-Length")
+            if out_probe.mime_type == "image/svg+xml":
+                self.send_header("Content-Security-Policy", "sandbox")
+            self.end_headers()
+            self._write_body(out_bytes)
+        except FileNotFoundError as exc:
+            self._send_json({"ok": False, "error": str(exc)}, 404)
+        except media_processor.MediaError as exc:
+            self._send_json(
+                {"ok": False, "error": str(exc), "code": exc.code, "details": exc.details},
+                exc.status_code,
+            )
+        except Exception as exc:
+            self._send_json({"ok": False, "error": str(exc)}, 500)
 
     def _get_skill_store(self) -> skill_scanner.SharedSkillStore:
         global _SHARED_SKILL_STORE
@@ -3709,7 +4765,61 @@ class MeshGatewayHandler(BaseHTTPRequestHandler):
             self._send_json(item, 200, headers=headers)
             return
 
+        if parsed.path in ("/api/skills", "/api/skills/"):
+            try:
+                reg = _get_skills_registry()
+                roots = [_resolve_sgl_builtin_skills_dir(), _resolve_sgl_space_root() / "skills"]
+                metas = reg.discover_skills(roots, contacts_path=_resolve_sgl_contacts_path())
+                self._send_json({"ok": True, "skills": [m.to_dict() for m in metas]}, 200)
+            except Exception as exc:
+                self._send_json({"ok": False, "error": str(exc)}, 500)
+            return
+
+        if parsed.path.startswith("/api/skills/"):
+            raw_name = parsed.path[len("/api/skills/"):]
+            skill_name = unquote(raw_name)
+            if (
+                not skill_name
+                or "/" in skill_name
+                or "\\" in skill_name
+                or "\x00" in skill_name
+                or skill_name in (".", "..")
+            ):
+                self._send_json({"ok": False, "error": "Invalid skill name"}, 400)
+                return
+            try:
+                reg = _get_skills_registry()
+                roots = [_resolve_sgl_builtin_skills_dir(), _resolve_sgl_space_root() / "skills"]
+                bundle = reg.load_skill_body(
+                    skill_name,
+                    roots=roots,
+                    contacts_path=_resolve_sgl_contacts_path(),
+                )
+                self._send_json({"ok": True, "skill": bundle.to_dict()}, 200)
+            except ValueError as exc:
+                self._send_json({"ok": False, "error": str(exc)}, 400)
+            except FileNotFoundError as exc:
+                self._send_json({"ok": False, "error": str(exc)}, 404)
+            except Exception as exc:
+                self._send_json({"ok": False, "error": str(exc)}, 500)
+            return
+
         self._send_json({"error": "Not found"}, 404)
+
+    def _read_validated_json_object(self) -> Optional[Dict[str, Any]]:
+        content_length = self._parse_validated_content_length()
+        if content_length is None:
+            return None
+        raw = self.rfile.read(content_length) if content_length > 0 else b"{}"
+        try:
+            payload = json.loads(raw.decode("utf-8") or "{}")
+        except Exception as exc:
+            self._send_json({"ok": False, "error": f"Invalid JSON: {exc}"}, 400)
+            return None
+        if not isinstance(payload, dict):
+            self._send_json({"ok": False, "error": "JSON body must be an object"}, 400)
+            return None
+        return payload
 
     def _handle_skills_post(self, parsed) -> None:
         content_length = self._parse_validated_content_length()
@@ -3719,10 +4829,41 @@ class MeshGatewayHandler(BaseHTTPRequestHandler):
         try:
             payload = json.loads(raw.decode("utf-8") or "{}")
         except Exception as exc:
-            self._send_json({"error": f"Invalid JSON: {exc}"}, 400)
+            self._send_json({"ok": False, "error": f"Invalid JSON: {exc}"}, 400)
             return
         if not isinstance(payload, dict):
-            self._send_json({"error": "JSON body must be an object"}, 400)
+            self._send_json({"ok": False, "error": "JSON body must be an object"}, 400)
+            return
+
+        if parsed.path == "/api/skills/import":
+            name = payload.get("name")
+            content = payload.get("content")
+            sig_b64 = payload.get("sig_b64")
+            if not isinstance(name, str) or not name.strip():
+                self._send_json({"ok": False, "error": "Missing or invalid 'name'"}, 400)
+                return
+            if not isinstance(content, str) or not content.strip():
+                self._send_json({"ok": False, "error": "Missing or invalid 'content'"}, 400)
+                return
+            if sig_b64 is not None and not isinstance(sig_b64, str):
+                self._send_json({"ok": False, "error": "'sig_b64' must be a string"}, 400)
+                return
+            clean_sig = sig_b64.strip() or None if isinstance(sig_b64, str) else None
+            try:
+                reg = _get_skills_registry()
+                dest_root = _resolve_sgl_space_root() / "skills"
+                meta = reg.import_skill_markdown(
+                    name.strip(),
+                    content,
+                    dest_root,
+                    sig_b64=clean_sig,
+                    contacts_path=_resolve_sgl_contacts_path(),
+                )
+                self._send_json({"ok": True, "skill": meta.to_dict()}, 201)
+            except ValueError as exc:
+                self._send_json({"ok": False, "error": str(exc)}, 400)
+            except Exception as exc:
+                self._send_json({"ok": False, "error": str(exc)}, 500)
             return
 
         if parsed.path == "/api/skills/pack":
@@ -3905,6 +5046,190 @@ class MeshGatewayHandler(BaseHTTPRequestHandler):
             return
         self._send_json({"deleted": skill_id}, 200)
 
+    def _list_sgl_graphs(self) -> List[Dict[str, Any]]:
+        sgl_engine = _get_sgl_engine()
+        graphs_by_id: Dict[str, Dict[str, Any]] = {}
+        default_g = sgl_engine.normalize_graph(copy.deepcopy(sgl_engine.DEFAULT_SGL_GRAPH))
+        default_g["id"] = default_g["graph_id"]
+        graphs_by_id[default_g["graph_id"]] = default_g
+
+        sgl_dir = _resolve_sgl_space_root() / "sgl"
+        if sgl_dir.is_dir():
+            for fp in sorted(sgl_dir.glob("*.sgl.json")):
+                try:
+                    raw_obj = json.loads(fp.read_text(encoding="utf-8"))
+                    if not isinstance(raw_obj, dict) or not raw_obj.get("nodes"):
+                        continue
+                    norm_g = sgl_engine.normalize_graph(raw_obj)
+                    norm_g["id"] = norm_g["graph_id"]
+                    graphs_by_id[norm_g["graph_id"]] = norm_g
+                except Exception:
+                    continue
+        return list(graphs_by_id.values())
+
+    def _resolve_sgl_graph_from_payload(
+        self, payload: Dict[str, Any]
+    ) -> Tuple[Dict[str, Any], Optional[List[str]], Optional[float]]:
+        sgl_engine = _get_sgl_engine()
+        mutated_ids = payload.get("mutated_ids")
+        if mutated_ids is not None:
+            if not isinstance(mutated_ids, list) or not all(isinstance(m, str) for m in mutated_ids):
+                raise ValueError("'mutated_ids' must be a list of strings")
+
+        raw_budget = payload.get("budget_cap")
+        budget_cap: Optional[float] = None
+        if raw_budget is not None:
+            if (
+                isinstance(raw_budget, bool)
+                or not isinstance(raw_budget, (int, float))
+                or not math.isfinite(float(raw_budget))
+                or float(raw_budget) < 0.0
+            ):
+                raise ValueError("'budget_cap' must be a non-negative finite number")
+            budget_cap = float(raw_budget)
+
+        raw_graph = payload.get("graph")
+        if raw_graph is not None:
+            if not isinstance(raw_graph, dict):
+                raise ValueError("'graph' must be an object")
+            raw_nodes = raw_graph.get("nodes")
+            if not isinstance(raw_nodes, list) or len(raw_nodes) == 0:
+                raise ValueError("'graph.nodes' must be a non-empty list")
+            if "graph_id" in raw_graph:
+                raw_gid = raw_graph.get("graph_id")
+                if not isinstance(raw_gid, str) or not raw_gid.strip():
+                    raise ValueError("'graph.graph_id' must be a non-empty string")
+            graph_obj = sgl_engine.normalize_graph(raw_graph)
+            graph_obj["id"] = graph_obj["graph_id"]
+            return graph_obj, mutated_ids, budget_cap
+
+        gid = payload.get("graph_id")
+        if gid is None:
+            gid = "loop:talk-feature-ship"
+        if not isinstance(gid, str) or not gid.strip():
+            raise ValueError("Invalid 'graph_id'")
+        gid = gid.strip()
+        for g in self._list_sgl_graphs():
+            if g.get("graph_id") == gid or g.get("id") == gid:
+                return copy.deepcopy(g), mutated_ids, budget_cap
+        raise FileNotFoundError(f"Graph not found: {gid}")
+
+    def _handle_sgl_graphs_get(self) -> None:
+        try:
+            graphs = self._list_sgl_graphs()
+            self._send_json({"ok": True, "graphs": graphs}, 200)
+        except Exception as exc:
+            self._send_json({"ok": False, "error": str(exc)}, 500)
+
+    def _handle_sgl_post(self, parsed) -> None:
+        payload = self._read_validated_json_object()
+        if payload is None:
+            return
+        sgl_engine = _get_sgl_engine()
+        space_root = _resolve_sgl_space_root()
+        skill_roots = [_resolve_sgl_builtin_skills_dir(), space_root / "skills"]
+        contacts_path = _resolve_sgl_contacts_path()
+        config_dir = _resolve_sgl_config_dir()
+        rtr = _get_sgl_effective_router()
+
+        if parsed.path == "/api/sgl/plan":
+            try:
+                graph_obj, mutated_ids, budget_cap = self._resolve_sgl_graph_from_payload(payload)
+                plan = sgl_engine.plan_graph(
+                    graph_obj,
+                    space_root / "cache",
+                    mutated_ids=mutated_ids,
+                    budget_cap=budget_cap,
+                    skill_roots=skill_roots,
+                    contacts_path=contacts_path,
+                    router=rtr,
+                )
+                self._send_json({"ok": True, "plan": plan.to_dict()}, 200)
+            except FileNotFoundError as exc:
+                self._send_json({"ok": False, "error": str(exc)}, 404)
+            except ValueError as exc:
+                self._send_json({"ok": False, "error": str(exc)}, 400)
+            except Exception as exc:
+                self._send_json({"ok": False, "error": str(exc)}, 500)
+            return
+
+        if parsed.path == "/api/sgl/run":
+            channel = payload.get("channel")
+            if channel is None:
+                channel = "#architecture"
+            if not isinstance(channel, str) or not channel.strip():
+                self._send_json({"ok": False, "error": "Invalid 'channel'"}, 400)
+                return
+            try:
+                graph_obj, mutated_ids, budget_cap = self._resolve_sgl_graph_from_payload(payload)
+                executor = sgl_engine.build_gateway_executor(router=rtr)
+                run_res = sgl_engine.run_graph(
+                    graph_obj,
+                    space_root / "runs",
+                    executor,
+                    budget_cap=budget_cap,
+                    cache_dir=space_root / "cache",
+                    mutated_ids=mutated_ids,
+                    skill_roots=skill_roots,
+                    config_dir=config_dir,
+                    channel=channel.strip(),
+                    contacts_path=contacts_path,
+                    router=rtr,
+                )
+                self._send_json({"ok": True, "run": run_res.to_dict()}, 200)
+            except FileNotFoundError as exc:
+                self._send_json({"ok": False, "error": str(exc)}, 404)
+            except ValueError as exc:
+                self._send_json({"ok": False, "error": str(exc)}, 400)
+            except Exception as exc:
+                self._send_json({"ok": False, "error": str(exc)}, 500)
+            return
+
+        if parsed.path.startswith("/api/sgl/runs/") and parsed.path.endswith("/resume"):
+            raw_id = parsed.path[len("/api/sgl/runs/"):-len("/resume")]
+            run_id = unquote(raw_id)
+            if (
+                not run_id
+                or "/" in run_id
+                or "\\" in run_id
+                or "\x00" in run_id
+                or ".." in run_id
+                or not _SGL_RUN_ID_RE.fullmatch(run_id)
+            ):
+                self._send_json({"ok": False, "error": "Invalid run_id"}, 400)
+                return
+            raw_decision = payload.get("decision")
+            if not isinstance(raw_decision, str):
+                self._send_json({"ok": False, "error": "Missing or invalid 'decision'"}, 400)
+                return
+            decision = raw_decision.strip().lower()
+            if decision not in ("approve", "abort"):
+                self._send_json({"ok": False, "error": "Invalid 'decision' (expected 'approve' or 'abort')"}, 400)
+                return
+            try:
+                executor = sgl_engine.build_gateway_executor(router=rtr)
+                run_res = sgl_engine.resume_run(
+                    run_id,
+                    decision,
+                    space_root / "runs",
+                    executor,
+                    cache_dir=space_root / "cache",
+                    skill_roots=skill_roots,
+                    config_dir=config_dir,
+                    contacts_path=contacts_path,
+                    router=rtr,
+                )
+                self._send_json({"ok": True, "run": run_res.to_dict()}, 200)
+            except FileNotFoundError as exc:
+                self._send_json({"ok": False, "error": str(exc)}, 404)
+            except ValueError as exc:
+                self._send_json({"ok": False, "error": str(exc)}, 400)
+            except Exception as exc:
+                self._send_json({"ok": False, "error": str(exc)}, 500)
+            return
+
+        self._send_json({"ok": False, "error": "Not found"}, 404)
+
     def do_HEAD(self):
         self.do_GET()
 
@@ -3998,19 +5323,75 @@ class MeshGatewayHandler(BaseHTTPRequestHandler):
         account = self._arena_account_or_401()
         if not account:
             return
-        model_a, model_b = data.get("model_a"), data.get("model_b")
-        for m in (model_a, model_b):
-            if not router.is_arena_model_allowed(m):
-                self._send_json({"error": f"Model not allowed in the Brain Arena: {m}"}, 400)
+        if "models" in data:
+            raw_models = data.get("models")
+            if not isinstance(raw_models, list):
+                self._send_json({"error": "models must be a list of 2 to 4 model IDs.", "code": "invalid_models"}, 400)
                 return
+            cleaned_models = []
+            for m in raw_models:
+                if not isinstance(m, str) or not m.strip():
+                    self._send_json({"error": "Each model in models must be a non-empty string.", "code": "invalid_models"}, 400)
+                    return
+                cleaned_models.append(m.strip())
+            if not (2 <= len(cleaned_models) <= 4):
+                self._send_json({"error": "Arena matches require between 2 and 4 models.", "code": "invalid_models"}, 400)
+                return
+            if len({m.lower() for m in cleaned_models}) != len(cleaned_models):
+                self._send_json({"error": "Duplicate models are not allowed in an Arena match.", "code": "invalid_models"}, 400)
+                return
+            for m in cleaned_models:
+                if not router.is_arena_model_allowed(m):
+                    self._send_json({"error": f"Model not allowed in the Brain Arena: {m}", "code": "invalid_model"}, 400)
+                    return
+            models_arg = cleaned_models
+            model_a, model_b = cleaned_models[0], cleaned_models[1]
+        else:
+            raw_a, raw_b = data.get("model_a"), data.get("model_b")
+            if not isinstance(raw_a, str) or not raw_a.strip() or not isinstance(raw_b, str) or not raw_b.strip():
+                self._send_json({"error": "model_a and model_b must be non-empty strings.", "code": "invalid_models"}, 400)
+                return
+            model_a, model_b = raw_a.strip(), raw_b.strip()
+            if model_a.lower() == model_b.lower():
+                self._send_json({"error": "Duplicate models are not allowed in an Arena match.", "code": "invalid_models"}, 400)
+                return
+            for m in (model_a, model_b):
+                if not router.is_arena_model_allowed(m):
+                    self._send_json({"error": f"Model not allowed in the Brain Arena: {m}", "code": "invalid_model"}, 400)
+                    return
+            models_arg = None
+
+        raw_max_tokens = data.get("max_tokens")
+        max_tokens = None
+        if raw_max_tokens is not None:
+            try:
+                if isinstance(raw_max_tokens, bool):
+                    raise ValueError("bool")
+                max_tokens = max(1, min(int(raw_max_tokens), self.ARENA_MAX_TOKENS))
+            except (TypeError, ValueError):
+                self._send_json({"error": "max_tokens must be an integer.", "code": "invalid_max_tokens"}, 400)
+                return
+
         try:
             match = account_registry.create_arena_match(
-                account["peer_id"], model_a, model_b, prompt_preview=str(data.get("prompt") or "")[:80])
+                account["peer_id"],
+                model_a,
+                model_b,
+                prompt_preview=str(data.get("prompt") or ""),
+                models=models_arg,
+                max_tokens=max_tokens,
+            )
         except ArenaBillingError as ae:
             self._arena_error(ae)
             return
-        self._send_json({"status": "match_created", "match": match,
-                         "token_balance": account["token_balance"]}, 201)
+        self._send_json({
+            "status": "match_created",
+            "match": match,
+            "models": match["models"],
+            "sides": match["sides"],
+            "cost_breakdown": match["cost_breakdown"],
+            "token_balance": match["token_balance"],
+        }, 201)
 
     def _handle_arena_chat(self, data, model_alias) -> None:
         account = self._arena_account_or_401()
@@ -4028,7 +5409,17 @@ class MeshGatewayHandler(BaseHTTPRequestHandler):
                 self._send_json({"error": ce.message, "code": ce.code}, ce.status)
                 return
         prompt_text = " ".join(str(m.get("content", "")) for m in messages if isinstance(m, dict))
-        max_tokens = max(1, min(int(data.get("max_tokens", 512)), self.ARENA_MAX_TOKENS))
+        raw_mt = data.get("max_tokens")
+        if raw_mt is None:
+            max_tokens = 512
+        else:
+            try:
+                if isinstance(raw_mt, bool):
+                    raise ValueError("bool")
+                max_tokens = max(1, min(int(raw_mt), self.ARENA_MAX_TOKENS))
+            except (TypeError, ValueError):
+                self._send_json({"error": "max_tokens must be an integer.", "code": "invalid_max_tokens"}, 400)
+                return
         side = str(data.get("arena_side") or data.get("side") or "").upper()
         match_id = str(data.get("match_id") or "")
         required = account_registry.estimate_side_tokens(prompt_text, max_tokens)
@@ -4037,12 +5428,53 @@ class MeshGatewayHandler(BaseHTTPRequestHandler):
         except ArenaBillingError as ae:
             self._arena_error(ae)
             return
-        completion = router.dispatch_completion(
-            alias=model_alias,
-            messages=messages,
-            temperature=float(data.get("temperature", 0.7)),
-            max_tokens=max_tokens,
-        )
+        try:
+            completion = router.dispatch_completion(
+                alias=model_alias,
+                messages=messages,
+                temperature=float(data.get("temperature", 0.7)),
+                max_tokens=max_tokens,
+            )
+        except Exception as exc:
+            err_msg = str(exc) or "Provider error"
+            try:
+                refund_res = account_registry.refund_arena_side(
+                    account["peer_id"], match_id, side, reason=err_msg,
+                )
+                bal = refund_res.get("token_balance", account["token_balance"])
+            except Exception:
+                bal = account["token_balance"]
+            self._send_json({
+                "error": err_msg,
+                "code": "provider_error",
+                "match_id": match_id,
+                "side": side,
+                "refunded": True,
+                "token_balance": bal,
+            }, 502)
+            return
+        if not isinstance(completion, dict) or (completion.get("error") and not completion.get("choices")):
+            raw_err = completion.get("error") if isinstance(completion, dict) else "Invalid provider response"
+            if isinstance(raw_err, dict):
+                err_msg = str(raw_err.get("message") or raw_err.get("error") or raw_err)
+            else:
+                err_msg = str(raw_err or "Provider error")
+            try:
+                refund_res = account_registry.refund_arena_side(
+                    account["peer_id"], match_id, side, reason=err_msg,
+                )
+                bal = refund_res.get("token_balance", account["token_balance"])
+            except Exception:
+                bal = account["token_balance"]
+            self._send_json({
+                "error": err_msg,
+                "code": "provider_error",
+                "match_id": match_id,
+                "side": side,
+                "refunded": True,
+                "token_balance": bal,
+            }, 502)
+            return
         mesh_os.record_flight(account["peer_id"], model_alias, kind="ai_prompt", label=model_alias)
         usage = completion.get("usage", {}) or {}
         p_toks = int(usage.get("prompt_tokens", 0))
@@ -4076,9 +5508,25 @@ class MeshGatewayHandler(BaseHTTPRequestHandler):
                 raise PasskeyError("bad_request", "Invalid request.")
             peer_id = str(data.get("peer_id") or "").strip()
             host = self.headers.get("X-Forwarded-Host") or self.headers.get("Host", "")
-            if path == "/api/passkey/register/options":
+            if path == "/api/passkey/enroll":
+                account = self._session_account()
+                if not account:
+                    raise PasskeyError("sign_in_required", "Sign in first to create a new passkey for your account.", 401)
+                token = passkey_auth.issue_enrollment_grant(account["peer_id"], purpose="add_passkey")
+                self._send_json({
+                    "status": "ok",
+                    "enroll_token": token,
+                    "account": account,
+                    "has_passkey": passkey_auth.has_passkey(account["peer_id"]),
+                }, 200)
+            elif path == "/api/passkey/register/options":
                 rp_id, origins = resolve_relying_party(host)
-                out = passkey_auth.begin_registration(peer_id, str(data.get("enroll_token") or ""), rp_id, origins)
+                enroll_token = str(data.get("enroll_token") or "")
+                if not enroll_token:
+                    session_acct = self._session_account()
+                    if session_acct:
+                        enroll_token = passkey_auth.issue_enrollment_grant(session_acct["peer_id"], purpose="add_passkey")
+                out = passkey_auth.begin_registration(peer_id, enroll_token, rp_id, origins)
                 self._send_json(out, 200)
             elif path == "/api/passkey/register/verify":
                 account = passkey_auth.finish_registration(peer_id, str(data.get("challenge_id") or ""), data.get("credential"))
@@ -4322,6 +5770,14 @@ class MeshGatewayHandler(BaseHTTPRequestHandler):
             return proxy_localhost_port(self, "POST", parsed.path, parsed.query)
         if parsed.path.startswith("/api/skills/"):
             return self._handle_skills_post(parsed)
+        if parsed.path.startswith("/api/sgl/"):
+            return self._handle_sgl_post(parsed)
+        if parsed.path == "/api/media/probe":
+            return self._handle_media_probe_post()
+        if parsed.path == "/api/media/transform":
+            return self._handle_media_transform_post()
+        if parsed.path == "/api/media/export":
+            return self._handle_media_export_post()
         if ARENA_CONTEXT_API.handle_post(self, parsed):
             return
         if self._should_proxy_to_upstream(parsed.path):
@@ -4913,6 +6369,7 @@ class MeshGatewayHandler(BaseHTTPRequestHandler):
                         display_name=account.get("username") or account.get("full_name"),
                         model_a=match["model_a"],
                         model_b=match["model_b"],
+                        models=match.get("models"),
                         winner_side=match["winner_side"],
                         match_id=match["match_id"],
                         cost_usd=match["total_cost_usd"],
@@ -4926,7 +6383,36 @@ class MeshGatewayHandler(BaseHTTPRequestHandler):
                 model_a = data.get("model_a")
                 model_b = data.get("model_b")
                 winner_side = (data.get("winner_side") or "").upper() or None
-                if model_a or model_b:
+                models_list = None
+                if "models" in data and data.get("models") is not None:
+                    raw_models = data.get("models")
+                    if not isinstance(raw_models, list):
+                        self._send_json({"error": "models must be a list of 2 to 4 model IDs.", "code": "invalid_models"}, 400)
+                        return
+                    cleaned_models = []
+                    for m in raw_models:
+                        if not isinstance(m, str) or not m.strip():
+                            self._send_json({"error": "Each model in models must be a non-empty string.", "code": "invalid_models"}, 400)
+                            return
+                        cleaned_models.append(m.strip())
+                    if not (2 <= len(cleaned_models) <= 4):
+                        self._send_json({"error": "Arena matches require between 2 and 4 models.", "code": "invalid_models"}, 400)
+                        return
+                    if len({m.lower() for m in cleaned_models}) != len(cleaned_models):
+                        self._send_json({"error": "Duplicate models are not allowed.", "code": "invalid_models"}, 400)
+                        return
+                    for m in cleaned_models:
+                        if not router.is_arena_model_allowed(m):
+                            self._send_json({"error": f"Model not allowed in the Brain Arena: {m}"}, 400)
+                            return
+                    active_sides = ("A", "B", "C", "D")[:len(cleaned_models)]
+                    if winner_side not in active_sides:
+                        self._send_json({"error": f"winner_side must be one of {active_sides}"}, 400)
+                        return
+                    models_list = cleaned_models
+                    model_a, model_b = cleaned_models[0], cleaned_models[1]
+                    winner_alias = cleaned_models[active_sides.index(winner_side)]
+                elif model_a or model_b:
                     for m in (model_a, model_b):
                         if not router.is_arena_model_allowed(m):
                             self._send_json({"error": f"Model not allowed in the Brain Arena: {m}"}, 400)
@@ -4935,6 +6421,7 @@ class MeshGatewayHandler(BaseHTTPRequestHandler):
                         self._send_json({"error": "winner_side must be 'A' or 'B'"}, 400)
                         return
                     winner_alias = model_a if winner_side == "A" else model_b
+                    models_list = [model_a, model_b]
                 res = mesh_os.vote_arena(
                     peer_id=peer_id,
                     winner_alias=winner_alias,
@@ -4942,6 +6429,7 @@ class MeshGatewayHandler(BaseHTTPRequestHandler):
                     display_name=data.get("display_name"),
                     model_a=model_a,
                     model_b=model_b,
+                    models=models_list,
                     winner_side=winner_side,
                     feedback=feedback,
                 )
@@ -5065,6 +6553,7 @@ class MeshGatewayHandler(BaseHTTPRequestHandler):
             except Exception:
                 self._send_json({"error": "Could not register this account right now. Please try again."}, 500)
         elif parsed.path in (
+            "/api/passkey/enroll",
             "/api/passkey/register/options",
             "/api/passkey/register/verify",
             "/api/passkey/login/options",
@@ -5554,6 +7043,8 @@ class MeshGatewayHandler(BaseHTTPRequestHandler):
                     curated=curated_val,
                 )
                 self._send_json(result, 200)
+            except _BodyValidationSent:
+                return
             except ValueError as ve:
                 self._send_json({"error": str(ve)}, 400)
             except Exception as e:
@@ -5566,6 +7057,8 @@ class MeshGatewayHandler(BaseHTTPRequestHandler):
                     limit=int(data.get("limit") or 6),
                 )
                 self._send_json(result, 200)
+            except _BodyValidationSent:
+                return
             except ValueError as ve:
                 self._send_json({"error": str(ve)}, 400)
             except Exception as e:
@@ -5733,10 +7226,14 @@ class MeshGatewayHandler(BaseHTTPRequestHandler):
             except Exception as e:
                 self._send_json({"error": str(e)}, 500)
         elif parsed.path in ("/api/3d/generate", "/api/rodin/generate"):
-            content_length = int(self.headers.get("Content-Length", 0))
-            post_data = self.rfile.read(content_length)
             try:
-                data = json.loads(post_data.decode("utf-8")) if post_data else {}
+                data = self._read_json_body(max_bytes=16 * 1024 * 1024)
+            except _BodyValidationSent:
+                return
+            except Exception as e:
+                self._send_json({"error": str(e)}, 400)
+                return
+            try:
                 prompt = data.get("prompt") or "futuristic generative 3d mesh"
                 images = data.get("images")
                 tier = data.get("tier", "Regular")
@@ -5810,21 +7307,19 @@ class MeshGatewayHandler(BaseHTTPRequestHandler):
             except Exception as e:
                 self._send_json({"error": str(e)}, 500)
         elif parsed.path == "/api/3d/status":
-            content_length = int(self.headers.get("Content-Length", 0))
-            post_data = self.rfile.read(content_length)
             try:
-                data = json.loads(post_data.decode("utf-8")) if post_data else {}
+                data = self._read_json_body(max_bytes=16 * 1024 * 1024)
                 sub_key = data.get("subscription_key") or data.get("key") or ""
                 if data.get("auto_fallback") is False and hasattr(router, "check_rodin_status"):
                     res = router.check_rodin_status(sub_key, allow_fallback=False)
                 else:
                     res = _check_rodin_status(router, sub_key)
                 self._send_json(res, 200)
+            except _BodyValidationSent:
+                return
             except Exception as e:
                 self._send_json({"error": str(e)}, 500)
         elif parsed.path == "/api/3d/download":
-            content_length = int(self.headers.get("Content-Length", 0))
-            post_data = self.rfile.read(content_length)
             try:
                 import posixpath
                 from iot_federated_agent_memory.agent_space import _slug_from_prompt, _unique_space_path
@@ -5833,7 +7328,7 @@ class MeshGatewayHandler(BaseHTTPRequestHandler):
                     inspect_glb_rig_summary,
                 )
 
-                data = json.loads(post_data.decode("utf-8")) if post_data else {}
+                data = self._read_json_body(max_bytes=16 * 1024 * 1024)
                 task_uuid = data.get("task_uuid") or data.get("uuid") or ""
                 res = _download_rodin_assets(router, task_uuid)
                 sm = _get_space_manager()
@@ -5889,11 +7384,11 @@ class MeshGatewayHandler(BaseHTTPRequestHandler):
                     except Exception as err:
                         res["space_save_error"] = str(err)
                 self._send_json(res, 200)
+            except _BodyValidationSent:
+                return
             except Exception as e:
                 self._send_json({"error": str(e)}, 500)
         elif parsed.path == "/api/3d/rig":
-            content_length = int(self.headers.get("Content-Length", 0))
-            post_data = self.rfile.read(content_length)
             try:
                 import posixpath
                 import urllib.parse
@@ -5904,7 +7399,7 @@ class MeshGatewayHandler(BaseHTTPRequestHandler):
                     rig_glb_bytes,
                 )
 
-                data = json.loads(post_data.decode("utf-8")) if post_data else {}
+                data = self._read_json_body(max_bytes=64 * 1024 * 1024)
                 scope = data.get("scope", "user")
                 peer_id = data.get("peer_id") or "user"
                 owner_id = data.get("owner_id") or peer_id
@@ -6116,60 +7611,116 @@ class MeshGatewayHandler(BaseHTTPRequestHandler):
                 if space_save_error:
                     res["space_save_error"] = space_save_error
                 self._send_json(res, 200)
+            except _BodyValidationSent:
+                return
             except Exception as e:
                 self._send_json({"error": str(e)}, 500)
         elif parsed.path in ("/api/image/generate", "/api/2d/generate"):
-            content_length = int(self.headers.get("Content-Length", 0))
-            post_data = self.rfile.read(content_length)
             try:
                 from iot_federated_agent_memory.agent_space import _slug_from_prompt, _unique_space_path
 
-                data = json.loads(post_data.decode("utf-8")) if post_data else {}
+                data = self._read_json_body(max_bytes=16 * 1024 * 1024)
                 prompt = (data.get("prompt") or "").strip()
                 if not prompt:
                     self._send_json({"ok": False, "error": "Missing 'prompt'"}, 400)
                     return
                 model = data.get("model")
                 aspect_ratio = data.get("aspect_ratio")
+                resolution = data.get("resolution")
+                target_width = data.get("target_width")
+                target_height = data.get("target_height")
+                fit_mode = data.get("fit_mode") or "contain"
                 gateway = data.get("gateway")
                 scope = (data.get("scope") or "user").strip()
                 owner_id = (data.get("owner_id") or data.get("peer_id") or "default").strip()
                 peer_id = (data.get("peer_id") or owner_id or "peer").strip()
                 save_path = data.get("save_path")
 
-                img_res = router.dispatch_image_generation(
-                    prompt=prompt,
-                    model=model,
-                    aspect_ratio=aspect_ratio,
-                    gateway=gateway,
-                )
-                if not img_res.get("ok") or not img_res.get("image_bytes"):
+                q_params = parse_qs(parsed.query)
+                q_inc_b64 = q_params.get("include_b64", ["0"])[0].strip().lower() in ("1", "true", "yes")
+                include_b64 = bool(data.get("include_b64")) or q_inc_b64
+
+                dispatch_kwargs: Dict[str, Any] = {
+                    "prompt": prompt,
+                    "model": model,
+                    "aspect_ratio": aspect_ratio,
+                    "gateway": gateway,
+                }
+                if resolution is not None:
+                    dispatch_kwargs["resolution"] = resolution
+                img_res = router.dispatch_image_generation(**dispatch_kwargs)
+                final_bytes = img_res.get("image_bytes")
+                if not final_bytes and img_res.get("image_b64"):
+                    try:
+                        final_bytes = base64.b64decode(img_res["image_b64"])
+                    except Exception:
+                        final_bytes = None
+                if not img_res.get("ok") or not final_bytes:
                     self._send_json({k: v for k, v in img_res.items() if k != "image_bytes"}, 502 if not img_res.get("simulated") else 400)
                     return
 
+                ext = str(img_res.get("ext") or ".png")
+                final_mime = str(img_res.get("mime_type") or "image/png")
+                tx_spec_dict: Optional[Dict[str, Any]] = None
+
+                if target_width is not None or target_height is not None:
+                    tx_spec = media_processor.MediaTransformSpec.from_dict({
+                        "target_width": target_width,
+                        "target_height": target_height,
+                        "fit_mode": fit_mode,
+                        "output_format": ext.lstrip(".") or "png",
+                    })
+                    final_bytes, img_probe = media_processor.transform_image_bytes(
+                        final_bytes, tx_spec, source_ext=ext
+                    )
+                    ext = img_probe.ext or ext
+                    final_mime = img_probe.mime_type or final_mime
+                    tx_spec_dict = tx_spec.to_dict()
+                else:
+                    img_probe = media_processor.probe_media_bytes(
+                        final_bytes, path=f"image{ext}", mime_type=final_mime
+                    )
+
                 sm = _get_space_manager()
                 sp = sm.get_or_create_space(scope, owner_id)
-                ext = str(img_res.get("ext") or ".png")
                 sp_path = save_path or _unique_space_path(sp, "/images", _slug_from_prompt(prompt, default="image"), ext)
-                sp.write_file(
+                write_res = sp.write_file(
                     sp_path,
-                    img_res["image_bytes"],
-                    mime_type=img_res.get("mime_type") or "image/png",
+                    final_bytes,
+                    mime_type=final_mime,
                     updated_by=peer_id,
                 )
+                if hasattr(sp, "set_media_meta"):
+                    sp.set_media_meta(
+                        write_res["path"],
+                        img_probe.sha256,
+                        img_probe.to_dict(),
+                        transform=tx_spec_dict,
+                    )
+                raw_url = _build_space_raw_url(scope, owner_id, write_res["path"])
                 out = {k: v for k, v in img_res.items() if k != "image_bytes"}
-                if not out.get("image_b64"):
-                    out["image_b64"] = base64.b64encode(img_res["image_bytes"]).decode("ascii")
-                out["path"] = sp_path
-                out["saved_to_space"] = {"scope": scope, "owner_id": owner_id, "path": sp_path}
+                out["mime_type"] = final_mime
+                out["ext"] = ext
+                out["size_bytes"] = len(final_bytes)
+                out["sha256"] = write_res["sha256"]
+                out["probe"] = img_probe.to_dict()
+                out["raw_url"] = raw_url
+                if len(final_bytes) <= 2 * 1024 * 1024 or include_b64:
+                    out["image_b64"] = base64.b64encode(final_bytes).decode("ascii")
+                else:
+                    out.pop("image_b64", None)
+                out["path"] = write_res["path"]
+                out["saved_to_space"] = {"scope": scope, "owner_id": owner_id, "path": write_res["path"]}
                 self._send_json(out, 200)
+            except _BodyValidationSent:
+                return
+            except media_processor.MediaError as me:
+                self._send_json({"ok": False, "error": str(me), "code": me.code}, me.status_code)
             except Exception as e:
                 self._send_json({"ok": False, "error": str(e)}, 500)
         elif parsed.path == "/api/file/inspect":
-            content_length = int(self.headers.get("Content-Length", 0))
-            post_data = self.rfile.read(content_length)
             try:
-                data = json.loads(post_data.decode("utf-8")) if post_data else {}
+                data = self._read_json_body(max_bytes=64 * 1024 * 1024)
                 fpath = str(data.get("path") or "/file.bin").strip()
                 source = str(data.get("source") or "space").strip().lower()
                 raw_b64 = str(data.get("bytes_b64") or "").strip()
@@ -6189,6 +7740,8 @@ class MeshGatewayHandler(BaseHTTPRequestHandler):
                     rec = sp.read_file(fpath, as_text=False)
                     raw_bytes = base64.b64decode(rec.get("content_b64") or "")
                 self._send_json(inspect_binary_file(raw_bytes, fpath), 200)
+            except _BodyValidationSent:
+                return
             except FileNotFoundError as fe:
                 self._send_json({"ok": False, "error": str(fe)}, 404)
             except drive_mirror.MirrorAccessError as me:
@@ -6267,10 +7820,8 @@ class MeshGatewayHandler(BaseHTTPRequestHandler):
             except Exception as e:
                 self._send_json({"ok": False, "error": str(e)}, 500)
         elif parsed.path == "/api/space/file":
-            content_length = int(self.headers.get("Content-Length", 0))
-            post_data = self.rfile.read(content_length)
             try:
-                data = json.loads(post_data.decode("utf-8")) if post_data else {}
+                data = self._read_json_body(max_bytes=64 * 1024 * 1024)
                 scope = data.get("scope", "user")
                 owner_id = data.get("owner_id") or data.get("peer_id") or data.get("topic_id") or "default_user"
                 updated_by = data.get("updated_by", "user")
@@ -6287,6 +7838,7 @@ class MeshGatewayHandler(BaseHTTPRequestHandler):
                 target = data.get("target")
                 replacement = data.get("replacement")
                 is_b64 = bool(data.get("is_base64", False))
+                req_mime = data.get("mime_type")
 
                 sm = _get_space_manager()
                 sp = sm.get_or_create_space(scope, owner_id)
@@ -6295,8 +7847,12 @@ class MeshGatewayHandler(BaseHTTPRequestHandler):
                 elif action == "patch":
                     out = sp.patch_file(path, target or "", replacement or "", updated_by=updated_by)
                 else:
-                    out = sp.write_file(path, content, updated_by=updated_by, is_base64=is_b64)
+                    out = sp.write_file(
+                        path, content, mime_type=req_mime, updated_by=updated_by, is_base64=is_b64
+                    )
                 self._send_json(out, 200)
+            except _BodyValidationSent:
+                return
             except Exception as e:
                 self._send_json({"error": str(e)}, 500)
         elif parsed.path.startswith("/api/space/notes"):
@@ -6372,7 +7928,7 @@ class MeshGatewayHandler(BaseHTTPRequestHandler):
 
                 data = json.loads(post_data.decode("utf-8")) if post_data else {}
                 cmd = (data.get("command") or data.get("cmd") or "actions").strip()
-                out = handle_actions_command(cmd)
+                out = handle_actions_command(cmd, config_dir=_resolve_sgl_config_dir())
                 self._send_json(out, 200 if out.get("status") != "error" else 400)
             except Exception as e:
                 self._send_json({"status": "error", "error": str(e), "output": f"Error: {e}", "lines": [f"Error: {e}"]}, 500)
@@ -6435,7 +7991,7 @@ class MeshGatewayHandler(BaseHTTPRequestHandler):
                         self._send_json({"status": "error", "error": "Missing 'seq' or 'id'"}, 400)
                         return
                     cmd = f"{action} {target}"
-                out = handle_actions_command(cmd)
+                out = handle_actions_command(cmd, config_dir=_resolve_sgl_config_dir())
                 self._send_json(out, 200 if out.get("status") != "error" else 400)
             except (ValueError, UnicodeDecodeError, json.JSONDecodeError) as ve:
                 self._send_json({"status": "error", "error": str(ve)}, 400)
@@ -6556,6 +8112,8 @@ class MeshGatewayHandler(BaseHTTPRequestHandler):
         elif parsed.path == "/api/spaces/backup":
             try:
                 data = self._read_json_body()
+            except _BodyValidationSent:
+                return
             except Exception:
                 data = {}
             only_dirty = bool((data or {}).get("only_dirty", False))
@@ -6568,6 +8126,8 @@ class MeshGatewayHandler(BaseHTTPRequestHandler):
         elif parsed.path == "/api/spaces/hydrate":
             try:
                 data = self._read_json_body()
+            except _BodyValidationSent:
+                return
             except Exception:
                 data = {}
             overwrite = bool((data or {}).get("overwrite_existing", False))
@@ -6671,10 +8231,8 @@ class MeshGatewayHandler(BaseHTTPRequestHandler):
             except Exception as e:
                 self._send_json({"error": str(e)}, 500)
         elif parsed.path == "/api/space/import":
-            content_length = int(self.headers.get("Content-Length", 0))
-            post_data = self.rfile.read(content_length)
             try:
-                data = json.loads(post_data.decode("utf-8")) if post_data else {}
+                data = self._read_json_body(max_bytes=64 * 1024 * 1024)
                 scope = data.get("scope", "user")
                 owner_id = data.get("owner_id") or data.get("peer_id") or "default_user"
                 space_b64 = data.get("data") or data.get("space_b64") or ""
@@ -6682,6 +8240,8 @@ class MeshGatewayHandler(BaseHTTPRequestHandler):
                 sm = _get_space_manager()
                 out = sm.import_space(scope, owner_id, space_b64)
                 self._send_json(out, 200)
+            except _BodyValidationSent:
+                return
             except Exception as e:
                 self._send_json({"error": str(e)}, 500)
         elif parsed.path == "/api/artcraft/open":
@@ -6804,6 +8364,8 @@ class MeshGatewayHandler(BaseHTTPRequestHandler):
                 data = self._read_json_body()
                 code, res = _node_studio_generate(data, dict(self.headers))
                 self._send_json(res, code)
+            except _BodyValidationSent:
+                return
             except ValueError as ve:
                 self._send_json({"ok": False, "error": str(ve)}, 400)
             except Exception as e:
@@ -6813,6 +8375,8 @@ class MeshGatewayHandler(BaseHTTPRequestHandler):
                 data = self._read_json_body()
                 code, res = _node_studio_filter(data)
                 self._send_json(res, code)
+            except _BodyValidationSent:
+                return
             except ValueError as ve:
                 self._send_json({"ok": False, "error": str(ve)}, 400)
             except Exception as e:
@@ -6822,15 +8386,19 @@ class MeshGatewayHandler(BaseHTTPRequestHandler):
                 data = self._read_json_body()
                 code, res = _node_graph_save(data)
                 self._send_json(res, code)
+            except _BodyValidationSent:
+                return
             except ValueError as ve:
                 self._send_json({"ok": False, "error": str(ve)}, 400)
             except Exception as e:
                 self._send_json({"ok": False, "error": str(e)}, 500)
         elif parsed.path == "/api/atlas/assets/upload":
             try:
-                data = self._read_json_body()
+                data = self._read_json_body(max_bytes=64 * 1024 * 1024)
                 code, res = _atlas_upload_asset(data, ai_router=router)
                 self._send_json(res, code)
+            except _BodyValidationSent:
+                return
             except ValueError as ve:
                 self._send_json({"ok": False, "error": str(ve)}, 400)
             except Exception as e:
@@ -6840,6 +8408,8 @@ class MeshGatewayHandler(BaseHTTPRequestHandler):
                 data = self._read_json_body()
                 code, res = _atlas_run_task(data, headers=dict(self.headers), ai_router=router)
                 self._send_json(res, code)
+            except _BodyValidationSent:
+                return
             except ValueError as ve:
                 self._send_json({"ok": False, "error": str(ve)}, 400)
             except Exception as e:
@@ -6850,6 +8420,8 @@ class MeshGatewayHandler(BaseHTTPRequestHandler):
                 op_id = (data.get("operation_id") or data.get("id") or data.get("op_id") or "").strip()
                 code, res = _atlas_operation_status(op_id, ai_router=router)
                 self._send_json(res, code)
+            except _BodyValidationSent:
+                return
             except ValueError as ve:
                 self._send_json({"ok": False, "error": str(ve)}, 400)
             except Exception as e:
@@ -6859,6 +8431,8 @@ class MeshGatewayHandler(BaseHTTPRequestHandler):
                 data = self._read_json_body()
                 code, res = _atlas_download_operation(data, ai_router=router)
                 self._send_json(res, code)
+            except _BodyValidationSent:
+                return
             except ValueError as ve:
                 self._send_json({"ok": False, "error": str(ve)}, 400)
             except Exception as e:
@@ -6868,6 +8442,8 @@ class MeshGatewayHandler(BaseHTTPRequestHandler):
                 data = self._read_json_body()
                 code, res = _audio_generate_and_save(data, headers=dict(self.headers), ai_router=router)
                 self._send_json(res, code)
+            except _BodyValidationSent:
+                return
             except ValueError as ve:
                 self._send_json({"ok": False, "error": str(ve)}, 400)
             except Exception as e:
@@ -6877,6 +8453,8 @@ class MeshGatewayHandler(BaseHTTPRequestHandler):
                 data = self._read_json_body()
                 code, res = _omni_route(data, headers=dict(self.headers), ai_router=router)
                 self._send_json(res, code)
+            except _BodyValidationSent:
+                return
             except ValueError as ve:
                 self._send_json({"ok": False, "error": str(ve)}, 400)
             except Exception as e:
@@ -7154,35 +8732,39 @@ class MeshGatewayHandler(BaseHTTPRequestHandler):
                 self.end_headers()
                 return
 
-            range_header = self.headers.get("Range")
+            range_header = self.headers.get("Range") or ""
             chunk_size = 65536
-            if range_header:
-                m = re.match(r"bytes=(\d+)-(\d*)", range_header)
-                if m:
-                    start = int(m.group(1))
-                    end = int(m.group(2)) if m.group(2) else file_size - 1
-                    end = min(end, file_size - 1)
-                    length = max(0, end - start + 1)
-                    self.send_response(206)
-                    self.send_header("Content-Type", "video/mp4")
-                    self.send_header("Accept-Ranges", "bytes")
-                    self.send_header("Content-Range", f"bytes {start}-{end}/{file_size}")
-                    self.send_header("Content-Length", str(length))
-                    self.send_header("ETag", etag)
-                    self.send_header("Cache-Control", "public, max-age=86400, immutable")
-                    self.send_header("Access-Control-Allow-Origin", "*")
-                    self.end_headers()
-                    if getattr(self, "command", "GET") != "HEAD" and length > 0:
-                        with open(file_path, "rb") as f:
-                            f.seek(start)
-                            remaining = length
-                            while remaining > 0:
-                                buf = f.read(min(chunk_size, remaining))
-                                if not buf:
-                                    break
-                                self.wfile.write(buf)
-                                remaining -= len(buf)
-                    return
+            range_kind, start, end = _parse_http_byte_range(range_header, file_size)
+            if range_kind == "unsatisfiable":
+                self.send_response(416, "Range Not Satisfiable")
+                self.send_header("Content-Range", f"bytes */{file_size}")
+                self.send_header("Content-Length", "0")
+                self.send_header("Accept-Ranges", "bytes")
+                self.send_header("Access-Control-Allow-Origin", "*")
+                self.end_headers()
+                return
+            if range_kind == "ok":
+                length = max(0, end - start + 1)
+                self.send_response(206, "Partial Content")
+                self.send_header("Content-Type", "video/mp4")
+                self.send_header("Accept-Ranges", "bytes")
+                self.send_header("Content-Range", f"bytes {start}-{end}/{file_size}")
+                self.send_header("Content-Length", str(length))
+                self.send_header("ETag", etag)
+                self.send_header("Cache-Control", "public, max-age=86400, immutable")
+                self.send_header("Access-Control-Allow-Origin", "*")
+                self.end_headers()
+                if getattr(self, "command", "GET") != "HEAD" and length > 0:
+                    with open(file_path, "rb") as f:
+                        f.seek(start)
+                        remaining = length
+                        while remaining > 0:
+                            buf = f.read(min(chunk_size, remaining))
+                            if not buf:
+                                break
+                            self.wfile.write(buf)
+                            remaining -= len(buf)
+                return
 
             self.send_response(200)
             self.send_header("Content-Type", "video/mp4")
@@ -7227,7 +8809,7 @@ class MeshGatewayHandler(BaseHTTPRequestHandler):
             try:
                 from iot_federated_agent_memory.tincan_actions import handle_actions_command
 
-                out = handle_actions_command("actions")
+                out = handle_actions_command("actions", config_dir=_resolve_sgl_config_dir())
                 self._send_json(out, 200 if out.get("status") != "error" else 500)
             except Exception as e:
                 self._send_json({"status": "error", "error": str(e), "actions": []}, 500)
@@ -7613,6 +9195,8 @@ class MeshGatewayHandler(BaseHTTPRequestHandler):
             else:
                 self._send_json({"signed_in": True, "peer_id": account["peer_id"],
                                  "username": account.get("username"),
+                                 "email": account.get("email"),
+                                 "has_passkey": passkey_auth.has_passkey(account["peer_id"]),
                                  "token_balance": account.get("token_balance"),
                                  "credit_balance_usd": account.get("credit_balance_usd")}, 200)
         elif parsed.path == "/api/mesh/arena/models":
@@ -7844,8 +9428,14 @@ class MeshGatewayHandler(BaseHTTPRequestHandler):
             self.end_headers()
             if self.command != "HEAD":
                 self.wfile.write(html_bytes)
-        elif parsed.path.startswith("/api/skills/"):
+        elif parsed.path in ("/api/skills", "/api/skills/") or parsed.path.startswith("/api/skills/"):
             self._handle_skills_get(parsed)
+        elif parsed.path == "/api/sgl/graphs":
+            self._handle_sgl_graphs_get()
+        elif parsed.path == "/api/media/capabilities":
+            self._handle_media_capabilities_get()
+        elif parsed.path == "/api/media/preview":
+            self._handle_media_preview_get(parsed)
         elif parsed.path == "/api/space/notes":
             query = parse_qs(parsed.query)
             scope, owner_id = self._resolve_space_query(query)
@@ -7887,6 +9477,18 @@ class MeshGatewayHandler(BaseHTTPRequestHandler):
                     raw_bytes = base64.b64decode(rec.get("content_b64") or "")
                     total_len = len(raw_bytes)
                     ctype = guess_mime_type(path, rec.get("mime_type") or "")
+                    sha_hex = rec.get("sha256") or hashlib.sha256(raw_bytes).hexdigest()
+                    etag = f'"{sha_hex[:16]}"'
+                    is_svg = "image/svg+xml" in ctype.lower()
+                    if etag_matches(self.headers.get("If-None-Match"), etag):
+                        self.send_response(304, "Not Modified")
+                        self.send_header("ETag", etag)
+                        self.send_header("Accept-Ranges", "bytes")
+                        self.send_header("Cache-Control", "no-store")
+                        self.send_header("Access-Control-Allow-Origin", "*")
+                        self.send_header("Content-Length", "0")
+                        self.end_headers()
+                        return
                     range_hdr = self.headers.get("Range") or ""
                     range_kind, range_start, range_end = _parse_http_byte_range(range_hdr, total_len)
                     if range_kind == "unsatisfiable":
@@ -7905,8 +9507,12 @@ class MeshGatewayHandler(BaseHTTPRequestHandler):
                         self.send_header("Content-Range", f"bytes {range_start}-{range_end}/{total_len}")
                         self.send_header("Content-Length", str(len(chunk)))
                         self.send_header("Accept-Ranges", "bytes")
+                        self.send_header("ETag", etag)
+                        self.send_header("X-Content-Type-Options", "nosniff")
+                        if is_svg:
+                            self.send_header("Content-Security-Policy", "sandbox")
                         self.send_header("Access-Control-Allow-Origin", "*")
-                        self.send_header("Access-Control-Expose-Headers", "Accept-Ranges, Content-Range, Content-Length")
+                        self.send_header("Access-Control-Expose-Headers", "Accept-Ranges, Content-Range, Content-Length, ETag")
                         self.send_header("Cache-Control", "no-store")
                         self.end_headers()
                         if getattr(self, "command", "GET") != "HEAD":
@@ -7916,8 +9522,12 @@ class MeshGatewayHandler(BaseHTTPRequestHandler):
                     self.send_header("Content-Type", ctype)
                     self.send_header("Content-Length", str(total_len))
                     self.send_header("Accept-Ranges", "bytes")
+                    self.send_header("ETag", etag)
+                    self.send_header("X-Content-Type-Options", "nosniff")
+                    if is_svg:
+                        self.send_header("Content-Security-Policy", "sandbox")
                     self.send_header("Access-Control-Allow-Origin", "*")
-                    self.send_header("Access-Control-Expose-Headers", "Accept-Ranges, Content-Range, Content-Length")
+                    self.send_header("Access-Control-Expose-Headers", "Accept-Ranges, Content-Range, Content-Length, ETag")
                     self.send_header("Cache-Control", "no-store")
                     self.end_headers()
                     if getattr(self, "command", "GET") != "HEAD":
@@ -8306,6 +9916,10 @@ def _nodes_gateway(modality: str = "image"):
 @app.get("/api/nodes/health")
 def _nodes_health():
     return _node_studio_health()
+
+@app.get("/api/media/capabilities")
+def _media_capabilities():
+    return {"ok": True, **media_processor.probe_capabilities()}
 
 @app.get("/api/health")
 def _api_health():

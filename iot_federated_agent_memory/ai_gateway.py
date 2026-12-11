@@ -3129,12 +3129,55 @@ class DynamicAIGatewayRouter:
 
         return None, "image/png", ".png", " ".join(caption_parts).strip()
 
+    @staticmethod
+    def _normalize_image_resolution(
+        resolution: Optional[str],
+        *,
+        target: str = "nanogpt",
+        model: Optional[str] = None,
+    ) -> Optional[str]:
+        if resolution is None:
+            return None
+        raw = str(resolution).strip()
+        if not raw:
+            return None
+        low = raw.lower()
+        if target == "openrouter":
+            if low in ("512", "0.5k"):
+                return "512"
+            if low in ("1k", "1024", "1024x1024"):
+                return "1K"
+            if low in ("2k", "2048", "2048x2048"):
+                return "2K"
+            if low in ("4k", "4096", "4096x4096"):
+                return "4K"
+            return raw.upper() if low.endswith("k") else raw
+        if low in ("512", "0.5k"):
+            return "1k"
+        if low in ("1k", "2k", "4k"):
+            mapped = low
+        elif low in ("1024", "1024x1024"):
+            mapped = "1k"
+        elif low in ("2048", "2048x2048"):
+            mapped = "2k"
+        elif low in ("4096", "4096x4096"):
+            mapped = "4k"
+        else:
+            mapped = raw
+        m_low = (model or "").lower()
+        if "nano-banana-2.1" in m_low and mapped == "4k":
+            return "2k"
+        if "lite" in m_low and mapped in ("2k", "4k"):
+            return "1k"
+        return mapped
+
     def dispatch_image_generation(
         self,
         prompt: str,
         *,
         model: Optional[str] = None,
         aspect_ratio: Optional[str] = None,
+        resolution: Optional[str] = None,
         gateway: Optional[str] = None,
         timeout: float = 60.0,
     ) -> Dict[str, Any]:
@@ -3165,8 +3208,16 @@ class DynamicAIGatewayRouter:
                     "modalities": ["image", "text"],
                     "messages": [{"role": "user", "content": clean_prompt}],
                 }
+                image_cfg: Dict[str, Any] = {}
                 if aspect_ratio:
-                    payload["image_config"] = {"aspect_ratio": aspect_ratio}
+                    image_cfg["aspect_ratio"] = aspect_ratio
+                norm_or_res = self._normalize_image_resolution(
+                    resolution, target="openrouter", model=candidate
+                )
+                if norm_or_res:
+                    image_cfg["image_size"] = norm_or_res
+                if image_cfg:
+                    payload["image_config"] = image_cfg
                 req = urllib.request.Request(
                     self.OPENROUTER_ENDPOINT,
                     data=json.dumps(payload).encode("utf-8"),
@@ -3233,6 +3284,13 @@ class DynamicAIGatewayRouter:
                     "n": 1,
                     "response_format": "b64_json",
                 }
+                if aspect_ratio:
+                    payload["aspect_ratio"] = str(aspect_ratio).strip()
+                norm_ng_res = self._normalize_image_resolution(
+                    resolution, target="nanogpt", model=nano_model
+                )
+                if norm_ng_res:
+                    payload["resolution"] = norm_ng_res
                 req = urllib.request.Request(
                     self.NANOGPT_IMAGE_ENDPOINT,
                     data=json.dumps(payload).encode("utf-8"),

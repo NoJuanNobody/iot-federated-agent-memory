@@ -1678,3 +1678,44 @@ def test_tier5_direct_mode_empty_peer_prompts_preserves_draft_and_blocks_broadca
     assert out["draftAfterSend"] == ""
 
 
+def test_talk_ink_canvas_dpr_scaling_js():
+    out = _run_node(
+        _build_talk_harness(
+            """
+            const transforms = [];
+            const origGetCtx = __elems.talkInkCanvas.getContext;
+            __elems.talkInkCanvas.getContext = () => {
+              const base = origGetCtx();
+              base.setTransform = (a, b, c, d, e, f) => {
+                transforms.push([a, b, c, d, e, f]);
+              };
+              return base;
+            };
+            window.devicePixelRatio = 2;
+            _talkDrawInkFrame();
+            const w2 = __elems.talkInkCanvas.width;
+            const h2 = __elems.talkInkCanvas.height;
+            const tf2 = transforms[transforms.length - 1];
+
+            // Verify DPR > 2 is clamped to 2
+            window.devicePixelRatio = 3;
+            _talkDrawInkFrame();
+            const w3 = __elems.talkInkCanvas.width;
+            const h3 = __elems.talkInkCanvas.height;
+            const tf3 = transforms[transforms.length - 1];
+
+            const lastClear = __canvasOps.filter((o) => o.op === 'clearRect').pop();
+            console.log(JSON.stringify({ w2, h2, tf2, w3, h3, tf3, lastClear }));
+            """
+        )
+    )
+    assert out["w2"] == 1600
+    assert out["h2"] == 800
+    assert out["tf2"] == [2, 0, 0, 2, 0, 0]
+    assert out["w3"] == 1600
+    assert out["h3"] == 800
+    assert out["tf3"] == [2, 0, 0, 2, 0, 0]
+    assert out["lastClear"] == {"op": "clearRect", "w": 800, "h": 400}
+
+
+

@@ -13,8 +13,10 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-# Needed by server.py for passkey (WebAuthn) sign-in.
-server = ["webauthn>=2.2,<4", "cryptography"]
+# Needed by server.py for passkey (WebAuthn) sign-in and media processing.
+server = ["webauthn>=2.2,<4", "cryptography", "pillow>=10.4.0"]
+# Optional raster media processing backend.
+media = ["pillow>=10.4.0"]
 # Decentralized LAN mDNS discovery (AI-237).
 p2p = ["zeroconf>=0.131.0"]
 # Off-grid disaster mesh (mDNS + Reticulum Network Stack, AI-236).

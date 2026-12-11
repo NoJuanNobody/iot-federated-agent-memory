@@ -185,3 +185,40 @@ def test_ui_has_drive_mirror_and_split():
         assert token in H, token
     # The old hard-coded fake "places" are gone.
     assert "navigateFinderPath('/media/videos')" not in H
+
+
+def test_drive_raw_rfc7233_ranges_and_etag(live_server, fake_home):
+    url = f"{live_server}/api/drive/raw?path=/Documents/notes.txt"
+    status, headers, body = _get(url)
+    assert status == 200
+    assert body == b"hello"
+    assert headers.get("Accept-Ranges") == "bytes"
+    etag = headers.get("ETag")
+    assert etag
+
+    # 304 Not Modified
+    req_304 = urllib.request.Request(url, headers={"If-None-Match": etag})
+    with pytest.raises(urllib.error.HTTPError) as ei_304:
+        urllib.request.urlopen(req_304, timeout=10)
+    assert ei_304.value.code == 304
+
+    # 206 slice range
+    req_206 = urllib.request.Request(url, headers={"Range": "bytes=1-3"})
+    with urllib.request.urlopen(req_206, timeout=10) as r:
+        assert r.status == 206
+        assert r.headers.get("Content-Range") == "bytes 1-3/5"
+        assert r.read() == b"ell"
+
+    # 206 suffix range
+    req_suf = urllib.request.Request(url, headers={"Range": "bytes=-2"})
+    with urllib.request.urlopen(req_suf, timeout=10) as r:
+        assert r.status == 206
+        assert r.headers.get("Content-Range") == "bytes 3-4/5"
+        assert r.read() == b"lo"
+
+    # 416 Range Not Satisfiable
+    req_416 = urllib.request.Request(url, headers={"Range": "bytes=50-60"})
+    with pytest.raises(urllib.error.HTTPError) as ei_416:
+        urllib.request.urlopen(req_416, timeout=10)
+    assert ei_416.value.code == 416
+    assert ei_416.value.headers.get("Content-Range") == "bytes */5"

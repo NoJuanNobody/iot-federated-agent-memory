@@ -4,7 +4,7 @@ Exports ``render_workstation_window_html() -> str`` for ``#win-workstation``,
 combining multi-gateway AI routing (NanoGPT TEE Private, NanoGPT Heretic,
 OpenRouter), Hyper3D Rodin 3D GLB generation + lazy ``<model-viewer>`` with
 isometric SVG wireframe fallback, Space Notes TEE Audit & Diff (propose /
-commit / revert), Arena side-by-side benchmarking, and live telemetry/handoff.
+commit / revert), inline @-mention Arena duels, and live telemetry/handoff.
 
 All styling is scoped under ``#win-workstation`` using the Aeonik Celadon & Ink
 palette (``#ecf1e6``, ``#f4f8f0``, ``#ffffff``, ``#111111``, ``#107a47``,
@@ -18,6 +18,8 @@ import json
 import re as _re
 from typing import Any, Dict, List, Tuple
 
+from .arena_mentions import render_arena_mentions_js
+
 # (key, label, badge_text, badge_kind, privacy_mode_label)
 GATEWAY_DEFS: Tuple[Tuple[str, str, str, str, str], ...] = (
     ("atlas", "Atlas v2", "SPATIAL", "attested", "World Labs Atlas v2"),
@@ -28,10 +30,9 @@ GATEWAY_DEFS: Tuple[Tuple[str, str, str, str, str], ...] = (
 
 # (key, label, default_target_hint)
 MODE_DEFS: Tuple[Tuple[str, str, str], ...] = (
-    ("atlas", "Atlas World & Splat", "/worlds/torii_3e78434c/refinedSplats_2M.spz"),
+    ("atlas", "Atlas World & Splat", "/worlds/"),
     ("3d", "3D Rodin Stage", "/models3d/studio_mesh.glb"),
     ("audit", "TEE Audit & Diff", "/notes/tee_audit.patch"),
-    ("arena", "Arena Benchmark", "/notes/arena_benchmark.md"),
 )
 
 # (task_id, label, price_usd)
@@ -214,27 +215,6 @@ def _render_atlas_task_tiers() -> str:
             f"{_html.escape(label)} ${p_str}</button>"
         )
     return "".join(parts)
-
-
-def _render_arena_column(side: str, subtitle: str, default_model: str, default_name: str) -> str:
-    return f"""
-                <div class="ws-arena-col" data-ws-arena-side="{side}" id="wsArenaCol{side}">
-                  <div class="ws-arena-col-head">
-                    <div class="ws-arena-col-title">
-                      <span class="ws-arena-tag">Model {side}</span>
-                      <span class="ws-muted-xs">{_html.escape(subtitle)}</span>
-                    </div>
-                    <span id="wsArenaLabel{side}" class="ws-mono-xs ws-truncate">{_html.escape(default_model)}</span>
-                  </div>
-                  <div id="wsArenaOut{side}" class="ws-arena-out" aria-live="polite">Ready to benchmark {_html.escape(default_name)}. Enter a prompt in Directive and click Dispatch Run or Run Benchmark.</div>
-                  <div class="ws-arena-col-foot">
-                    <span id="wsArenaMeta{side}" class="ws-mono-xs ws-muted">-- tok · -- ms · $0.0000</span>
-                    <button id="wsArenaVote{side}" type="button" class="ws-btn ws-btn--sm" data-ws-vote="{side}">
-                      <span>Vote Model {side}</span>
-                      <span id="wsArenaXp{side}" class="ws-xp-badge">+150 XP</span>
-                    </button>
-                  </div>
-                </div>"""
 
 
 def _workstation_css() -> str:
@@ -620,6 +600,51 @@ def _workstation_css() -> str:
           font-size: 10px;
           cursor: pointer;
         }
+        #win-workstation .ws-ctx-row-main {
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+          min-width: 0;
+          flex: 1 1 auto;
+        }
+        #win-workstation .ws-ctx-thumb {
+          width: 24px;
+          height: 24px;
+          object-fit: cover;
+          border-radius: 4px;
+          border: var(--ws-hair-soft);
+          background: var(--ws-card);
+          flex: 0 0 auto;
+        }
+        #win-workstation .ws-dropzone {
+          position: relative;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 6px;
+          padding: 6px 8px;
+          border: 1px dashed rgba(17, 17, 17, 0.42);
+          border-radius: 8px;
+          background: var(--ws-card);
+          color: var(--ws-ink);
+          cursor: pointer;
+          transition: border-color 120ms ease, background 120ms ease;
+        }
+        #win-workstation .ws-dropzone:hover {
+          border-color: var(--ws-ink);
+        }
+        #win-workstation .ws-dropzone.is-dragover {
+          border-color: var(--ws-pos);
+          background: var(--ws-pos-bg);
+        }
+        #win-workstation .ws-file-input-hidden {
+          position: absolute;
+          width: 1px;
+          height: 1px;
+          opacity: 0;
+          overflow: hidden;
+          pointer-events: none;
+        }
         #win-workstation .ws-ctx-row:last-child { border-bottom: 0; }
         #win-workstation .ws-ctx-row:hover { background: var(--ws-card); }
         #win-workstation .ws-ctx-row.is-cursor:not(.is-selected) {
@@ -680,7 +705,7 @@ def _workstation_css() -> str:
           position: relative;
           flex: 1 1 auto;
           min-height: 200px;
-          resize: none;
+          resize: vertical;
           background: var(--ws-paper);
           background-image:
             linear-gradient(to right, rgba(17, 17, 17, 0.05) 1px, transparent 1px),
@@ -693,153 +718,6 @@ def _workstation_css() -> str:
           flex-direction: column;
           align-items: center;
           justify-content: center;
-        }
-        /* Interactive Aeonik Celadon media/stage resize handles (nwse-resize + ew-resize + ns-resize) */
-        #win-workstation .ws-media-resizable {
-          position: relative;
-          max-width: 100%;
-          box-sizing: border-box;
-        }
-        #win-workstation .ws-media-resizable.is-media-resizing {
-          user-select: none;
-          -webkit-user-select: none;
-          outline: 1.5px solid var(--ws-ink);
-          outline-offset: -1px;
-        }
-        #win-workstation .ws-media-preview-box {
-          position: relative;
-          width: 100%;
-          min-width: 220px;
-          min-height: 160px;
-          height: 210px;
-          max-width: 100%;
-          background: var(--ws-paper);
-          border: var(--ws-hair);
-          border-radius: 10px;
-          overflow: hidden;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          padding-bottom: 24px;
-        }
-        #win-workstation .ws-media-preview-box img,
-        #win-workstation .ws-media-preview-box video {
-          width: 100%;
-          height: 100%;
-          object-fit: contain;
-          display: block;
-        }
-        #win-workstation .ws-media-preview-box.is-media-resizing img,
-        #win-workstation .ws-media-preview-box.is-media-resizing video {
-          pointer-events: none;
-        }
-        #win-workstation .ws-media-resize-handle {
-          position: absolute;
-          z-index: 12;
-          touch-action: none;
-          user-select: none;
-          -webkit-user-select: none;
-          transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
-        }
-        #win-workstation .ws-media-resize-handle--e {
-          top: 10px;
-          bottom: 24px;
-          right: 0;
-          width: 9px;
-          cursor: ew-resize;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-        }
-        #win-workstation .ws-media-resize-handle--e::after {
-          content: "";
-          width: 3px;
-          height: 28px;
-          border-radius: 9999px;
-          background: rgba(17, 17, 17, 0.28);
-          transition: background 120ms ease, height 120ms ease;
-        }
-        #win-workstation .ws-media-resize-handle--s {
-          left: 10px;
-          right: 24px;
-          bottom: 0;
-          height: 9px;
-          cursor: ns-resize;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-        }
-        #win-workstation .ws-media-resize-handle--s::after {
-          content: "";
-          width: 36px;
-          height: 3px;
-          border-radius: 9999px;
-          background: rgba(17, 17, 17, 0.28);
-          transition: background 120ms ease, width 120ms ease;
-        }
-        #win-workstation .ws-media-resize-handle--se {
-          right: 3px;
-          bottom: 3px;
-          width: 20px;
-          height: 20px;
-          cursor: nwse-resize;
-          background: var(--ws-paper);
-          color: var(--ws-ink);
-          border: 1px solid #111111;
-          border-radius: 6px 2px 8px 2px;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-        }
-        #win-workstation .ws-media-resize-handle--e:hover::after,
-        #win-workstation .ws-media-resize-handle--e.is-dragging::after {
-          background: var(--ws-ink);
-          height: 40px;
-        }
-        #win-workstation .ws-media-resize-handle--s:hover::after,
-        #win-workstation .ws-media-resize-handle--s.is-dragging::after {
-          background: var(--ws-ink);
-          width: 52px;
-        }
-        #win-workstation .ws-media-resize-handle--se:hover,
-        #win-workstation .ws-media-resize-handle--se.is-dragging {
-          background: var(--ws-ink);
-          color: var(--ws-bg);
-          border-color: var(--ws-ink);
-        }
-        #win-workstation .ws-media-resize-handle:focus-visible {
-          outline: 2px solid var(--ws-ink);
-          outline-offset: 1px;
-        }
-        #win-workstation .ws-media-dim-pill {
-          position: absolute;
-          right: 28px;
-          bottom: 4px;
-          z-index: 11;
-          display: inline-flex;
-          align-items: center;
-          gap: 4px;
-          padding: 1px 8px;
-          border: 1px solid #111111;
-          border-radius: 9999px;
-          background: var(--ws-paper);
-          color: var(--ws-ink);
-          font-family: "JetBrains Mono", var(--ws-mono);
-          font-size: 10px;
-          font-weight: 600;
-          font-variant-numeric: tabular-nums;
-          line-height: 1.4;
-          cursor: pointer;
-          user-select: none;
-          -webkit-user-select: none;
-          opacity: 0.9;
-          transition: background 120ms ease, color 120ms ease, opacity 120ms ease;
-        }
-        #win-workstation .ws-media-dim-pill:hover,
-        #win-workstation .ws-media-dim-pill.is-active {
-          background: var(--ws-ink);
-          color: var(--ws-bg);
-          opacity: 1;
         }
         #win-workstation #wsModelViewerStage {
           position: absolute;
@@ -880,7 +758,7 @@ def _workstation_css() -> str:
         #win-workstation .ws-atlas-viewport {
           align-items: stretch;
           justify-content: space-between;
-          padding: 10px 14px 28px 12px;
+          padding: 10px 12px;
           background: var(--ws-card);
           gap: 8px;
           min-height: 224px;
@@ -913,6 +791,27 @@ def _workstation_css() -> str:
           display: flex;
           flex-direction: column;
           gap: 2px;
+        }
+        #win-workstation .ws-atlas-empty {
+          border: 1px dashed rgba(17, 17, 17, 0.28);
+          border-radius: 10px;
+          background: var(--ws-paper);
+          color: var(--ws-muted);
+          padding: 18px 14px;
+          text-align: center;
+          font-family: var(--ws-mono);
+          font-size: 11px;
+          line-height: 1.45;
+        }
+        #win-workstation .ws-atlas-empty.is-error {
+          border-color: var(--ws-danger);
+          background: var(--ws-danger-bg);
+          color: var(--ws-danger);
+          font-weight: 600;
+        }
+        #win-workstation #wsAtlasStatusNote.is-error {
+          color: var(--ws-danger);
+          font-weight: 600;
         }
         #win-workstation .ws-slash-hint-box {
           background: var(--ws-card);
@@ -964,6 +863,156 @@ def _workstation_css() -> str:
           font-size: 10.5px;
         }
 
+        /* Shared Media Stage & Transform Bar */
+        #win-workstation .ws-media-stage {
+          background: var(--ws-paper);
+          border: var(--ws-hair);
+          border-radius: 12px;
+          padding: 9px 10px;
+          display: flex;
+          flex-direction: column;
+          gap: 8px;
+          flex: 0 0 auto;
+          min-width: 0;
+        }
+        #win-workstation .ws-media-viewport {
+          position: relative;
+          min-height: 170px;
+          max-height: 340px;
+          border: var(--ws-hair-soft);
+          border-radius: 10px;
+          background: var(--ws-card);
+          background-image:
+            linear-gradient(to right, rgba(17, 17, 17, 0.04) 1px, transparent 1px),
+            linear-gradient(to bottom, rgba(17, 17, 17, 0.04) 1px, transparent 1px);
+          background-size: 20px 20px;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          overflow: hidden;
+          padding: 8px;
+        }
+        #win-workstation .ws-media-frame {
+          position: relative;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          max-width: 100%;
+          max-height: 310px;
+        }
+        #win-workstation #wsMediaImg {
+          display: block;
+          max-width: 100%;
+          max-height: 300px;
+          object-fit: contain;
+          border-radius: 6px;
+          user-select: none;
+        }
+        #win-workstation #wsMediaVideo {
+          display: block;
+          width: 100%;
+          max-height: 300px;
+          border-radius: 6px;
+          background: #000000;
+          object-fit: contain;
+        }
+        #win-workstation .ws-audio-stage {
+          width: 100%;
+          display: flex;
+          flex-direction: column;
+          gap: 6px;
+          align-items: stretch;
+          padding: 4px;
+        }
+        #win-workstation #wsMediaAudio {
+          width: 100%;
+          height: 36px;
+        }
+        #win-workstation #wsMediaWaveformCanvas {
+          width: 100%;
+          height: 68px;
+          display: block;
+          border: var(--ws-hair-soft);
+          border-radius: 8px;
+          background: var(--ws-paper);
+        }
+        #win-workstation #wsMediaModelViewer {
+          width: 100%;
+          height: 240px;
+          display: block;
+          border-radius: 8px;
+          background: var(--ws-paper);
+        }
+        #win-workstation #wsMediaMeshCanvas {
+          width: 100%;
+          height: 220px;
+          display: block;
+          border-radius: 8px;
+          border: var(--ws-hair-soft);
+          background: var(--ws-paper);
+        }
+        #win-workstation #wsCropOverlay {
+          position: absolute;
+          border: 1.5px solid #107a47;
+          box-shadow: 0 0 0 9999px rgba(17, 17, 17, 0.28);
+          box-sizing: border-box;
+          touch-action: none;
+          pointer-events: auto;
+          cursor: move;
+          z-index: 4;
+        }
+        #win-workstation .ws-crop-handle {
+          position: absolute;
+          width: 10px;
+          height: 10px;
+          background: #ffffff;
+          border: 1.5px solid #111111;
+          border-radius: 2px;
+          box-sizing: border-box;
+          touch-action: none;
+        }
+        #win-workstation .ws-transform-bar {
+          display: flex;
+          flex-direction: column;
+          gap: 6px;
+          padding: 8px 9px;
+          border: var(--ws-hair-soft);
+          border-radius: 10px;
+          background: var(--ws-card);
+          min-width: 0;
+        }
+        #win-workstation .ws-transform-row {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: 6px;
+        }
+        #win-workstation .ws-transform-field {
+          display: inline-flex;
+          align-items: center;
+          gap: 4px;
+          font-family: var(--ws-mono);
+          font-size: 10px;
+          color: var(--ws-ink);
+          white-space: nowrap;
+        }
+        #win-workstation .ws-input--num {
+          width: 66px;
+          padding: 3px 6px;
+          font-size: 10.5px;
+        }
+        #win-workstation .ws-select--compact {
+          width: auto;
+          min-width: 78px;
+          padding: 3px 6px;
+          font-size: 10.5px;
+        }
+        body.tc-dragging-window #win-workstation iframe,
+        body.tc-dragging-window #win-workstation model-viewer,
+        body.tc-dragging-window #win-workstation webview {
+          pointer-events: none !important;
+        }
+
         /* Diff & patch preview boxes */
         #win-workstation .ws-diff-box {
           background: var(--ws-paper);
@@ -1012,91 +1061,6 @@ def _workstation_css() -> str:
         }
         #win-workstation .ws-patch-frame.is-collapsed #wsPatchPreviewDiff {
           display: none;
-        }
-
-        /* Arena 2-column benchmark */
-        #win-workstation .ws-arena-bar {
-          display: grid;
-          grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto;
-          align-items: center;
-          gap: 6px;
-        }
-        #win-workstation .ws-arena-grid {
-          display: grid;
-          grid-template-columns: repeat(2, minmax(0, 1fr));
-          gap: 8px;
-          flex: 1 1 auto;
-          min-height: 0;
-        }
-        #win-workstation .ws-arena-col {
-          background: var(--ws-card);
-          border: var(--ws-hair);
-          border-radius: 12px;
-          padding: 8px;
-          display: flex;
-          flex-direction: column;
-          gap: 6px;
-          min-width: 0;
-        }
-        #win-workstation .ws-arena-col.is-winner {
-          box-shadow: inset 0 0 0 1px var(--ws-pos);
-          border-color: var(--ws-pos);
-        }
-        #win-workstation .ws-arena-col-head {
-          display: flex;
-          flex-direction: column;
-          gap: 2px;
-          border-bottom: var(--ws-hair-soft);
-          padding-bottom: 4px;
-        }
-        #win-workstation .ws-arena-col-title {
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          gap: 6px;
-        }
-        #win-workstation .ws-arena-tag {
-          font-size: 10px;
-          font-weight: 700;
-          text-transform: uppercase;
-          letter-spacing: 0.06em;
-        }
-        #win-workstation .ws-arena-out {
-          flex: 1 1 auto;
-          min-height: 120px;
-          max-height: 60vh;
-          resize: vertical;
-          overflow-y: auto;
-          background: var(--ws-paper);
-          border: var(--ws-hair-soft);
-          border-radius: 8px;
-          padding: 7px 8px;
-          font-family: var(--ws-mono);
-          font-size: 11px;
-          line-height: 1.48;
-          white-space: pre-wrap;
-          word-break: break-word;
-        }
-        #win-workstation .ws-arena-col-foot {
-          display: flex;
-          flex-direction: column;
-          gap: 5px;
-        }
-        #win-workstation .ws-xp-badge {
-          display: inline-flex;
-          align-items: center;
-          padding: 0 6px;
-          border-radius: 9999px;
-          border: 1px solid var(--ws-pos);
-          background: var(--ws-pos-bg);
-          color: var(--ws-pos);
-          font-family: var(--ws-mono);
-          font-size: 9px;
-          font-weight: 700;
-        }
-        #win-workstation .ws-btn:hover .ws-xp-badge {
-          background: var(--ws-paper);
-          color: var(--ws-pos);
         }
 
         /* Right pane stats, queue, trace, handoff */
@@ -1214,8 +1178,6 @@ def _workstation_css() -> str:
           #win-workstation .ws-pane { overflow-y: visible; }
           #win-workstation .ws-pane--left { border-right: 0; border-bottom: var(--ws-hair); }
           #win-workstation .ws-pane--right { border-left: 0; border-top: var(--ws-hair); }
-          #win-workstation .ws-arena-bar { grid-template-columns: 1fr; }
-          #win-workstation .ws-arena-grid { grid-template-columns: 1fr; }
         }
         @container wsbody (max-width: 920px) {
           #win-workstation .ws-body {
@@ -1231,8 +1193,41 @@ def _workstation_css() -> str:
           #win-workstation .ws-pane { overflow-y: visible; }
           #win-workstation .ws-pane--left { border-right: 0; border-bottom: var(--ws-hair); }
           #win-workstation .ws-pane--right { border-left: 0; border-top: var(--ws-hair); }
-          #win-workstation .ws-arena-bar { grid-template-columns: 1fr; }
-          #win-workstation .ws-arena-grid { grid-template-columns: 1fr; }
+          #win-workstation #wsMediaStage {
+            padding: 7px 8px;
+            gap: 6px;
+          }
+          #win-workstation #wsMediaStage .ws-media-viewport {
+            min-height: 150px;
+            max-height: 260px;
+          }
+          #win-workstation #wsTransformBar {
+            padding: 6px 8px;
+          }
+          #win-workstation #wsTransformBar .ws-transform-row {
+            gap: 5px;
+          }
+        }
+        @container wsbody (max-width: 680px) {
+          #win-workstation #wsMediaStage {
+            padding: 6px;
+          }
+          #win-workstation #wsMediaStage .ws-media-viewport {
+            min-height: 130px;
+            max-height: 210px;
+            padding: 4px;
+          }
+          #win-workstation #wsTransformBar .ws-transform-row {
+            flex-direction: column;
+            align-items: stretch;
+          }
+          #win-workstation #wsTransformBar .ws-transform-field {
+            justify-content: space-between;
+            width: 100%;
+          }
+          #win-workstation #wsTransformBar .ws-btn {
+            flex: 1 1 auto;
+          }
         }
 
         /* Dark Mode: Pure Monochrome Black & White (Artboards 05 & 06 · #win-workstation-dark & /3dstudio) */
@@ -1276,8 +1271,6 @@ def _workstation_css() -> str:
         body.tc-dark #win-workstation .ws-card--celadon,
         html[data-theme="dark"] #win-workstation .ws-model-card,
         body.tc-dark #win-workstation .ws-model-card,
-        html[data-theme="dark"] #win-workstation .ws-arena-col,
-        body.tc-dark #win-workstation .ws-arena-col,
         html[data-theme="dark"] #win-workstation .ws-queue-item,
         body.tc-dark #win-workstation .ws-queue-item {
           background: #151515;
@@ -1320,9 +1313,7 @@ def _workstation_css() -> str:
         html[data-theme="dark"] #win-workstation #wsAuditDiffBox,
         body.tc-dark #win-workstation #wsAuditDiffBox,
         html[data-theme="dark"] #win-workstation #wsPatchPreviewDiff,
-        body.tc-dark #win-workstation #wsPatchPreviewDiff,
-        html[data-theme="dark"] #win-workstation .ws-arena-out,
-        body.tc-dark #win-workstation .ws-arena-out {
+        body.tc-dark #win-workstation #wsPatchPreviewDiff {
           background: #000000 !important;
           color: #f5f5f5 !important;
           border: 1.5px solid #ffffff !important;
@@ -1388,8 +1379,6 @@ def _workstation_css() -> str:
         body.tc-dark #win-workstation #wsHandoffCommitBtn,
         html[data-theme="dark"] #win-workstation #wsSaveGlbBtn,
         body.tc-dark #win-workstation #wsSaveGlbBtn,
-        html[data-theme="dark"] #win-workstation #wsArenaRunBtn,
-        body.tc-dark #win-workstation #wsArenaRunBtn,
         html[data-theme="dark"] #win-workstation .ws-badge--ink,
         body.tc-dark #win-workstation .ws-badge--ink {
           background: #ffffff !important;
@@ -1430,6 +1419,18 @@ def _workstation_css() -> str:
           color: #f5f5f5 !important;
           border-color: #2e2e2e !important;
         }
+        html[data-theme="dark"] #win-workstation .ws-atlas-empty,
+        body.tc-dark #win-workstation .ws-atlas-empty {
+          background: #151515;
+          border-color: #2e2e2e;
+          color: #a3a3a3;
+        }
+        html[data-theme="dark"] #win-workstation .ws-atlas-empty.is-error,
+        body.tc-dark #win-workstation .ws-atlas-empty.is-error {
+          background: rgba(255, 255, 255, 0.08);
+          border-color: #d4d4d4;
+          color: #f5f5f5;
+        }
         html[data-theme="dark"] #win-workstation .ws-atlas-task-pill.is-active,
         body.tc-dark #win-workstation .ws-atlas-task-pill.is-active,
         html[data-theme="dark"] #win-workstation #wsAtlasSaveBtn,
@@ -1438,59 +1439,379 @@ def _workstation_css() -> str:
           color: #000000 !important;
           border-color: #ffffff !important;
         }
-        html[data-theme="dark"] #win-workstation .ws-media-preview-box,
-        body.tc-dark #win-workstation .ws-media-preview-box {
-          background: #080808;
-          color: #f5f5f5;
-          border: 1px solid #2e2e2e;
-        }
-        html[data-theme="dark"] #win-workstation .ws-media-resizable.is-media-resizing,
-        body.tc-dark #win-workstation .ws-media-resizable.is-media-resizing {
-          outline-color: #f5f5f5;
-        }
-        html[data-theme="dark"] #win-workstation .ws-media-resize-handle--e::after,
-        body.tc-dark #win-workstation .ws-media-resize-handle--e::after,
-        html[data-theme="dark"] #win-workstation .ws-media-resize-handle--s::after,
-        body.tc-dark #win-workstation .ws-media-resize-handle--s::after {
-          background: rgba(245, 245, 245, 0.32);
-        }
-        html[data-theme="dark"] #win-workstation .ws-media-resize-handle--e:hover::after,
-        body.tc-dark #win-workstation .ws-media-resize-handle--e:hover::after,
-        html[data-theme="dark"] #win-workstation .ws-media-resize-handle--e.is-dragging::after,
-        body.tc-dark #win-workstation .ws-media-resize-handle--e.is-dragging::after,
-        html[data-theme="dark"] #win-workstation .ws-media-resize-handle--s:hover::after,
-        body.tc-dark #win-workstation .ws-media-resize-handle--s:hover::after,
-        html[data-theme="dark"] #win-workstation .ws-media-resize-handle--s.is-dragging::after,
-        body.tc-dark #win-workstation .ws-media-resize-handle--s.is-dragging::after {
-          background: #f5f5f5;
-        }
-        html[data-theme="dark"] #win-workstation .ws-media-resize-handle--se,
-        body.tc-dark #win-workstation .ws-media-resize-handle--se {
+        html[data-theme="dark"] #win-workstation #wsMediaStage,
+        body.tc-dark #win-workstation #wsMediaStage,
+        html[data-theme="dark"] #win-workstation #wsTransformBar,
+        body.tc-dark #win-workstation #wsTransformBar,
+        html[data-theme="dark"] #win-workstation #wsDropzone,
+        body.tc-dark #win-workstation #wsDropzone {
           background: #151515;
+          border-color: #2e2e2e;
           color: #f5f5f5;
-          border: 1px solid #2e2e2e;
         }
-        html[data-theme="dark"] #win-workstation .ws-media-resize-handle--se:hover,
-        body.tc-dark #win-workstation .ws-media-resize-handle--se:hover,
-        html[data-theme="dark"] #win-workstation .ws-media-resize-handle--se.is-dragging,
-        body.tc-dark #win-workstation .ws-media-resize-handle--se.is-dragging {
-          background: #f5f5f5;
-          color: #080808;
-          border-color: #f5f5f5;
-        }
-        html[data-theme="dark"] #win-workstation .ws-media-dim-pill,
-        body.tc-dark #win-workstation .ws-media-dim-pill {
-          background: #0e0e0e;
+        html[data-theme="dark"] #win-workstation .ws-media-viewport,
+        body.tc-dark #win-workstation .ws-media-viewport,
+        html[data-theme="dark"] #win-workstation #wsMediaWaveformCanvas,
+        body.tc-dark #win-workstation #wsMediaWaveformCanvas,
+        html[data-theme="dark"] #win-workstation #wsMediaMeshCanvas,
+        body.tc-dark #win-workstation #wsMediaMeshCanvas,
+        html[data-theme="dark"] #win-workstation #wsMediaModelViewer,
+        body.tc-dark #win-workstation #wsMediaModelViewer {
+          background: #000000;
+          border-color: #2e2e2e;
           color: #f5f5f5;
-          border: 1px solid #2e2e2e;
         }
-        html[data-theme="dark"] #win-workstation .ws-media-dim-pill:hover,
-        body.tc-dark #win-workstation .ws-media-dim-pill:hover,
-        html[data-theme="dark"] #win-workstation .ws-media-dim-pill.is-active,
-        body.tc-dark #win-workstation .ws-media-dim-pill.is-active {
-          background: #f5f5f5;
-          color: #080808;
-          border-color: #f5f5f5;
+        html[data-theme="dark"] #win-workstation #wsCropOverlay,
+        body.tc-dark #win-workstation #wsCropOverlay {
+          border-color: #ffffff;
+        }
+        html[data-theme="dark"] #win-workstation .ws-crop-handle,
+        body.tc-dark #win-workstation .ws-crop-handle {
+          background: #000000;
+          border-color: #ffffff;
+        }
+        /* @-Mention Autocomplete, Chips, Validation & Inline Arena Cards */
+        #win-workstation .ws-mention-wrap {
+          position: relative;
+        }
+        #win-workstation .ws-mention-popover {
+          position: absolute;
+          left: 0;
+          right: 0;
+          bottom: calc(100% + 4px);
+          z-index: 40;
+          max-height: 220px;
+          overflow-y: auto;
+          background: var(--ws-paper);
+          border: 1px solid var(--ws-ink);
+          border-radius: 12px;
+          box-shadow: 0 10px 28px rgba(17, 17, 17, 0.16);
+          padding: 4px;
+          display: flex;
+          flex-direction: column;
+          gap: 2px;
+        }
+        #win-workstation .ws-composer-tip {
+          margin-top: 4px;
+          font-family: var(--ws-mono);
+          font-size: 10px;
+          color: var(--ws-faint);
+          line-height: 1.35;
+        }
+        #win-workstation .ws-mention-item {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 8px;
+          width: 100%;
+          text-align: left;
+          background: transparent;
+          border: 1px solid transparent;
+          border-radius: 8px;
+          padding: 6px 8px;
+          cursor: pointer;
+          color: var(--ws-ink);
+          font-size: 11px;
+        }
+        #win-workstation .ws-mention-item:hover,
+        #win-workstation .ws-mention-item.is-active {
+          background: #107a47;
+          color: #ffffff;
+          border-color: #107a47;
+        }
+        #win-workstation .ws-mention-item-main {
+          display: flex;
+          flex-direction: column;
+          min-width: 0;
+        }
+        #win-workstation .ws-mention-item-short {
+          font-family: var(--ws-mono);
+          font-weight: 700;
+          font-size: 11px;
+        }
+        #win-workstation .ws-mention-item-id {
+          font-family: var(--ws-mono);
+          font-size: 10px;
+          opacity: 0.78;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
+        #win-workstation .ws-mention-gw {
+          font-family: var(--ws-mono);
+          font-size: 9px;
+          font-weight: 700;
+          padding: 1px 6px;
+          border-radius: 9999px;
+          border: 1px solid currentColor;
+          flex-shrink: 0;
+        }
+        #win-workstation .ws-mention-chips {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 4px;
+          margin-top: 6px;
+        }
+        #win-workstation .ws-mention-chip {
+          display: inline-flex;
+          align-items: center;
+          gap: 4px;
+          padding: 2px 8px;
+          border-radius: 9999px;
+          background: var(--ws-card);
+          border: 1px solid var(--ws-pos);
+          color: var(--ws-ink);
+          font-family: var(--ws-mono);
+          font-size: 10px;
+          font-weight: 600;
+        }
+        #win-workstation .ws-mention-chip-rm {
+          border: none;
+          background: transparent;
+          color: var(--ws-ink);
+          cursor: pointer;
+          font-size: 11px;
+          line-height: 1;
+          padding: 0 2px;
+        }
+        #win-workstation .ws-mention-validation {
+          margin-top: 6px;
+          padding: 6px 8px;
+          border-radius: 10px;
+          border: 1px solid var(--ws-danger);
+          background: rgba(138, 28, 28, 0.06);
+          color: var(--ws-ink);
+          font-family: var(--ws-mono);
+          font-size: 10px;
+          display: flex;
+          flex-direction: column;
+          gap: 4px;
+        }
+        #win-workstation .ws-mention-validation.is-warning {
+          border-color: var(--ws-ink);
+          background: var(--ws-card);
+        }
+        #win-workstation .ws-mention-bad-tok {
+          text-decoration: underline wavy var(--ws-danger);
+          text-underline-offset: 2px;
+          color: var(--ws-danger);
+          font-weight: 700;
+        }
+        #win-workstation .ws-mention-cand-row {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: 4px;
+        }
+        #win-workstation .ws-mention-cand-btn {
+          padding: 2px 8px;
+          border-radius: 9999px;
+          border: 1px solid var(--ws-ink);
+          background: var(--ws-paper);
+          color: var(--ws-ink);
+          font-family: var(--ws-mono);
+          font-size: 10px;
+          font-weight: 600;
+          cursor: pointer;
+        }
+        #win-workstation .ws-mention-cand-btn:hover {
+          background: var(--ws-pos);
+          border-color: var(--ws-pos);
+          color: #ffffff;
+        }
+        #win-workstation .ws-inline-arena-thread {
+          display: flex;
+          flex-direction: column;
+          gap: 10px;
+          margin-bottom: 10px;
+        }
+        #win-workstation .ws-inline-arena-card {
+          background: var(--ws-paper);
+          border: 1px solid var(--ws-ink);
+          border-radius: 16px;
+          padding: 12px;
+          display: flex;
+          flex-direction: column;
+          gap: 10px;
+        }
+        #win-workstation .ws-inline-arena-hdr {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          justify-content: space-between;
+          gap: 8px;
+          padding-bottom: 8px;
+          border-bottom: var(--ws-hair-soft);
+        }
+        #win-workstation .ws-inline-arena-prompt {
+          font-size: 12px;
+          font-weight: 600;
+          color: var(--ws-ink);
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+          max-width: 360px;
+        }
+        #win-workstation .ws-inline-arena-controls {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: 6px;
+        }
+        #win-workstation .ws-inline-arena-grid {
+          display: grid;
+          grid-template-columns: repeat(var(--ws-arena-cols, 2), minmax(0, 1fr));
+          gap: 8px;
+        }
+        @media (max-width: 680px) {
+          #win-workstation .ws-inline-arena-grid {
+            grid-template-columns: 1fr;
+          }
+        }
+        @container wsbody (max-width: 680px) {
+          #win-workstation .ws-inline-arena-grid {
+            grid-template-columns: 1fr;
+          }
+        }
+        #win-workstation .ws-inline-arena-col {
+          background: var(--ws-card);
+          border: var(--ws-hair);
+          border-radius: 12px;
+          padding: 10px;
+          display: flex;
+          flex-direction: column;
+          gap: 8px;
+          min-width: 0;
+        }
+        #win-workstation .ws-inline-arena-col.is-winner {
+          border: 2px solid var(--ws-pos);
+          background: rgba(16, 122, 71, 0.08);
+        }
+        #win-workstation .ws-inline-arena-col-hdr {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 6px;
+          font-family: var(--ws-mono);
+          font-size: 11px;
+          font-weight: 700;
+          color: var(--ws-ink);
+        }
+        #win-workstation .ws-inline-arena-col-body {
+          font-size: 12px;
+          line-height: 1.5;
+          color: var(--ws-ink);
+          white-space: pre-wrap;
+          word-break: break-word;
+          min-height: 54px;
+        }
+        #win-workstation .ws-inline-arena-col-body.is-error {
+          color: var(--ws-danger);
+        }
+        #win-workstation .ws-inline-arena-col-foot {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          justify-content: space-between;
+          gap: 6px;
+          padding-top: 6px;
+          border-top: var(--ws-hair-soft);
+          font-family: var(--ws-mono);
+          font-size: 10px;
+          color: var(--ws-muted);
+        }
+        #win-workstation .ws-inline-arena-errbar {
+          padding: 8px 10px;
+          border-radius: 10px;
+          border: 1px solid var(--ws-danger);
+          background: rgba(138, 28, 28, 0.08);
+          color: var(--ws-danger);
+          font-family: var(--ws-mono);
+          font-size: 11px;
+        }
+        #win-workstation .ws-inline-arena-swap {
+          max-width: 150px;
+          font-family: var(--ws-mono);
+          font-size: 10px;
+          padding: 2px 6px;
+          border-radius: 9999px;
+          border: var(--ws-hair);
+          background: var(--ws-paper);
+          color: var(--ws-ink);
+        }
+        html[data-theme="dark"] #win-workstation .ws-mention-popover,
+        body.tc-dark #win-workstation .ws-mention-popover,
+        html[data-theme="dark"] #win-workstation .ws-inline-arena-card,
+        body.tc-dark #win-workstation .ws-inline-arena-card {
+          background: #151515;
+          border-color: #2e2e2e;
+          color: #f5f5f5;
+        }
+        html[data-theme="dark"] #win-workstation .ws-mention-item,
+        body.tc-dark #win-workstation .ws-mention-item,
+        html[data-theme="dark"] #win-workstation .ws-mention-cand-btn,
+        body.tc-dark #win-workstation .ws-mention-cand-btn,
+        html[data-theme="dark"] #win-workstation .ws-inline-arena-swap,
+        body.tc-dark #win-workstation .ws-inline-arena-swap {
+          background: #1a1a1a;
+          color: #f5f5f5;
+          border-color: #2e2e2e;
+        }
+        html[data-theme="dark"] #win-workstation .ws-mention-item:hover,
+        body.tc-dark #win-workstation .ws-mention-item:hover,
+        html[data-theme="dark"] #win-workstation .ws-mention-item.is-active,
+        body.tc-dark #win-workstation .ws-mention-item.is-active,
+        html[data-theme="dark"] #win-workstation .ws-mention-cand-btn:hover,
+        body.tc-dark #win-workstation .ws-mention-cand-btn:hover {
+          background: #ffffff;
+          color: #000000;
+          border-color: #ffffff;
+        }
+        html[data-theme="dark"] #win-workstation .ws-mention-chip,
+        body.tc-dark #win-workstation .ws-mention-chip,
+        html[data-theme="dark"] #win-workstation .ws-inline-arena-col,
+        body.tc-dark #win-workstation .ws-inline-arena-col {
+          background: #1a1a1a;
+          border-color: #2e2e2e;
+          color: #f5f5f5;
+        }
+        html[data-theme="dark"] #win-workstation .ws-mention-chip-rm,
+        body.tc-dark #win-workstation .ws-mention-chip-rm,
+        html[data-theme="dark"] #win-workstation .ws-inline-arena-prompt,
+        body.tc-dark #win-workstation .ws-inline-arena-prompt,
+        html[data-theme="dark"] #win-workstation .ws-inline-arena-col-hdr,
+        body.tc-dark #win-workstation .ws-inline-arena-col-hdr,
+        html[data-theme="dark"] #win-workstation .ws-inline-arena-col-body,
+        body.tc-dark #win-workstation .ws-inline-arena-col-body {
+          color: #f5f5f5;
+        }
+        html[data-theme="dark"] #win-workstation .ws-inline-arena-col.is-winner,
+        body.tc-dark #win-workstation .ws-inline-arena-col.is-winner {
+          border-color: #ffffff;
+          background: rgba(255, 255, 255, 0.08);
+        }
+        html[data-theme="dark"] #win-workstation .ws-mention-validation,
+        body.tc-dark #win-workstation .ws-mention-validation,
+        html[data-theme="dark"] #win-workstation .ws-inline-arena-errbar,
+        body.tc-dark #win-workstation .ws-inline-arena-errbar {
+          background: #1a1a1a;
+          border-color: #d4d4d4;
+          color: #f5f5f5;
+        }
+        html[data-theme="dark"] #win-workstation .ws-mention-bad-tok,
+        body.tc-dark #win-workstation .ws-mention-bad-tok {
+          color: #f5f5f5;
+          text-decoration-color: #ffffff;
+        }
+        html[data-theme="dark"] #win-workstation .ws-composer-tip,
+        body.tc-dark #win-workstation .ws-composer-tip,
+        html[data-theme="dark"] #win-workstation .ws-inline-arena-col-foot,
+        body.tc-dark #win-workstation .ws-inline-arena-col-foot {
+          color: #a3a3a3;
+        }
+        html[data-theme="dark"] #win-workstation .ws-inline-arena-col-body.is-error,
+        body.tc-dark #win-workstation .ws-inline-arena-col-body.is-error {
+          color: #d4d4d4;
         }
       </style>"""
     return _re.sub(r"#win-workstation(?![A-Za-z0-9_-])", ".tc-ws-host", raw)
@@ -1504,8 +1825,10 @@ def _workstation_js() -> str:
     tiers_json = _safe_json_for_script({t[0]: t[1] for t in RODIN_TIERS})
     atlas_tasks_json = _safe_json_for_script({t[0]: {"label": t[1], "price": t[2]} for t in ATLAS_TASK_TIERS})
     fallback_json = _safe_json_for_script(FALLBACK_MODELS)
+    mentions_js = render_arena_mentions_js()
 
     template = r"""      <script id="workstationUiScript">
+__ARENA_MENTIONS_JS__
       (function () {
         if (typeof window === 'undefined' || typeof document === 'undefined') return;
 
@@ -1542,15 +1865,37 @@ def _workstation_js() -> str:
           ctxFilter: 'all',
           selectedSource: 'space',
           selectedPath: '/src/main.py',
+          selectedSha256: '',
+          selectedMime: '',
+          selectedProbe: null,
+          selectedMediaUrl: '',
           selectedContent: null,
+          attachedImageRefs: [],
+          transform: {
+            aspectLocked: true,
+            aspectRatio: 'original',
+            targetWidth: null,
+            targetHeight: null,
+            fitMode: 'contain',
+            cropEnabled: false,
+            cropNorm: { x: 0.0, y: 0.0, w: 1.0, h: 1.0 },
+            outputFormat: '',
+            quality: 90,
+            meshScale: 1.0,
+            meshMaxTex: '',
+            audioSampleRate: '',
+            audioLufs: false,
+          },
           merkleRoot: '',
           lastGlbB64: '',
           lastGlbUrl: '',
           lastGlbPath: '/models3d/studio_mesh.glb',
           lastRodinUuid: '',
-          lastAtlasOpId: 'op_3e78434c27d24ebfabb4753ebe13a709',
-          lastAtlasPath: '/worlds/torii_3e78434c/refinedSplats_2M.spz',
-          lastAtlasRubCam: { fx: 893.4, fy: 893.9, centroid: [-1.99, 0, -36.35] },
+          lastAtlasOpId: '',
+          lastAtlasPath: '',
+          lastAtlasRubCam: null,
+          lastAtlasSimulated: false,
+          lastAtlasDepthConfidence: null,
           lastSlashRoute: null,
           stagedPlan: null,
           stagedPlanCommitted: false,
@@ -1559,8 +1904,12 @@ def _workstation_js() -> str:
           sessionSpendUsd: 0.0,
           jobs: [],
           stagedOutputs: [],
-          arenaMatchId: '',
-          arenaLast: null,
+          arenaModelsCatalog: [],
+          mentionBindings: Object.create(null),
+          mentionPopoverItems: [],
+          mentionActiveIdx: 0,
+          mentionActiveRange: null,
+          inlineArenaCards: [],
           statusData: null,
         };
 
@@ -1733,7 +2082,7 @@ def _workstation_js() -> str:
             return;
           }
           box.innerHTML = state.jobs.map((j) => {
-            const cls = j.status === 'ERROR' || j.status === 'BLOCKED'
+            const cls = j.status === 'ERROR' || j.status === 'FAILED' || j.status === 'BLOCKED'
               ? 'ws-badge--danger'
               : (j.status === 'DONE' || j.status === 'COMMITTED' ? 'ws-badge--pos' : 'ws-badge--ink');
             return '<div class="ws-queue-item">' +
@@ -1844,46 +2193,6 @@ def _workstation_js() -> str:
           renderActiveModelCard();
         }
 
-        function populateArenaSelects() {
-          const selA = el('wsArenaModelA');
-          const selB = el('wsArenaModelB');
-          if (!selA || !selB) return;
-          const openrouterList = (state.modelsByGateway.openrouter || FALLBACK_MODELS.openrouter).filter(
-            (m) => !String(m.id || '').startsWith('ronin/')
-          );
-          const hereticList = state.modelsByGateway.heretic || FALLBACK_MODELS.heretic;
-          const teeList = state.modelsByGateway.tee || FALLBACK_MODELS.tee;
-          const merged = [];
-          const seen = new Set();
-          [openrouterList, hereticList, teeList].forEach((arr) => {
-            arr.forEach((m) => {
-              if (m && m.id && !seen.has(m.id)) {
-                seen.add(m.id);
-                merged.push(m);
-              }
-            });
-          });
-          const opts = merged.map((m) => '<option value="' + esc(m.id) + '">' + esc(m.name || m.id) + '</option>').join('');
-          const prevA = selA.value;
-          const prevB = selB.value;
-          selA.innerHTML = opts;
-          selB.innerHTML = opts;
-          const defA = (openrouterList[0] && openrouterList[0].id) || 'anthropic/claude-3.7-sonnet';
-          const defB = (hereticList[0] && hereticList[0].id) || 'nanogpt/pqhaz/DeepSeek-V4.1-Flash-1017-heretic';
-          selA.value = seen.has(prevA) ? prevA : defA;
-          selB.value = seen.has(prevB) ? prevB : defB;
-          updateArenaLabels();
-        }
-
-        function updateArenaLabels() {
-          const selA = el('wsArenaModelA');
-          const selB = el('wsArenaModelB');
-          const lblA = el('wsArenaLabelA');
-          const lblB = el('wsArenaLabelB');
-          if (lblA && selA) lblA.textContent = selA.value || 'Model A';
-          if (lblB && selB) lblB.textContent = selB.value || 'Model B';
-        }
-
         function parseSlashDirective(rawInput) {
           const text = String(rawInput == null ? '' : rawInput).trim();
           const m = text.match(/^\/(atlas|image|video|audio|3d|rig|text|mux)(?:\s+(.*))?$/i);
@@ -1894,7 +2203,7 @@ def _workstation_js() -> str:
               subcommand: state.mode === 'atlas' ? 'splat' : '',
               pill_label: state.mode === 'atlas' ? '● /atlas splat' : ('● /' + state.mode),
               atlas_task: state.atlasTask || 'posedImages2Splats',
-              target_path: state.lastAtlasPath || '/worlds/torii_3e78434c/refinedSplats_2M.spz',
+              target_path: state.lastAtlasPath || '/worlds/output.spz',
               prompt: text,
             };
           }
@@ -1932,14 +2241,14 @@ def _workstation_js() -> str:
           }
           const pathTok = tokens.find((t) => t.startsWith('/') && !t.startsWith('//'));
           const defaultTargets = {
-            atlas: '/worlds/torii_3e78434c/refinedSplats_2M.spz',
+            atlas: '/worlds/output.spz',
             image: '/images/omni_frame.png',
-            video: '/videos/torii_master.mp4',
-            audio: '/audio/torii_master.wav',
+            video: '/videos/output.mp4',
+            audio: '/audio/output.wav',
             '3d': '/models3d/studio_mesh.glb',
-            rig: '/models3d/torii_rigged.glb',
+            rig: '/models3d/studio_rigged.glb',
             text: '/notes/omni_summary.md',
-            mux: '/videos/torii_master.mp4',
+            mux: '/videos/output.mp4',
           };
           const icons = {
             atlas: '●',
@@ -1958,7 +2267,7 @@ def _workstation_js() -> str:
             subcommand: sub,
             pill_label: pillLabel,
             atlas_task: cmd === 'atlas' ? atlasTask : null,
-            target_path: pathTok || defaultTargets[cmd] || '/worlds/torii_3e78434c/refinedSplats_2M.spz',
+            target_path: pathTok || defaultTargets[cmd] || '/worlds/output.spz',
             prompt: rest,
           };
         }
@@ -1986,19 +2295,17 @@ def _workstation_js() -> str:
             return;
           }
           if (state.mode === 'atlas') {
-            if (tag) tag.textContent = state.lastAtlasPath || '/worlds/torii_3e78434c/refinedSplats_2M.spz';
+            if (tag) tag.textContent = state.lastAtlasPath || '/worlds/';
           } else if (state.mode === '3d') {
             if (!state.selectedPath || !/\.glb$/i.test(state.selectedPath)) {
               state.lastGlbPath = '/models3d/' + slugifyDirective(dirText) + '.glb';
             }
             if (tag) tag.textContent = state.lastGlbPath;
-          } else if (state.mode === 'audit') {
+          } else {
             const p = (state.selectedSource === 'space' && state.selectedPath) ? state.selectedPath : '/notes/tee_audit.patch';
             if (tag) tag.textContent = '/notes/' + p.replace(/^\/+/, '');
             const auditPathEl = el('wsAuditTargetPath');
             if (auditPathEl) auditPathEl.textContent = state.selectedPath || '/src/main.py';
-          } else {
-            if (tag) tag.textContent = '/notes/arena_benchmark.md';
           }
         }
 
@@ -2057,6 +2364,8 @@ def _workstation_js() -> str:
                 kind: 'file',
                 label: rel,
                 size: f.size_bytes,
+                sha256: f.sha256 || '',
+                mime_type: f.mime_type || '',
               });
             } else {
               const subName = rel.slice(0, slashIdx);
@@ -2091,6 +2400,72 @@ def _workstation_js() -> str:
             .sort((a, b) => a.label.localeCompare(b.label))
             .forEach((f) => out.push(f));
           return out;
+        }
+
+        function isThumbableMediaPath(path) {
+          return /\.(png|jpe?g|webp|gif|svg|avif|heic|heif|mp4|webm|mov|m4v)$/i.test(String(path || ''));
+        }
+
+        function inferMediaModality(path, mime, probe) {
+          if (probe && probe.modality && probe.modality !== 'unknown') return probe.modality;
+          const m = String(mime || '').toLowerCase();
+          const p = String(path || '').toLowerCase();
+          if (m.startsWith('image/') || /\.(png|jpe?g|webp|gif|svg|avif|heic|heif|exr)$/.test(p)) return 'image';
+          if (m.startsWith('video/') || /\.(mp4|webm|mov|m4v|ogv|mkv)$/.test(p)) return 'video';
+          if (m.startsWith('audio/') || /\.(mp3|wav|ogg|m4a|flac|aac|opus)$/.test(p)) return 'audio';
+          if (/\.(glb|gltf|obj|stl|ply|spz|usdz)$/.test(p) || m.includes('gltf') || m.includes('model/')) return 'model3d';
+          if (/\.dxf$/.test(p) || m.includes('dxf')) return 'vector';
+          if (/\.pdf$/.test(p) || m === 'application/pdf') return 'document';
+          return 'unknown';
+        }
+
+        function isMediaOrBinaryPath(path, mime) {
+          return inferMediaModality(path, mime, null) !== 'unknown';
+        }
+
+        function buildSpaceRawUrl(path, sha256) {
+          const base = '/api/space/file?raw=1' +
+            '&scope=' + encodeURIComponent(state.scope || 'user') +
+            '&owner_id=' + encodeURIComponent(state.ownerId || 'default_user') +
+            '&path=' + encodeURIComponent(path || '/');
+          return sha256 ? (base + '&v=' + encodeURIComponent(sha256)) : base;
+        }
+
+        function buildMediaPreviewUrl(path, sha256, w, h, fit) {
+          const pw = Number(w || 64);
+          const ph = Number(h || 64);
+          const pfit = fit || 'cover';
+          return '/api/media/preview?w=' + pw + '&h=' + ph + '&fit=' + encodeURIComponent(pfit) +
+            '&v=' + encodeURIComponent(sha256 || '0') +
+            '&scope=' + encodeURIComponent(state.scope || 'user') +
+            '&owner_id=' + encodeURIComponent(state.ownerId || 'default_user') +
+            '&path=' + encodeURIComponent(path || '/');
+        }
+
+        function renderAttachedRefsBadge() {
+          const badge = el('wsMediaAttachedRefsBadge');
+          if (!badge) return;
+          const n = (state.attachedImageRefs || []).length;
+          badge.textContent = n + (n === 1 ? ' image ref' : ' image refs');
+          badge.classList.toggle('hidden', n === 0);
+        }
+
+        function attachImageRef(refObj) {
+          if (!refObj || !refObj.path) return;
+          const list = (state.attachedImageRefs || []).filter((r) => r.path !== refObj.path);
+          list.unshift({
+            type: 'image',
+            name: refObj.name || String(refObj.path).split('/').pop() || 'image.png',
+            path: refObj.path,
+            url: refObj.url || buildSpaceRawUrl(refObj.path, refObj.sha256 || ''),
+            mimeType: refObj.mimeType || 'image/png',
+            mime_type: refObj.mimeType || 'image/png',
+            sha256: refObj.sha256 || '',
+            base64: refObj.base64 || '',
+          });
+          if (list.length > 14) list.length = 14;
+          state.attachedImageRefs = list;
+          renderAttachedRefsBadge();
         }
 
         function renderRangerCrumbs() {
@@ -2154,8 +2529,11 @@ def _workstation_js() -> str:
             const label = it.label || it.path;
             const sizeStr = it.kind === 'file' ? _wsFmtSize(it.size) : '';
             const tag = it.tag || (it.kind === 'dir' ? 'dir' : (it.kind === 'up' ? 'up' : (sizeStr || it.source)));
+            const thumbHtml = (it.source === 'space' && it.kind === 'file' && isThumbableMediaPath(it.path))
+              ? '<img class="ws-ctx-thumb" loading="lazy" alt="" src="' + esc(buildMediaPreviewUrl(it.path, it.sha256 || '', 64, 64, 'cover')) + '">'
+              : '<span>' + icon + '</span>';
             return '<button type="button" role="option" class="ws-ctx-row' + active + focused + '" data-idx="' + idx + '" data-src="' + esc(it.source) + '" data-kind="' + esc(it.kind) + '" data-path="' + esc(it.path) + '">' +
-              '<span class="ws-truncate">' + icon + ' ' + esc(label) + '</span>' +
+              '<span class="ws-ctx-row-main">' + thumbHtml + '<span class="ws-truncate">' + esc(label) + '</span></span>' +
               '<span class="ws-ctx-src">' + esc(tag) + '</span>' +
               '</button>';
           }).join('');
@@ -2198,6 +2576,561 @@ def _workstation_js() -> str:
           }
         }
 
+        function parseAspectRatioString(str) {
+          if (!str || str === 'original' || str === 'free') return null;
+          const m = String(str).match(/^(\d+(?:\.\d+)?):(\d+(?:\.\d+)?)$/);
+          if (!m) return null;
+          const a = parseFloat(m[1]);
+          const b = parseFloat(m[2]);
+          return (a > 0 && b > 0) ? (a / b) : null;
+        }
+
+        function computeAspectDimensions(srcW, srcH, changedAxis, val, aspectMode, aspectRatioStr) {
+          const w0 = Number(srcW || 0);
+          const h0 = Number(srcH || 0);
+          const v = Math.round(Number(val || 0));
+          if (!(v > 0)) return { width: w0 || null, height: h0 || null };
+          let ratio = parseAspectRatioString(aspectRatioStr);
+          if (!ratio && aspectMode !== 'free' && w0 > 0 && h0 > 0) {
+            ratio = w0 / h0;
+          }
+          if (!ratio || aspectMode === 'free') {
+            return changedAxis === 'w'
+              ? { width: v, height: h0 > 0 ? h0 : v }
+              : { width: w0 > 0 ? w0 : v, height: v };
+          }
+          if (changedAxis === 'w') {
+            return { width: v, height: Math.max(16, Math.round(v / ratio)) };
+          }
+          return { width: Math.max(16, Math.round(v * ratio)), height: v };
+        }
+
+        function applyCropHandleDrag(startCrop, handle, dxNorm, dyNorm, aspectRatioNum) {
+          const base = startCrop || { x: 0, y: 0, w: 1, h: 1 };
+          let left = Number(base.x || 0);
+          let top = Number(base.y || 0);
+          let right = left + Number(base.w || 1);
+          let bottom = top + Number(base.h || 1);
+          const minSize = 0.05;
+          const dx = Number(dxNorm || 0);
+          const dy = Number(dyNorm || 0);
+
+          if (handle === 'move') {
+            const w = right - left;
+            const h = bottom - top;
+            left = Math.max(0, Math.min(1 - w, left + dx));
+            top = Math.max(0, Math.min(1 - h, top + dy));
+            return { x: Number(left.toFixed(4)), y: Number(top.toFixed(4)), w: Number(w.toFixed(4)), h: Number(h.toFixed(4)) };
+          }
+
+          if (handle.indexOf('w') !== -1) left = Math.max(0, Math.min(right - minSize, left + dx));
+          if (handle.indexOf('e') !== -1) right = Math.min(1, Math.max(left + minSize, right + dx));
+          if (handle.indexOf('n') !== -1) top = Math.max(0, Math.min(bottom - minSize, top + dy));
+          if (handle.indexOf('s') !== -1) bottom = Math.min(1, Math.max(top + minSize, bottom + dy));
+
+          let w = Math.max(minSize, right - left);
+          let h = Math.max(minSize, bottom - top);
+          if (aspectRatioNum && aspectRatioNum > 0 && handle.length === 2) {
+            const targetH = w / aspectRatioNum;
+            if (top + targetH <= 1.0) {
+              h = Math.max(minSize, targetH);
+            } else {
+              h = Math.max(minSize, 1.0 - top);
+              w = Math.max(minSize, h * aspectRatioNum);
+              if (left + w > 1.0) left = Math.max(0, 1.0 - w);
+            }
+          }
+          return {
+            x: Number(Math.max(0, Math.min(1 - minSize, left)).toFixed(4)),
+            y: Number(Math.max(0, Math.min(1 - minSize, top)).toFixed(4)),
+            w: Number(Math.max(minSize, Math.min(1, w)).toFixed(4)),
+            h: Number(Math.max(minSize, Math.min(1, h)).toFixed(4)),
+          };
+        }
+
+        function syncCropOverlayDom() {
+          const overlay = el('wsCropOverlay');
+          const cropBtn = el('wsCropToggleBtn');
+          const img = el('wsMediaImg');
+          const active = Boolean(state.transform.cropEnabled && img && !img.classList.contains('hidden'));
+          if (cropBtn) {
+            cropBtn.classList.toggle('is-active', Boolean(state.transform.cropEnabled));
+            cropBtn.setAttribute('aria-pressed', state.transform.cropEnabled ? 'true' : 'false');
+          }
+          if (!overlay) return;
+          overlay.classList.toggle('hidden', !active);
+          if (!active) return;
+          const c = state.transform.cropNorm || { x: 0, y: 0, w: 1, h: 1 };
+          overlay.style.left = (c.x * 100).toFixed(2) + '%';
+          overlay.style.top = (c.y * 100).toFixed(2) + '%';
+          overlay.style.width = (c.w * 100).toFixed(2) + '%';
+          overlay.style.height = (c.h * 100).toFixed(2) + '%';
+        }
+
+        function drawWaveformCanvas(peaks) {
+          const canvas = el('wsMediaWaveformCanvas');
+          if (!canvas || typeof canvas.getContext !== 'function') return;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) return;
+          const rect = typeof canvas.getBoundingClientRect === 'function'
+            ? canvas.getBoundingClientRect()
+            : { width: 480, height: 68 };
+          const cssW = Math.max(120, Math.round((rect && rect.width) || 480));
+          const cssH = Math.max(48, Math.round((rect && rect.height) || 68));
+          const dpr = Math.min((typeof window !== 'undefined' && window.devicePixelRatio) || 1, 2);
+          canvas.width = Math.round(cssW * dpr);
+          canvas.height = Math.round(cssH * dpr);
+          if (typeof ctx.setTransform === 'function') ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          ctx.clearRect(0, 0, cssW, cssH);
+
+          const arr = Array.isArray(peaks) && peaks.length ? peaks : [];
+          const count = arr.length || 48;
+          const step = cssW / count;
+          const mid = cssH / 2;
+          const darkMode = document.body && document.body.classList && document.body.classList.contains('tc-dark');
+          ctx.fillStyle = darkMode ? '#f5f5f5' : '#107a47';
+          for (let i = 0; i < count; i++) {
+            const amp = arr.length ? Math.max(0.06, Math.min(1, Number(arr[i] || 0))) : (0.18 + 0.55 * Math.abs(Math.sin(i * 0.45)));
+            const barH = Math.max(3, amp * (cssH - 12));
+            const x = i * step + Math.max(0.5, step * 0.15);
+            const w = Math.max(1.5, step * 0.65);
+            ctx.fillRect(x, mid - barH / 2, w, barH);
+          }
+
+          if (typeof ResizeObserver === 'function' && !canvas._wsResizeObs) {
+            canvas._wsResizeObs = new ResizeObserver(() => {
+              drawWaveformCanvas(state.selectedProbe && state.selectedProbe.waveform_peaks);
+            });
+            try { canvas._wsResizeObs.observe(canvas); } catch (e) {}
+          }
+        }
+
+        function drawWireframeMeshCanvas(probe, label) {
+          const canvas = el('wsMediaMeshCanvas');
+          if (!canvas || typeof canvas.getContext !== 'function') return;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) return;
+          const rect = typeof canvas.getBoundingClientRect === 'function'
+            ? canvas.getBoundingClientRect()
+            : { width: 480, height: 220 };
+          const cssW = Math.max(160, Math.round((rect && rect.width) || 480));
+          const cssH = Math.max(120, Math.round((rect && rect.height) || 220));
+          const dpr = Math.min((typeof window !== 'undefined' && window.devicePixelRatio) || 1, 2);
+          canvas.width = Math.round(cssW * dpr);
+          canvas.height = Math.round(cssH * dpr);
+          if (typeof ctx.setTransform === 'function') ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          ctx.clearRect(0, 0, cssW, cssH);
+
+          const darkMode = document.body && document.body.classList && document.body.classList.contains('tc-dark');
+          ctx.strokeStyle = darkMode ? '#f5f5f5' : '#111111';
+          ctx.lineWidth = 1.5;
+          const cx = cssW / 2;
+          const cy = cssH / 2;
+          const rx = Math.min(cssW, cssH) * 0.24;
+          const ry = rx * 0.52;
+          const h = rx * 0.9;
+
+          ctx.beginPath();
+          ctx.moveTo(cx, cy - h * 0.6);
+          ctx.lineTo(cx + rx, cy - h * 0.6 + ry);
+          ctx.lineTo(cx, cy - h * 0.6 + ry * 2);
+          ctx.lineTo(cx - rx, cy - h * 0.6 + ry);
+          ctx.closePath();
+          ctx.moveTo(cx - rx, cy - h * 0.6 + ry);
+          ctx.lineTo(cx - rx, cy + h * 0.4 + ry);
+          ctx.lineTo(cx, cy + h * 0.4 + ry * 2);
+          ctx.lineTo(cx + rx, cy + h * 0.4 + ry);
+          ctx.lineTo(cx + rx, cy - h * 0.6 + ry);
+          ctx.moveTo(cx, cy - h * 0.6 + ry * 2);
+          ctx.lineTo(cx, cy + h * 0.4 + ry * 2);
+          ctx.stroke();
+
+          ctx.fillStyle = darkMode ? '#a3a3a3' : '#4a4a4a';
+          ctx.font = '11px monospace';
+          const vCount = probe && probe.vertex_count != null ? (probe.vertex_count + ' verts') : 'wireframe';
+          ctx.fillText((label || '3D Mesh') + ' · ' + vCount, 12, cssH - 12);
+
+          if (typeof ResizeObserver === 'function' && !canvas._wsResizeObs) {
+            canvas._wsResizeObs = new ResizeObserver(() => {
+              drawWireframeMeshCanvas(state.selectedProbe, state.selectedPath);
+            });
+            try { canvas._wsResizeObs.observe(canvas); } catch (e) {}
+          }
+        }
+
+        function formatMediaMetaBadge(probe, path) {
+          if (!probe) return path ? String(path).split('/').pop() : 'Ready · Select or upload media';
+          const parts = [];
+          if (probe.width && probe.height) parts.push(probe.width + '×' + probe.height);
+          if (probe.duration_sec != null) parts.push(Number(probe.duration_sec).toFixed(1) + 's');
+          if (probe.sample_rate) parts.push(Math.round(probe.sample_rate / 1000) + 'kHz');
+          if (probe.lufs_integrated != null) parts.push(Number(probe.lufs_integrated).toFixed(1) + ' LUFS');
+          if (probe.vertex_count != null) parts.push(probe.vertex_count + ' verts');
+          if (probe.bounds_min && probe.bounds_max) {
+            const dx = Math.abs((probe.bounds_max[0] || 0) - (probe.bounds_min[0] || 0)).toFixed(2);
+            const dy = Math.abs((probe.bounds_max[1] || 0) - (probe.bounds_min[1] || 0)).toFixed(2);
+            const dz = Math.abs((probe.bounds_max[2] || 0) - (probe.bounds_min[2] || 0)).toFixed(2);
+            parts.push(dx + '×' + dy + '×' + dz + 'm');
+          }
+          if (probe.pdf_page_count != null) parts.push(probe.pdf_page_count + ' pg');
+          if (probe.ext) parts.push(String(probe.ext).replace(/^\./, '').toUpperCase());
+          return parts.length ? parts.join(' · ') : (path || 'Media Ready');
+        }
+
+        function mountMediaStage(opts) {
+          opts = opts || {};
+          const path = opts.path || state.selectedPath || '';
+          const probe = opts.probe || state.selectedProbe || null;
+          const rawUrl = opts.rawUrl || state.selectedMediaUrl || '';
+          const modality = opts.modality || inferMediaModality(path, opts.mime_type || (probe && probe.mime_type), probe);
+
+          const stage = el('wsMediaStage');
+          const emptyHint = el('wsMediaEmptyHint');
+          const frame = el('wsMediaFrame');
+          const img = el('wsMediaImg');
+          const video = el('wsMediaVideo');
+          const audioWrap = el('wsMediaAudioWrap');
+          const audio = el('wsMediaAudio');
+          const mv = el('wsMediaModelViewer');
+          const meshCanvas = el('wsMediaMeshCanvas');
+          const metaBadge = el('wsMediaMetaBadge');
+
+          if (stage) stage.classList.remove('hidden');
+          if (metaBadge) metaBadge.textContent = formatMediaMetaBadge(probe, path);
+          if (emptyHint) emptyHint.classList.add('hidden');
+          if (frame) frame.classList.add('hidden');
+          if (img) img.classList.add('hidden');
+          if (video) video.classList.add('hidden');
+          if (audioWrap) audioWrap.classList.add('hidden');
+          if (mv) mv.classList.add('hidden');
+          if (meshCanvas) meshCanvas.classList.add('hidden');
+
+          if (probe && probe.width && probe.height) {
+            const wInp = el('wsTargetWidth');
+            const hInp = el('wsTargetHeight');
+            if (wInp && !wInp.value) wInp.placeholder = String(probe.width);
+            if (hInp && !hInp.value) hInp.placeholder = String(probe.height);
+            if (wInp) wInp.value = String(probe.width);
+            if (hInp) hInp.value = String(probe.height);
+            state.transform.targetWidth = probe.width;
+            state.transform.targetHeight = probe.height;
+          }
+
+          if (modality === 'image') {
+            if (frame) frame.classList.remove('hidden');
+            if (img) {
+              img.src = rawUrl;
+              img.style.objectFit = state.transform.fitMode || 'contain';
+              img.classList.remove('hidden');
+            }
+            syncCropOverlayDom();
+          } else if (modality === 'video') {
+            if (video) {
+              video.src = rawUrl;
+              video.style.objectFit = state.transform.fitMode || 'contain';
+              video.classList.remove('hidden');
+            }
+          } else if (modality === 'audio') {
+            if (audioWrap) audioWrap.classList.remove('hidden');
+            if (audio) audio.src = rawUrl;
+            drawWaveformCanvas(probe && probe.waveform_peaks);
+          } else if (modality === 'model3d' || modality === 'vector') {
+            if (/\.glb$/i.test(path) && mv) {
+              mv.setAttribute('src', rawUrl);
+              mv.src = rawUrl;
+              mv.classList.remove('hidden');
+              if (window.customElements && window.customElements.get('model-viewer')) {
+                if (meshCanvas) meshCanvas.classList.add('hidden');
+              } else {
+                if (meshCanvas) {
+                  meshCanvas.classList.remove('hidden');
+                  drawWireframeMeshCanvas(probe, path);
+                }
+                ensureModelViewer().then(() => {
+                  if (mv && state.selectedPath === path) {
+                    mv.classList.remove('hidden');
+                    if (meshCanvas) meshCanvas.classList.add('hidden');
+                  }
+                }).catch(() => {});
+              }
+            } else if (meshCanvas) {
+              meshCanvas.classList.remove('hidden');
+              drawWireframeMeshCanvas(probe, path);
+            }
+          } else {
+            if (emptyHint) {
+              emptyHint.textContent = path ? ('Selected ' + path + ' (text/data)') : 'Select a media file or run /image /video /audio /mux.';
+              emptyHint.classList.remove('hidden');
+            }
+          }
+        }
+
+        function buildTransformSpec() {
+          const wInp = el('wsTargetWidth');
+          const hInp = el('wsTargetHeight');
+          const aspectSel = el('wsAspectSelect');
+          const fitSel = el('wsFitModeSelect');
+          const fmtSel = el('wsOutputFormatSelect');
+          const qualInp = el('wsQualityInput');
+          const scaleInp = el('wsMeshScaleInput');
+          const maxTexSel = el('wsMeshMaxTexSelect');
+          const srSel = el('wsAudioSampleRateSelect');
+          const lufsChk = el('wsAudioLufsToggle');
+
+          const aspectVal = (aspectSel && aspectSel.value) || state.transform.aspectRatio || 'original';
+          const aspectMode = aspectVal === 'free'
+            ? 'free'
+            : (aspectVal === 'original' ? (state.transform.aspectLocked ? 'original' : 'free') : 'preset');
+          const tw = wInp && wInp.value ? parseInt(wInp.value, 10) : state.transform.targetWidth;
+          const th = hInp && hInp.value ? parseInt(hInp.value, 10) : state.transform.targetHeight;
+          const q = qualInp && qualInp.value ? Math.max(1, Math.min(100, parseInt(qualInp.value, 10) || 90)) : 90;
+          const meshScaleVal = scaleInp && scaleInp.value ? parseFloat(scaleInp.value) : 1.0;
+          const maxTexVal = maxTexSel && maxTexSel.value ? parseInt(maxTexSel.value, 10) : null;
+          const srVal = srSel && srSel.value ? parseInt(srSel.value, 10) : null;
+          const lufsOn = Boolean(lufsChk && lufsChk.checked);
+          const outFmt = (fmtSel && fmtSel.value) ? fmtSel.value.trim() : null;
+
+          const spec = {
+            target_width: tw && tw > 0 ? tw : null,
+            target_height: th && th > 0 ? th : null,
+            aspect_mode: aspectMode,
+            aspect_ratio: (aspectMode === 'preset' ? aspectVal : null),
+            fit_mode: (fitSel && fitSel.value) || state.transform.fitMode || 'contain',
+            quality: q,
+            output_format: outFmt || null,
+          };
+          if (state.transform.cropEnabled && state.transform.cropNorm) {
+            spec.crop_norm = Object.assign({}, state.transform.cropNorm);
+          }
+          if (meshScaleVal && meshScaleVal > 0 && Math.abs(meshScaleVal - 1.0) > 1e-6) {
+            spec.mesh_scale = [meshScaleVal, meshScaleVal, meshScaleVal];
+            spec.dxf_unit_scale = meshScaleVal;
+          }
+          if (maxTexVal && maxTexVal > 0) spec.mesh_max_texture_px = maxTexVal;
+          if (srVal && srVal > 0) spec.audio_sample_rate = srVal;
+          if (lufsOn) spec.audio_lufs = -14.0;
+          return spec;
+        }
+
+        async function runMediaTransform(mode) {
+          const targetPath = state.selectedPath || state.lastGlbPath || state.lastAtlasPath;
+          if (!targetPath || !isMediaOrBinaryPath(targetPath, state.selectedMime)) {
+            notify('Select an image, video, audio, or 3D file first.', true);
+            return null;
+          }
+          const spec = buildTransformSpec();
+          const body = {
+            scope: state.scope,
+            owner_id: state.ownerId,
+            path: targetPath,
+            spec,
+            mode: mode || 'save_copy',
+            updated_by: resolvePeerId(),
+          };
+          if (mode === 'overwrite' && state.selectedSha256) {
+            body.expected_sha256 = state.selectedSha256;
+          }
+          try {
+            const res = await apiJson('/api/media/transform', { channel: 'mediaTransform', body });
+            if (res.sha256) state.selectedSha256 = res.sha256;
+            if (res.probe) state.selectedProbe = res.probe;
+            if (res.path) state.selectedPath = res.path;
+            const nextUrl = res.raw_url || buildSpaceRawUrl(state.selectedPath, state.selectedSha256);
+            state.selectedMediaUrl = nextUrl;
+            mountMediaStage({ path: state.selectedPath, rawUrl: nextUrl, probe: state.selectedProbe });
+            recordStagedOutput({
+              key: 'media:' + state.selectedPath,
+              label: state.selectedPath,
+              status: mode === 'overwrite' ? 'OVERWRITTEN' : 'SAVED COPY',
+              committed: true,
+            });
+            notify((mode === 'overwrite' ? 'Overwrote ' : 'Saved copy ') + state.selectedPath, false);
+            await fetchSpaceLs();
+            return res;
+          } catch (err) {
+            if (err.name === 'AbortError') return null;
+            if (err.status === 409) {
+              notify('Overwrite conflict (409): file changed externally. Refreshing.', true);
+              await fetchSpaceLs();
+              await selectContextItem('space', 'file', targetPath);
+              return null;
+            }
+            notify('Transform failed: ' + err.message, true);
+            return null;
+          }
+        }
+
+        async function downloadMediaExport() {
+          const targetPath = state.selectedPath || state.lastGlbPath || state.lastAtlasPath;
+          if (!targetPath || !isMediaOrBinaryPath(targetPath, state.selectedMime)) {
+            notify('Select a media file to export.', true);
+            return;
+          }
+          if (typeof fetch !== 'function') {
+            notify('Export unavailable without fetch.', true);
+            return;
+          }
+          const spec = buildTransformSpec();
+          try {
+            const res = await fetch('/api/media/export', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                scope: state.scope,
+                owner_id: state.ownerId,
+                path: targetPath,
+                spec,
+              }),
+              credentials: 'same-origin',
+            });
+            if (!res.ok) {
+              let errData = {};
+              try { errData = await res.json(); } catch (e) {}
+              throw new Error(errData.error || ('HTTP ' + res.status));
+            }
+            const disp = (res.headers && typeof res.headers.get === 'function')
+              ? (res.headers.get('Content-Disposition') || '')
+              : '';
+            const fnMatch = disp.match(/filename="?([^";]+)"?/i);
+            const fallbackExt = spec.output_format || String(targetPath).split('.').pop() || 'bin';
+            const fallbackStem = String(targetPath).split('/').pop().replace(/\.[^.]+$/, '') || 'export';
+            const filename = (fnMatch && fnMatch[1]) || (fallbackStem + '_export.' + fallbackExt);
+            const blob = typeof res.blob === 'function' ? await res.blob() : null;
+            if (blob && typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
+              const objUrl = URL.createObjectURL(blob);
+              const a = document.createElement('a');
+              a.href = objUrl;
+              a.download = filename;
+              a.style.display = 'none';
+              if (document.body && typeof document.body.appendChild === 'function') document.body.appendChild(a);
+              if (typeof a.click === 'function') a.click();
+              if (document.body && typeof document.body.removeChild === 'function') {
+                try { document.body.removeChild(a); } catch (e) {}
+              }
+              setTimeout(() => {
+                try { URL.revokeObjectURL(objUrl); } catch (e) {}
+              }, 1500);
+            }
+            notify('Exported ' + filename, false);
+          } catch (err) {
+            notify('Export failed: ' + err.message, true);
+          }
+        }
+
+        function inferMimeFromFilename(name) {
+          const ext = String(name || '').split('.').pop().toLowerCase();
+          const map = {
+            png: 'image/png',
+            jpg: 'image/jpeg',
+            jpeg: 'image/jpeg',
+            webp: 'image/webp',
+            gif: 'image/gif',
+            svg: 'image/svg+xml',
+            avif: 'image/avif',
+            heic: 'image/heic',
+            heif: 'image/heif',
+            mp4: 'video/mp4',
+            m4v: 'video/mp4',
+            webm: 'video/webm',
+            mov: 'video/quicktime',
+            wav: 'audio/wav',
+            mp3: 'audio/mpeg',
+            ogg: 'audio/ogg',
+            flac: 'audio/flac',
+            m4a: 'audio/mp4',
+            glb: 'model/gltf-binary',
+            gltf: 'model/gltf+json',
+            obj: 'model/obj',
+            stl: 'model/stl',
+            ply: 'application/octet-stream',
+            spz: 'application/octet-stream',
+            dxf: 'application/dxf',
+            pdf: 'application/pdf',
+          };
+          return map[ext] || 'application/octet-stream';
+        }
+
+        function bytesToB64(bytes) {
+          let bin = '';
+          const chunk = 8192;
+          for (let i = 0; i < bytes.length; i += chunk) {
+            bin += String.fromCharCode.apply(null, Array.from(bytes.subarray(i, i + chunk)));
+          }
+          return btoa(bin);
+        }
+
+        async function readFileAsBase64(file) {
+          if (file && typeof file.arrayBuffer === 'function') {
+            const buf = await file.arrayBuffer();
+            return bytesToB64(new Uint8Array(buf));
+          }
+          if (typeof FileReader !== 'undefined') {
+            return new Promise((resolve, reject) => {
+              const r = new FileReader();
+              r.onload = () => {
+                const s = String(r.result || '');
+                const idx = s.indexOf(',');
+                resolve(idx !== -1 ? s.slice(idx + 1) : s);
+              };
+              r.onerror = () => reject(new Error('Failed to read file'));
+              r.readAsDataURL(file);
+            });
+          }
+          throw new Error('File reading unsupported');
+        }
+
+        async function uploadFilesToSpace(fileList) {
+          const files = Array.from(fileList || []);
+          if (!files.length) return [];
+          const uploaded = [];
+          for (const file of files) {
+            const cleanName = String(file.name || 'upload.bin').replace(/[^a-zA-Z0-9._-]+/g, '_');
+            const mimeType = (file.type && String(file.type).trim()) || inferMimeFromFilename(cleanName);
+            const modality = inferMediaModality(cleanName, mimeType, null);
+            let dir = '/files';
+            if (modality === 'image') dir = '/images';
+            else if (modality === 'video') dir = '/videos';
+            else if (modality === 'audio') dir = '/audio';
+            else if (modality === 'model3d') dir = '/models3d';
+            const targetPath = dir + '/' + cleanName;
+            try {
+              const b64 = file._base64 || await readFileAsBase64(file);
+              const res = await apiJson('/api/space/file', {
+                body: {
+                  scope: state.scope,
+                  owner_id: state.ownerId,
+                  path: targetPath,
+                  content: b64,
+                  is_base64: true,
+                  mime_type: mimeType,
+                  action: 'write',
+                  updated_by: resolvePeerId(),
+                },
+              });
+              const sha = (res && res.sha256) || '';
+              if (modality === 'image') {
+                attachImageRef({
+                  name: cleanName,
+                  path: targetPath,
+                  url: buildSpaceRawUrl(targetPath, sha),
+                  base64: b64,
+                  mimeType,
+                  sha256: sha,
+                });
+              }
+              uploaded.push(targetPath);
+              notify('Uploaded ' + targetPath + ' to .space', false);
+            } catch (err) {
+              notify('Upload failed for ' + cleanName + ': ' + err.message, true);
+            }
+          }
+          if (uploaded.length) {
+            await fetchSpaceLs();
+            await selectContextItem('space', 'file', uploaded[uploaded.length - 1]);
+          }
+          return uploaded;
+        }
+
         async function selectContextItem(source, kind, path) {
           if (source === 'space' && (kind === 'dir' || kind === 'up')) {
             state.spacePath = _wsNormDir(path || '/');
@@ -2217,6 +3150,53 @@ def _workstation_js() -> str:
           updateOutputTargetTag();
 
           if (source === 'space') {
+            const fileRec = (state.spaceFiles || []).find((f) => f && f.path === path) || {};
+            const isBinaryMedia = isMediaOrBinaryPath(path, fileRec.mime_type);
+            if (isBinaryMedia) {
+              let probe = null;
+              let sha = fileRec.sha256 || '';
+              try {
+                const probeRes = await apiJson('/api/media/probe', {
+                  channel: 'mediaProbe',
+                  body: {
+                    scope: state.scope,
+                    owner_id: state.ownerId,
+                    path,
+                  },
+                });
+                probe = probeRes.probe || probeRes || null;
+                if (probe && probe.sha256) sha = probe.sha256;
+              } catch (err) {
+                if (err.name === 'AbortError') return;
+              }
+              state.selectedSha256 = sha;
+              state.selectedProbe = probe;
+              state.selectedMime = (probe && probe.mime_type) || fileRec.mime_type || inferMimeFromFilename(path);
+              const rawUrl = buildSpaceRawUrl(path, sha);
+              state.selectedMediaUrl = rawUrl;
+              const mod = inferMediaModality(path, state.selectedMime, probe);
+              mountMediaStage({ path, rawUrl, probe, mime_type: state.selectedMime, modality: mod });
+              if (mod === 'image') {
+                attachImageRef({
+                  name: String(path).split('/').pop(),
+                  path,
+                  url: rawUrl,
+                  mimeType: state.selectedMime,
+                  sha256: sha,
+                });
+              } else if (mod === 'model3d') {
+                state.lastGlbPath = path;
+                state.lastGlbUrl = rawUrl;
+                const openWsBtn = el('wsOpenInWorkstationBtn');
+                const metaEl = el('ws3dMeshMeta');
+                const noteEl = el('ws3dStatusNote');
+                if (openWsBtn) openWsBtn.disabled = false;
+                if (metaEl) metaEl.textContent = formatMediaMetaBadge(probe, path);
+                if (noteEl) noteEl.textContent = '3D asset ready (' + path + ') · Streamed via ?raw=1.';
+                if (/\.glb$/i.test(path) && state.mode !== '3d' && state.mode !== 'atlas') switchMode('3d');
+              }
+              return;
+            }
             try {
               const rec = await apiJson(
                 '/api/space/file?scope=' + encodeURIComponent(state.scope) +
@@ -2225,14 +3205,9 @@ def _workstation_js() -> str:
                 { channel: 'spaceFile' }
               );
               state.selectedContent = rec.content != null ? rec.content : null;
-              if (/\.glb$/i.test(path) && rec.content_b64) {
-                state.lastGlbPath = path;
-                state.lastGlbB64 = rec.content_b64;
-                mountGlbPreview(rec.content_b64, path);
-                if (state.mode !== '3d') switchMode('3d');
-              } else if (/\.(png|jpe?g|webp|gif|svg|mp4|webm|mov)$/i.test(path)) {
-                mountMediaPreview(path, rec);
-              } else if (state.mode === 'audit') {
+              state.selectedSha256 = rec.sha256 || fileRec.sha256 || '';
+              state.selectedProbe = null;
+              if (state.mode === 'audit') {
                 updateOutputTargetTag();
               }
             } catch (err) {
@@ -2267,33 +3242,41 @@ def _workstation_js() -> str:
           return modelViewerLoader;
         }
 
-        function mountGlbPreview(b64, pathLabel) {
+        function mountGlbPreview(b64, pathLabel, rawUrlOverride) {
           const note = el('ws3dStatusNote');
           const meta = el('ws3dMeshMeta');
           const openWsBtn = el('wsOpenInWorkstationBtn');
 
-          if (state.lastGlbUrl && typeof URL !== 'undefined' && URL.revokeObjectURL) {
+          if (state.lastGlbUrl && state.lastGlbUrl.indexOf('blob:') === 0 && typeof URL !== 'undefined' && URL.revokeObjectURL) {
             try { URL.revokeObjectURL(state.lastGlbUrl); } catch (e) {}
             state.lastGlbUrl = '';
           }
 
           let byteLen = 0;
-          try {
-            const bytes = b64ToBytes(b64);
-            byteLen = bytes.byteLength;
-            if (typeof Blob !== 'undefined' && typeof URL !== 'undefined' && URL.createObjectURL) {
-              const blob = new Blob([bytes], { type: 'model/gltf-binary' });
-              state.lastGlbUrl = URL.createObjectURL(blob);
+          if (b64) {
+            try {
+              const bytes = b64ToBytes(b64);
+              byteLen = bytes.byteLength;
+              if (typeof Blob !== 'undefined' && typeof URL !== 'undefined' && URL.createObjectURL) {
+                const blob = new Blob([bytes], { type: 'model/gltf-binary' });
+                state.lastGlbUrl = URL.createObjectURL(blob);
+              }
+            } catch (e) {
+              if (note) note.textContent = 'GLB decode error: ' + e.message;
+              return;
             }
-          } catch (e) {
-            if (note) note.textContent = 'GLB decode error: ' + e.message;
-            return;
+          } else if (rawUrlOverride) {
+            state.lastGlbUrl = rawUrlOverride;
           }
 
           const target = pathLabel || state.lastGlbPath;
-          if (meta) meta.textContent = target + ' · ' + byteLen + ' B';
-          if (note) note.textContent = 'GLB ready (' + byteLen + ' bytes) · Click "View in Workstation ↗" to inspect in the File Viewer.';
+          if (meta) meta.textContent = target + (byteLen ? (' · ' + byteLen + ' B') : ' · streamed');
+          if (note) note.textContent = 'GLB ready' + (byteLen ? (' (' + byteLen + ' bytes)') : '') + ' · Previewed in Media Stage & File Viewer.';
           if (openWsBtn) openWsBtn.disabled = false;
+          const stageUrl = rawUrlOverride || state.lastGlbUrl || buildSpaceRawUrl(target, state.selectedSha256 || '');
+          state.selectedPath = target;
+          state.selectedMediaUrl = stageUrl;
+          mountMediaStage({ path: target, rawUrl: stageUrl, probe: state.selectedProbe, modality: 'model3d' });
         }
 
         function openGlbInWorkstationViewer() {
@@ -2454,11 +3437,782 @@ def _workstation_js() -> str:
             const list = Array.isArray(data) ? data : (data.models || []);
             if (list.length) state.modelsByGateway[targetGw] = list;
             if (state.gateway === targetGw) populateModelSelect();
-            populateArenaSelects();
           } catch (err) {
             if (err.name === 'AbortError') return;
             if (state.gateway === targetGw) populateModelSelect();
-            populateArenaSelects();
+          }
+        }
+
+        const WS_SIDES = ['A', 'B', 'C', 'D'];
+        const WS_CONFIGURED_FALLBACKS = [
+          { id: 'gemini-brain', name: 'Gemini 2.5 Flash (Configured)', model: 'google/gemini-2.5-flash', kind: 'configured' },
+          { id: 'claude-brain', name: 'Claude 3.7 Sonnet (Configured)', model: 'anthropic/claude-3.7-sonnet', kind: 'configured' },
+          { id: 'openai-brain', name: 'GPT-4o (Configured)', model: 'openai/gpt-4o', kind: 'configured' },
+        ];
+
+        function modelGatewayBadge(m) {
+          if (!m || typeof m !== 'object') return 'POOLED';
+          const mid = String(m.id || m.model || '').toLowerCase();
+          const gw = String(m.gateway || '').toLowerCase();
+          if (m.tee === true || gw === 'tee' || mid.indexOf('/tee/') !== -1) return 'ATTESTED';
+          if (m.uncensored === true || gw === 'heretic' || mid.indexOf('heretic') !== -1) return 'UNCENSORED';
+          if (m.kind === 'configured' || gw === 'configured') return 'CONFIGURED';
+          return 'POOLED';
+        }
+
+        function getMergedArenaModels() {
+          const mApi = window.TinCanMentions;
+          const sharedCatalog = Array.isArray(window.TinCanArenaModels) ? window.TinCanArenaModels : [];
+          const localCatalog = Array.isArray(state.arenaModelsCatalog) ? state.arenaModelsCatalog : [];
+          const openrouterList = state.modelsByGateway.openrouter || FALLBACK_MODELS.openrouter || [];
+          const hereticList = state.modelsByGateway.heretic || FALLBACK_MODELS.heretic || [];
+          const teeList = state.modelsByGateway.tee || FALLBACK_MODELS.tee || [];
+          if (mApi && typeof mApi.mergeArenaModels === 'function') {
+            return mApi.mergeArenaModels(
+              localCatalog,
+              sharedCatalog,
+              WS_CONFIGURED_FALLBACKS,
+              openrouterList,
+              hereticList,
+              teeList
+            );
+          }
+          return [].concat(localCatalog, openrouterList, hereticList, teeList);
+        }
+
+        async function hydrateArenaModels() {
+          if (typeof fetch !== 'function') return getMergedArenaModels();
+          try {
+            const data = await apiJson('/api/mesh/arena/models', { channel: 'arenaModels' });
+            const list = Array.isArray(data && data.models) ? data.models : [];
+            if (list.length) {
+              state.arenaModelsCatalog = list;
+              const merged = getMergedArenaModels();
+              window.TinCanArenaModels = merged;
+              return merged;
+            }
+          } catch (err) {
+            if (err && err.name === 'AbortError') return getMergedArenaModels();
+          }
+          return getMergedArenaModels();
+        }
+
+        function shortNameFor(m) {
+          const mApi = window.TinCanMentions;
+          if (mApi && typeof mApi.shortModelName === 'function') return mApi.shortModelName(m);
+          const id = (m && typeof m === 'object') ? (m.id || m.model || '') : String(m || '');
+          const clean = String(id).trim().replace(/^@+/, '');
+          const idx = clean.lastIndexOf('/');
+          return idx >= 0 ? clean.slice(idx + 1) : clean;
+        }
+
+        function findActiveMentionAtCursor(inputEl) {
+          if (!inputEl) return null;
+          const val = String(inputEl.value || '');
+          const caret = typeof inputEl.selectionStart === 'number' ? inputEl.selectionStart : val.length;
+          const before = val.slice(0, caret);
+          const m = before.match(/(?:^|([\s(\[{"'`,;]))@([\w.\-\/:]*)$/);
+          if (!m) return null;
+          const query = m[2] || '';
+          const atOffset = before.length - query.length - 1;
+          return { query, start: atOffset, end: caret };
+        }
+
+        function filterMentionModels(query) {
+          const q = String(query || '').trim().toLowerCase();
+          const models = getMergedArenaModels();
+          if (!q) return models.slice(0, 8);
+          const scored = [];
+          for (let i = 0; i < models.length; i++) {
+            const m = models[i];
+            const id = String(m.id || '').toLowerCase();
+            const name = String(m.name || '').toLowerCase();
+            const shortN = shortNameFor(m).toLowerCase();
+            const aliases = Array.isArray(m.aliases) ? m.aliases.map((a) => String(a).toLowerCase()) : [];
+            let score = -1;
+            if (shortN === q || id === q || aliases.indexOf(q) !== -1) score = 100;
+            else if (shortN.indexOf(q) === 0 || aliases.some((a) => a.indexOf(q) === 0)) score = 80;
+            else if (shortN.indexOf(q) !== -1 || id.indexOf(q) !== -1 || name.indexOf(q) !== -1 || aliases.some((a) => a.indexOf(q) !== -1)) score = 40;
+            if (score > 0) scored.push({ m, score, idx: i });
+          }
+          scored.sort((a, b) => (b.score - a.score) || (a.idx - b.idx));
+          return scored.slice(0, 8).map((x) => x.m);
+        }
+
+        function hideWsMentionPopover() {
+          const pop = el('wsMentionPopover');
+          const inp = el('wsDirectiveInput');
+          if (pop) {
+            pop.classList.add('hidden');
+            pop.innerHTML = '';
+          }
+          if (inp) {
+            if (typeof inp.setAttribute === 'function') inp.setAttribute('aria-expanded', 'false');
+            if (typeof inp.removeAttribute === 'function') inp.removeAttribute('aria-activedescendant');
+            else if (typeof inp.setAttribute === 'function') inp.setAttribute('aria-activedescendant', '');
+          }
+          state.mentionPopoverItems = [];
+          state.mentionActiveIdx = 0;
+          state.mentionActiveRange = null;
+        }
+
+        function renderWsMentionPopover(models, activeRange) {
+          const pop = el('wsMentionPopover');
+          const inp = el('wsDirectiveInput');
+          if (!pop || !inp) return;
+          if (!models || !models.length) {
+            hideWsMentionPopover();
+            return;
+          }
+          state.mentionPopoverItems = models;
+          state.mentionActiveRange = activeRange;
+          state.mentionActiveIdx = Math.max(0, Math.min(state.mentionActiveIdx, models.length - 1));
+          pop.innerHTML = models.map((m, idx) => {
+            const optId = 'wsMentionOpt-' + idx;
+            const sn = shortNameFor(m);
+            const badge = modelGatewayBadge(m);
+            const activeCls = idx === state.mentionActiveIdx ? ' is-active' : '';
+            return (
+              '<button type="button" id="' + esc(optId) + '" role="option" aria-selected="' + (idx === state.mentionActiveIdx ? 'true' : 'false') + '" ' +
+              'class="ws-mention-item' + activeCls + '" data-ws-mention-idx="' + idx + '" data-model-id="' + esc(m.id) + '">' +
+                '<span class="ws-mention-item-main">' +
+                  '<span class="ws-mention-item-short">@' + esc(sn) + '</span>' +
+                  '<span class="ws-mention-item-id">' + esc(m.id) + '</span>' +
+                '</span>' +
+                '<span class="ws-mention-gw">' + esc(badge) + '</span>' +
+              '</button>'
+            );
+          }).join('');
+          pop.classList.remove('hidden');
+          inp.setAttribute('aria-expanded', 'true');
+          inp.setAttribute('aria-controls', 'wsMentionPopover');
+          inp.setAttribute('aria-activedescendant', 'wsMentionOpt-' + state.mentionActiveIdx);
+          pop.querySelectorAll('[data-ws-mention-idx]').forEach((btn) => {
+            btn.onmousedown = (ev) => { ev.preventDefault(); };
+            btn.onclick = () => {
+              const i = Number(btn.getAttribute('data-ws-mention-idx'));
+              const chosen = state.mentionPopoverItems[i];
+              if (chosen) selectWsMentionModel(chosen);
+            };
+          });
+        }
+
+        function syncWsMentionBindingsFromText() {
+          const inp = el('wsDirectiveInput');
+          const mApi = window.TinCanMentions;
+          if (!inp || !mApi || typeof mApi.parseMentions !== 'function') return;
+          const parsed = mApi.parseMentions(inp.value || '');
+          const presentLow = Object.create(null);
+          (parsed.mentions || []).forEach((raw) => { presentLow[String(raw).toLowerCase()] = true; });
+          Object.keys(state.mentionBindings).forEach((k) => {
+            if (!presentLow[k]) delete state.mentionBindings[k];
+          });
+          renderWsMentionChips();
+        }
+
+        function renderWsMentionChips() {
+          const strip = el('wsMentionChips');
+          if (!strip) return;
+          const keys = Object.keys(state.mentionBindings);
+          if (!keys.length) {
+            strip.classList.add('hidden');
+            strip.innerHTML = '';
+            return;
+          }
+          strip.innerHTML = keys.map((k) => {
+            const fullId = state.mentionBindings[k];
+            return (
+              '<span class="ws-mention-chip" data-model-id="' + esc(fullId) + '">' +
+                '<span>@' + esc(k) + '</span>' +
+                '<button type="button" class="ws-mention-chip-rm" data-ws-rm-chip="' + esc(k) + '" aria-label="Remove @' + esc(k) + '">&times;</button>' +
+              '</span>'
+            );
+          }).join('');
+          strip.classList.remove('hidden');
+          strip.querySelectorAll('[data-ws-rm-chip]').forEach((btn) => {
+            btn.onclick = () => removeWsMentionChip(btn.getAttribute('data-ws-rm-chip') || '');
+          });
+        }
+
+        function removeWsMentionChip(shortLow) {
+          if (!shortLow) return;
+          delete state.mentionBindings[shortLow];
+          const inp = el('wsDirectiveInput');
+          if (inp) {
+            const escaped = shortLow.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            const re = new RegExp('(^|[\\s(\\[{"\'`,;])@' + escaped + '(?=$|[\\s.,;:!?\\])}"\'])', 'gi');
+            inp.value = String(inp.value || '').replace(re, '$1').replace(/[ \t]{2,}/g, ' ').replace(/^\s+/, '');
+          }
+          renderWsMentionChips();
+          updateWsMentionValidation();
+          updateOutputTargetTag();
+        }
+
+        function selectWsMentionModel(model) {
+          const inp = el('wsDirectiveInput');
+          if (!inp || !model) return;
+          const sn = shortNameFor(model);
+          const val = String(inp.value || '');
+          const range = state.mentionActiveRange || findActiveMentionAtCursor(inp);
+          if (range) {
+            const prefix = val.slice(0, range.start);
+            const suffix = val.slice(range.end);
+            const spacer = suffix.startsWith(' ') ? '' : ' ';
+            inp.value = prefix + '@' + sn + spacer + suffix;
+            const nextPos = prefix.length + 1 + sn.length + spacer.length;
+            if (typeof inp.setSelectionRange === 'function') {
+              try { inp.setSelectionRange(nextPos, nextPos); } catch (e) {}
+            }
+          } else {
+            inp.value = val.replace(/@([^\s]*)$/, '@' + sn + ' ');
+          }
+          state.mentionBindings[sn.toLowerCase()] = String(model.id || '');
+          hideWsMentionPopover();
+          renderWsMentionChips();
+          updateWsMentionValidation();
+          updateOutputTargetTag();
+          if (typeof inp.focus === 'function') inp.focus();
+        }
+
+        function replaceWsTokenWithModel(rawHandle, model) {
+          const inp = el('wsDirectiveInput');
+          if (!inp || !rawHandle || !model) return;
+          const sn = shortNameFor(model);
+          const escaped = String(rawHandle).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+          const re = new RegExp('(^|[\\s(\\[{"\'`,;])@' + escaped + '(?=$|[\\s.,;:!?\\])}"\'])', 'i');
+          inp.value = String(inp.value || '').replace(re, '$1@' + sn);
+          state.mentionBindings[sn.toLowerCase()] = String(model.id || '');
+          renderWsMentionChips();
+          updateWsMentionValidation();
+          updateOutputTargetTag();
+          if (typeof inp.focus === 'function') inp.focus();
+        }
+
+        function suggestFuzzyModels(raw) {
+          const q = String(raw || '').toLowerCase();
+          if (!q) return [];
+          const models = getMergedArenaModels();
+          return models.filter((m) => {
+            const id = String(m.id || '').toLowerCase();
+            const sn = shortNameFor(m).toLowerCase();
+            return sn.indexOf(q.slice(0, 3)) !== -1 || id.indexOf(q.slice(0, 3)) !== -1;
+          }).slice(0, 4);
+        }
+
+        function renderWsMentionValidation(res) {
+          const box = el('wsMentionValidation');
+          const btn = el('wsDispatchBtn');
+          if (!res) {
+            if (box) { box.classList.add('hidden'); box.innerHTML = ''; }
+            if (btn) { btn.disabled = false; btn.setAttribute('aria-disabled', 'false'); }
+            return null;
+          }
+          const hasBlock = Boolean((res.ambiguous && res.ambiguous.length) || (res.unknown && res.unknown.length));
+          if (btn) {
+            btn.disabled = hasBlock;
+            btn.setAttribute('aria-disabled', hasBlock ? 'true' : 'false');
+          }
+          if (!box) return res;
+          if (!hasBlock && (!res.overflow || !res.overflow.length)) {
+            box.classList.add('hidden');
+            box.innerHTML = '';
+            return res;
+          }
+          const lines = [];
+          const candMap = Object.create(null);
+          (res.ambiguous || []).forEach((item) => {
+            const cands = (item.candidates || []).slice(0, 4);
+            const pills = cands.map((c, idx) => {
+              const key = 'amb_' + item.raw + '_' + idx;
+              candMap[key] = { raw: item.raw, model: c };
+              return '<button type="button" class="ws-mention-cand-btn" data-ws-cand-key="' + esc(key) + '">@' + esc(shortNameFor(c)) + ' (' + esc(c.id) + ')</button>';
+            }).join('');
+            lines.push(
+              '<div><span class="ws-mention-bad-tok">@' + esc(item.raw) + '</span> is ambiguous. Did you mean:</div>' +
+              '<div class="ws-mention-cand-row">' + pills + '</div>'
+            );
+          });
+          (res.unknown || []).forEach((item) => {
+            const fuzzy = suggestFuzzyModels(item.raw);
+            const pills = fuzzy.map((c, idx) => {
+              const key = 'unk_' + item.raw + '_' + idx;
+              candMap[key] = { raw: item.raw, model: c };
+              return '<button type="button" class="ws-mention-cand-btn" data-ws-cand-key="' + esc(key) + '">@' + esc(shortNameFor(c)) + '</button>';
+            }).join('');
+            lines.push(
+              '<div>Unknown model <span class="ws-mention-bad-tok">@' + esc(item.raw) + '</span>.' + (pills ? ' Did you mean:' : '') + '</div>' +
+              (pills ? '<div class="ws-mention-cand-row">' + pills + '</div>' : '')
+            );
+          });
+          if (!hasBlock && res.overflow && res.overflow.length) {
+            const ignored = res.overflow.map((m) => '@' + shortNameFor(m)).join(', ');
+            lines.push('<div>Arena capped at 4 models — extra mentions ignored: ' + esc(ignored) + '</div>');
+          }
+          box.className = 'ws-mention-validation' + (hasBlock ? '' : ' is-warning');
+          box.innerHTML = lines.join('');
+          box.classList.remove('hidden');
+          box.querySelectorAll('[data-ws-cand-key]').forEach((cbtn) => {
+            cbtn.onclick = () => {
+              const rec = candMap[cbtn.getAttribute('data-ws-cand-key')];
+              if (rec) replaceWsTokenWithModel(rec.raw, rec.model);
+            };
+          });
+          return res;
+        }
+
+        function updateWsMentionValidation() {
+          const inp = el('wsDirectiveInput');
+          const mApi = window.TinCanMentions;
+          if (!inp || !mApi || typeof mApi.resolvePromptMentions !== 'function') return null;
+          const raw = String(inp.value || '');
+          const parsed = parseSlashDirective(raw);
+          if (parsed.is_slash || raw.indexOf('@') === -1) {
+            return renderWsMentionValidation(null);
+          }
+          const res = mApi.resolvePromptMentions(raw, getMergedArenaModels(), {
+            knownPeerHandles: [],
+            bindings: state.mentionBindings,
+          });
+          return renderWsMentionValidation(res);
+        }
+
+        async function postChatWithOptionalStream(body, onChunk) {
+          if (typeof fetch !== 'function') {
+            throw new Error('fetch unavailable');
+          }
+          const res = await fetch('/api/chat', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body),
+          });
+          const ct = (res.headers && typeof res.headers.get === 'function') ? String(res.headers.get('content-type') || '').toLowerCase() : '';
+          if (res.ok && ct.indexOf('text/event-stream') !== -1 && res.body && typeof res.body.getReader === 'function') {
+            const reader = res.body.getReader();
+            const decoder = new TextDecoder();
+            let buf = '';
+            let accText = '';
+            let lastMeta = {};
+            while (true) {
+              const step = await reader.read();
+              if (step.done) break;
+              buf += decoder.decode(step.value, { stream: true });
+              const lines = buf.split('\n');
+              buf = lines.pop() || '';
+              for (let i = 0; i < lines.length; i++) {
+                const ln = lines[i].trim();
+                if (!ln.startsWith('data:')) continue;
+                const payload = ln.slice(5).trim();
+                if (!payload || payload === '[DONE]') continue;
+                try {
+                  const obj = JSON.parse(payload);
+                  const delta = (obj.choices && obj.choices[0] && obj.choices[0].delta && obj.choices[0].delta.content) || obj.delta || '';
+                  if (delta) {
+                    accText += delta;
+                    if (typeof onChunk === 'function') onChunk(accText);
+                  }
+                  if (obj.usage || obj.billing || obj.cost_usd !== undefined) {
+                    lastMeta = obj;
+                  }
+                } catch (e) {}
+              }
+            }
+            const toks = (lastMeta.usage && lastMeta.usage.total_tokens) || (lastMeta.billing && (lastMeta.billing.tokens_billed || lastMeta.billing.total_tokens)) || 0;
+            const costUsd = Number((lastMeta.billing && lastMeta.billing.cost_usd != null ? lastMeta.billing.cost_usd : lastMeta.cost_usd) ?? 0);
+            return { ok: true, status: res.status, data: lastMeta, text: accText || '(empty response)', tokens: toks, costUsd };
+          }
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            const err = new Error((data && (data.error || data.message)) || ('HTTP ' + res.status));
+            err.status = res.status;
+            err.data = data;
+            throw err;
+          }
+          const text = (data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) ||
+            data.reply || data.text || '(empty response)';
+          const toks = (data.usage && data.usage.total_tokens) || (data.billing && (data.billing.tokens_billed || data.billing.total_tokens)) || 0;
+          const costUsd = Number((data.billing && data.billing.cost_usd != null ? data.billing.cost_usd : data.cost_usd) ?? 0);
+          return { ok: true, status: res.status, data, text, tokens: toks, costUsd };
+        }
+
+        function computeCardTotals(card) {
+          let totalCost = 0;
+          let totalToks = 0;
+          (card.sides || []).forEach((s) => {
+            const col = card.columns[s];
+            if (col && col.status === 'done') {
+              totalCost += Number(col.costUsd || 0);
+              totalToks += Number(col.tokens || 0);
+            }
+          });
+          return { totalCost, totalToks };
+        }
+
+        function renderWsInlineArenaCards() {
+          const thread = el('wsInlineArenaThread');
+          if (!thread) return;
+          if (!state.inlineArenaCards.length) {
+            thread.classList.add('hidden');
+            thread.innerHTML = '';
+            return;
+          }
+          const merged = getMergedArenaModels();
+          thread.innerHTML = state.inlineArenaCards.map((card) => {
+            if (card.single) {
+              const col = card.columns.A || {};
+              const statusText = col.status === 'running'
+                ? ('Running… ' + Number(col.elapsedMs || 0) + ' ms')
+                : (col.status === 'error' ? 'Failed' : (Number(col.tokens || 0) + ' tok · ' + Number(col.elapsedMs || 0) + ' ms · $' + Number(col.costUsd || 0).toFixed(5)));
+              return (
+                '<article class="ws-inline-arena-card" data-ws-card-id="' + esc(card.cardId) + '">' +
+                  '<div class="ws-inline-arena-hdr">' +
+                    '<div class="ws-top-group">' +
+                      '<span class="ws-badge ws-badge--pos">@' + esc(shortNameFor(card.models[0])) + '</span>' +
+                      '<span class="ws-inline-arena-prompt" title="' + esc(card.prompt) + '">' + esc(card.prompt || '(empty prompt)') + '</span>' +
+                    '</div>' +
+                    '<div class="ws-inline-arena-controls">' +
+                      '<span class="ws-mono-xs ws-muted">' + esc(statusText) + '</span>' +
+                      '<button type="button" class="ws-btn ws-btn--sm" data-ws-card-act="rerun" data-card-id="' + esc(card.cardId) + '">Re-run</button>' +
+                    '</div>' +
+                  '</div>' +
+                  '<div class="ws-inline-arena-col">' +
+                    '<div class="ws-inline-arena-col-hdr"><span>' + esc(card.models[0].id) + '</span><span class="ws-badge">' + esc(modelGatewayBadge(card.models[0])) + '</span></div>' +
+                    '<div class="ws-inline-arena-col-body' + (col.status === 'error' ? ' is-error' : '') + '">' + esc(col.text || 'Waiting for response…') + '</div>' +
+                  '</div>' +
+                '</article>'
+              );
+            }
+            const totals = computeCardTotals(card);
+            const colsCount = card.sides.length;
+            const revealNames = !card.blind || Boolean(card.votedSide);
+            const allSettled = card.sides.every((s) => {
+              const c = card.columns[s];
+              return c && (c.status === 'done' || c.status === 'error');
+            });
+            const doneCount = card.sides.filter((s) => {
+              const c = card.columns[s];
+              return c && c.status === 'done';
+            }).length;
+            const errBarHtml = card.matchError
+              ? '<div class="ws-inline-arena-errbar">' + esc(card.matchError) + '</div>'
+              : '';
+            const colsHtml = card.sides.map((side, idx) => {
+              const m = card.models[idx];
+              const col = card.columns[side] || { status: 'running', text: 'Running…', tokens: 0, elapsedMs: 0, costUsd: 0 };
+              const titleText = revealNames ? (m.id || shortNameFor(m)) : ('Blind: Model ' + side);
+              const isWin = card.votedSide === side;
+              const swapOpts = revealNames ? merged.map((cand) => (
+                '<option value="' + esc(cand.id) + '"' + (cand.id === m.id ? ' selected' : '') + '>' + esc(shortNameFor(cand) + ' · ' + cand.id) + '</option>'
+              )).join('') : '';
+              const swapHtml = revealNames
+                ? ('<div><select class="ws-inline-arena-swap" aria-label="Swap model for side ' + esc(side) + '" data-ws-swap-card="' + esc(card.cardId) + '" data-ws-swap-idx="' + idx + '"' + (card.running ? ' disabled' : '') + '>' + swapOpts + '</select></div>')
+                : '<div><select class="ws-inline-arena-swap" aria-label="Swap model hidden during Blind Mode" disabled><option value="" selected>Blind — vote to reveal</option></select></div>';
+              const badgeHtml = col.refunded
+                ? '<span class="ws-badge ws-badge--danger">Refunded</span>'
+                : (col.status === 'running'
+                    ? '<span class="ws-badge">Running… ' + Number(col.elapsedMs || 0) + ' ms</span>'
+                    : '<span class="ws-badge">' + esc(revealNames ? modelGatewayBadge(m) : 'BLIND') + '</span>');
+              const voteDisabled = Boolean(card.votedSide) || Boolean(card.matchError) || col.status !== 'done' || !allSettled || doneCount < 2;
+              const voteLabel = isWin ? ('Voted ' + side + ' · +150 XP') : ('Vote ' + side + ' (+150 XP)');
+              return (
+                '<div class="ws-inline-arena-col' + (isWin ? ' is-winner' : '') + '" data-ws-side="' + esc(side) + '">' +
+                  '<div class="ws-inline-arena-col-hdr">' +
+                    '<span>' + esc(side + ' · ' + titleText) + '</span>' +
+                    badgeHtml +
+                  '</div>' +
+                  swapHtml +
+                  '<div class="ws-inline-arena-col-body' + (col.status === 'error' ? ' is-error' : '') + '">' + esc(col.text || (col.status === 'running' ? 'Dispatching…' : '')) + '</div>' +
+                  '<div class="ws-inline-arena-col-foot">' +
+                    '<span>' + Number(col.tokens || 0) + ' tok · ' + Number(col.elapsedMs || 0) + ' ms · $' + Number(col.costUsd || 0).toFixed(5) + '</span>' +
+                    '<button type="button" class="ws-btn ws-btn--sm' + (isWin ? ' ws-btn--pos' : '') + '" data-ws-card-act="vote" data-card-id="' + esc(card.cardId) + '" data-side="' + esc(side) + '"' + (voteDisabled ? ' disabled aria-disabled="true"' : '') + '>' + esc(voteLabel) + '</button>' +
+                  '</div>' +
+                '</div>'
+              );
+            }).join('');
+            return (
+              '<article class="ws-inline-arena-card" data-ws-card-id="' + esc(card.cardId) + '">' +
+                '<div class="ws-inline-arena-hdr">' +
+                  '<div class="ws-top-group">' +
+                    '<span class="ws-badge ws-badge--ink">' + colsCount + '-Way Arena</span>' +
+                    '<span class="ws-badge ws-badge--pos">Total: $' + totals.totalCost.toFixed(5) + ' · ' + totals.totalToks + ' tok</span>' +
+                    '<span class="ws-inline-arena-prompt" title="' + esc(card.prompt) + '">' + esc(card.prompt || '(empty prompt)') + '</span>' +
+                  '</div>' +
+                  '<div class="ws-inline-arena-controls">' +
+                    '<button type="button" class="ws-pill' + (card.blind ? ' is-active' : '') + '" data-ws-card-act="blind" data-card-id="' + esc(card.cardId) + '">' + (card.blind ? 'Blind: ON' : 'Blind Mode') + '</button>' +
+                    '<button type="button" class="ws-btn ws-btn--sm" data-ws-card-act="rerun" data-card-id="' + esc(card.cardId) + '"' + (card.running ? ' disabled' : '') + '>Re-run</button>' +
+                  '</div>' +
+                '</div>' +
+                errBarHtml +
+                '<div class="ws-inline-arena-grid" style="--ws-arena-cols:' + colsCount + ';">' +
+                  colsHtml +
+                '</div>' +
+              '</article>'
+            );
+          }).join('');
+          thread.classList.remove('hidden');
+
+          thread.querySelectorAll('[data-ws-card-act]').forEach((btn) => {
+            btn.onclick = () => {
+              const act = btn.getAttribute('data-ws-card-act');
+              const cardId = btn.getAttribute('data-card-id');
+              const side = btn.getAttribute('data-side');
+              const card = state.inlineArenaCards.find((c) => c.cardId === cardId);
+              if (!card) return;
+              if (act === 'blind') {
+                card.blind = !card.blind;
+                renderWsInlineArenaCards();
+              } else if (act === 'rerun') {
+                if (card.single) runInlineSingleModel(card.models[0], card.prompt, card.cardId);
+                else runInlineArenaMatch(card.models, card.prompt, card.overflow || [], card.cardId);
+              } else if (act === 'vote') {
+                voteInlineArenaCard(card, side);
+              }
+            };
+          });
+          thread.querySelectorAll('[data-ws-swap-card]').forEach((sel) => {
+            sel.onchange = () => {
+              const cardId = sel.getAttribute('data-ws-swap-card');
+              const idx = Number(sel.getAttribute('data-ws-swap-idx'));
+              const nextId = sel.value;
+              const card = state.inlineArenaCards.find((c) => c.cardId === cardId);
+              if (!card || !nextId) return;
+              if (card.models.some((m, i) => i !== idx && m.id === nextId)) {
+                notify('Duplicate model already selected in this match.', true);
+                renderWsInlineArenaCards();
+                return;
+              }
+              const chosen = merged.find((m) => m.id === nextId);
+              if (!chosen) return;
+              const nextModels = card.models.slice();
+              nextModels[idx] = chosen;
+              runInlineArenaMatch(nextModels, card.prompt, card.overflow || [], card.cardId);
+            };
+          });
+        }
+
+        async function runInlineSingleModel(model, cleanedPrompt, replaceCardId) {
+          const prompt = String(cleanedPrompt || '').trim() || 'Hello from TinCan Workstation';
+          let card = replaceCardId ? state.inlineArenaCards.find((c) => c.cardId === replaceCardId) : null;
+          if (!card) {
+            card = {
+              cardId: 'ws-single-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6),
+              single: true,
+              prompt,
+              models: [model],
+              sides: ['A'],
+              running: true,
+              columns: { A: { status: 'running', text: 'Running…', tokens: 0, elapsedMs: 0, costUsd: 0 } },
+            };
+            state.inlineArenaCards.unshift(card);
+          } else {
+            card.models = [model];
+            card.prompt = prompt;
+            card.running = true;
+            card.columns = { A: { status: 'running', text: 'Running…', tokens: 0, elapsedMs: 0, costUsd: 0 } };
+          }
+          renderWsInlineArenaCards();
+          const t0 = Date.now();
+          try {
+            const res = await postChatWithOptionalStream({
+              model: model.id,
+              prompt,
+              scope: state.scope,
+              owner_id: state.ownerId,
+              active_file: state.selectedPath || null,
+              use_space_context: true,
+              peer_id: resolvePeerId(),
+            }, (partial) => {
+              card.columns.A.text = partial;
+              card.columns.A.elapsedMs = Math.max(1, Date.now() - t0);
+              renderWsInlineArenaCards();
+            });
+            card.columns.A = {
+              status: 'done',
+              text: res.text,
+              tokens: res.tokens,
+              elapsedMs: Math.max(1, Date.now() - t0),
+              costUsd: res.costUsd,
+            };
+            state.sessionSpendUsd += res.costUsd;
+            addJob('chat-' + Date.now().toString(16).slice(-5), 'chat', '@' + shortNameFor(model), 'DONE', res.tokens + ' tok');
+          } catch (err) {
+            card.columns.A = {
+              status: 'error',
+              text: 'Error: ' + (err && err.message ? err.message : 'Chat failed'),
+              tokens: 0,
+              elapsedMs: Math.max(1, Date.now() - t0),
+              costUsd: 0,
+            };
+            addJob('chat-err-' + Date.now().toString(16).slice(-5), 'chat', '@' + shortNameFor(model), 'FAILED', err.message || 'error');
+          } finally {
+            card.running = false;
+            renderWsInlineArenaCards();
+            renderTrace();
+          }
+        }
+
+        async function runInlineArenaMatch(models, cleanedPrompt, overflow, replaceCardId) {
+          const modelList = (models || []).slice(0, 4);
+          if (modelList.length < 2) return;
+          const sides = WS_SIDES.slice(0, modelList.length);
+          const prompt = String(cleanedPrompt || '').trim() || 'Evaluate architectural trade-offs.';
+          let card = replaceCardId ? state.inlineArenaCards.find((c) => c.cardId === replaceCardId) : null;
+          if (!card) {
+            card = {
+              cardId: 'ws-arena-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6),
+              single: false,
+              prompt,
+              models: modelList,
+              sides,
+              overflow: overflow || [],
+              blind: false,
+              votedSide: '',
+              matchId: '',
+              matchError: '',
+              running: true,
+              columns: Object.create(null),
+            };
+            state.inlineArenaCards.unshift(card);
+          } else {
+            card.prompt = prompt;
+            card.models = modelList;
+            card.sides = sides;
+            card.overflow = overflow || [];
+            card.votedSide = '';
+            card.matchId = '';
+            card.matchError = '';
+            card.running = true;
+            card.columns = Object.create(null);
+          }
+          sides.forEach((s) => {
+            card.columns[s] = { status: 'running', text: 'Dispatching…', tokens: 0, elapsedMs: 0, costUsd: 0, refunded: false };
+          });
+          renderWsInlineArenaCards();
+
+          const modelIds = modelList.map((m) => m.id);
+          const matchPayload = {
+            models: modelIds,
+            prompt,
+            max_tokens: 512,
+          };
+          if (modelIds.length === 2) {
+            matchPayload.model_a = modelIds[0];
+            matchPayload.model_b = modelIds[1];
+          }
+          try {
+            const mRes = await apiJson('/api/mesh/arena/match', { body: matchPayload });
+            card.matchId = (mRes.match && mRes.match.match_id) || mRes.match_id || '';
+          } catch (matchErr) {
+            const msg = (matchErr && matchErr.message) || 'Arena match creation failed';
+            card.matchError = msg;
+            card.running = false;
+            sides.forEach((s) => {
+              card.columns[s] = { status: 'error', text: msg, tokens: 0, elapsedMs: 0, costUsd: 0, refunded: false };
+            });
+            renderWsInlineArenaCards();
+            notify('Arena match error: ' + msg, true);
+            return;
+          }
+
+          await Promise.allSettled(sides.map(async (side, idx) => {
+            const m = modelList[idx];
+            const t0 = Date.now();
+            let timer = setInterval(() => {
+              if (!card.columns[side] || card.columns[side].status !== 'running') return;
+              card.columns[side].elapsedMs = Math.max(1, Date.now() - t0);
+              const colEl = el('wsInlineArenaThread');
+              if (colEl) {
+                const badge = colEl.querySelector('[data-ws-card-id="' + card.cardId + '"] [data-ws-side="' + side + '"] .ws-badge');
+                if (badge) badge.textContent = 'Running… ' + card.columns[side].elapsedMs + ' ms';
+              }
+            }, 90);
+            try {
+              const chatRes = await postChatWithOptionalStream({
+                model: m.id,
+                prompt,
+                arena: true,
+                match_id: card.matchId,
+                arena_side: side,
+                scope: state.scope,
+                owner_id: state.ownerId,
+                active_file: state.selectedPath || null,
+                use_space_context: true,
+                peer_id: resolvePeerId(),
+              }, (partial) => {
+                card.columns[side].text = partial;
+                card.columns[side].elapsedMs = Math.max(1, Date.now() - t0);
+                renderWsInlineArenaCards();
+              });
+              card.columns[side] = {
+                status: 'done',
+                text: chatRes.text,
+                tokens: chatRes.tokens,
+                elapsedMs: Math.max(1, Date.now() - t0),
+                costUsd: chatRes.costUsd,
+                refunded: false,
+              };
+              state.sessionSpendUsd += chatRes.costUsd;
+            } catch (sideErr) {
+              const errData = (sideErr && sideErr.data) || {};
+              const isRefunded = Boolean(errData.refunded || sideErr.status === 502);
+              card.columns[side] = {
+                status: 'error',
+                text: 'Error: ' + ((sideErr && sideErr.message) || 'Provider failed'),
+                tokens: 0,
+                elapsedMs: Math.max(1, Date.now() - t0),
+                costUsd: 0,
+                refunded: isRefunded,
+              };
+            } finally {
+              if (timer) {
+                clearInterval(timer);
+                timer = null;
+              }
+              renderWsInlineArenaCards();
+            }
+          }));
+
+          card.running = false;
+          renderWsInlineArenaCards();
+          const okCount = sides.filter((s) => card.columns[s] && card.columns[s].status === 'done').length;
+          addJob(
+            'arena-' + String(card.matchId || Date.now().toString(16)).slice(-6),
+            'arena',
+            sides.length + '-way match',
+            okCount === sides.length ? 'DONE' : (okCount > 0 ? 'PARTIAL' : 'FAILED'),
+            modelIds.map((id) => shortNameFor(id)).join(' vs ')
+          );
+          renderTrace();
+        }
+
+        async function voteInlineArenaCard(card, winnerSide) {
+          if (!card || card.votedSide || !winnerSide) return;
+          const idx = card.sides.indexOf(winnerSide);
+          if (idx < 0) return;
+          const modelIds = card.models.map((m) => m.id);
+          const payload = {
+            peer_id: resolvePeerId(),
+            winner_side: winnerSide,
+            winner_alias: modelIds[idx],
+            models: modelIds,
+            model_a: modelIds[0],
+            model_b: modelIds[1],
+            prompt_preview: String(card.prompt || '').slice(0, 40),
+            display_name: safeStorageGet('tincan_username') || resolvePeerId(),
+          };
+          if (card.matchId) payload.match_id = card.matchId;
+          try {
+            await apiJson('/api/mesh/arena/vote', { body: payload });
+            card.votedSide = winnerSide;
+            renderWsInlineArenaCards();
+            if (typeof window.playXpChime === 'function') {
+              try { window.playXpChime(); } catch (e) {}
+            }
+            if (typeof window.pollMeshState === 'function') {
+              try { window.pollMeshState(); } catch (e) {}
+            }
+            notify('Voted Model ' + winnerSide + ' (' + shortNameFor(modelIds[idx]) + ') · +150 XP', false);
+          } catch (err) {
+            notify('Vote error: ' + (err && err.message ? err.message : 'failed'), true);
           }
         }
 
@@ -2960,139 +4714,11 @@ def _workstation_js() -> str:
           }
         }
 
-        async function runArenaBenchmark() {
-          const selA = el('wsArenaModelA');
-          const selB = el('wsArenaModelB');
-          const modelA = (selA && selA.value) || 'anthropic/claude-3.7-sonnet';
-          const modelB = (selB && selB.value) || 'nanogpt/pqhaz/DeepSeek-V4.1-Flash-1017-heretic';
-          const dirInput = el('wsDirectiveInput');
-          const prompt = (dirInput && dirInput.value.trim()) || 'Evaluate architectural trade-offs for zero-knowledge blind relays.';
-          const btn = el('wsArenaRunBtn');
-          if (btn) btn.disabled = true;
-
-          state.arenaMatchId = '';
-          state.arenaLast = null;
-          ['A', 'B'].forEach((s) => {
-            const col = el('wsArenaCol' + s);
-            const out = el('wsArenaOut' + s);
-            const meta = el('wsArenaMeta' + s);
-            const xp = el('wsArenaXp' + s);
-            if (col) col.classList.remove('is-winner');
-            if (out) out.textContent = 'Running benchmark…';
-            if (meta) meta.textContent = 'Dispatching…';
-            if (xp) xp.textContent = '+150 XP';
-          });
-
-          try {
-            let matchId = '';
-            try {
-              const mRes = await apiJson('/api/mesh/arena/match', {
-                body: { model_a: modelA, model_b: modelB, prompt },
-              });
-              matchId = (mRes.match && mRes.match.match_id) || mRes.match_id || '';
-              state.arenaMatchId = matchId;
-            } catch (matchErr) {
-              if (matchErr.status && matchErr.status !== 401 && matchErr.status !== 403) {
-                notify('Arena match notice: ' + matchErr.message, true);
-              }
-            }
-
-            const runSide = async (side, modelId) => {
-              const t0 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
-              const body = {
-                model: modelId,
-                prompt,
-                scope: (typeof window !== 'undefined' && window.currentSpaceScope) || 'user',
-                owner_id: (typeof window !== 'undefined' && window.currentSpaceOwner) || resolvePeerId(),
-                active_file: (typeof window !== 'undefined' && window.currentSpaceFile) || null,
-                use_space_context: true,
-                peer_id: resolvePeerId()
-              };
-              if (matchId) {
-                body.arena = true;
-                body.match_id = matchId;
-                body.arena_side = side;
-              }
-              try {
-                const res = await apiJson('/api/chat', { body });
-                const t1 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
-                const ms = Math.max(1, Math.round(t1 - t0));
-                const text = (res.choices && res.choices[0] && res.choices[0].message && res.choices[0].message.content) ||
-                  res.reply || res.text || '(empty response)';
-                const toks = (res.usage && res.usage.total_tokens) || (res.billing && res.billing.tokens_billed) || 0;
-                const cost = Number(res.cost_usd ?? (res.billing && res.billing.cost_usd) ?? 0);
-                state.sessionSpendUsd += cost;
-                const outEl = el('wsArenaOut' + side);
-                const metaEl = el('wsArenaMeta' + side);
-                if (outEl) outEl.textContent = text;
-                if (metaEl) metaEl.textContent = toks + ' tok · ' + ms + ' ms · $' + cost.toFixed(5);
-                return { ok: true, toks, ms, cost };
-              } catch (sideErr) {
-                const outEl = el('wsArenaOut' + side);
-                const metaEl = el('wsArenaMeta' + side);
-                if (outEl) outEl.textContent = 'Error: ' + sideErr.message;
-                if (metaEl) metaEl.textContent = 'failed';
-                return { ok: false };
-              }
-            };
-
-            const resA = await runSide('A', modelA);
-            const resB = await runSide('B', modelB);
-            state.arenaLast = { modelA, modelB, prompt, matchId };
-            const jobId = matchId ? ('arena-' + String(matchId).slice(-6)) : ('arena-' + Date.now().toString(16).slice(-6));
-            addJob(jobId, 'arena', 'A vs B', (resA.ok && resB.ok) ? 'DONE' : 'PARTIAL', modelB.split('/').pop());
-            renderTrace();
-            notify('Arena benchmark complete (' + modelA.split('/').pop() + ' vs ' + modelB.split('/').pop() + ')', false);
-          } finally {
-            if (btn) btn.disabled = false;
-          }
-        }
-
-        async function voteArena(side) {
-          const winnerSide = side === 'B' ? 'B' : 'A';
-          const selA = el('wsArenaModelA');
-          const selB = el('wsArenaModelB');
-          const modelA = (state.arenaLast && state.arenaLast.modelA) || (selA && selA.value) || 'anthropic/claude-3.7-sonnet';
-          const modelB = (state.arenaLast && state.arenaLast.modelB) || (selB && selB.value) || 'nanogpt/pqhaz/DeepSeek-V4.1-Flash-1017-heretic';
-          const winnerAlias = winnerSide === 'A' ? modelA : modelB;
-          const promptPreview = ((state.arenaLast && state.arenaLast.prompt) || (el('wsDirectiveInput') && el('wsDirectiveInput').value) || '').slice(0, 40);
-
-          const payload = {
-            peer_id: resolvePeerId(),
-            winner_side: winnerSide,
-            winner_alias: winnerAlias,
-            model_a: modelA,
-            model_b: modelB,
-            prompt_preview: promptPreview,
-            display_name: safeStorageGet('tincan_username') || resolvePeerId(),
-          };
-          if (state.arenaMatchId) payload.match_id = state.arenaMatchId;
-
-          try {
-            await apiJson('/api/mesh/arena/vote', { body: payload });
-            ['A', 'B'].forEach((s) => {
-              const col = el('wsArenaCol' + s);
-              const xp = el('wsArenaXp' + s);
-              if (col) col.classList.toggle('is-winner', s === winnerSide);
-              if (xp) xp.textContent = s === winnerSide ? 'Voted · +150 XP' : '+150 XP';
-            });
-            if (typeof window.playXpChime === 'function') {
-              try { window.playXpChime(); } catch (e) {}
-            }
-            if (typeof window.pollMeshState === 'function') {
-              try { window.pollMeshState(); } catch (e) {}
-            }
-            notify('Voted Model ' + winnerSide + ' (' + winnerAlias + ') · +150 XP', false);
-          } catch (err) {
-            notify('Vote error: ' + err.message, true);
-          }
-        }
-
         function appendOmniTraceLine(text) {
           const logEl = el('wsOmniTraceLog');
           if (!logEl) return;
           const prev = String(logEl.textContent || '').trim();
-          const lines = prev ? prev.split('\n') : [];
+          const lines = (prev && prev !== 'you@tincan:~/space$') ? prev.split('\n') : [];
           lines.push(String(text || ''));
           if (lines.length > 10) lines.splice(0, lines.length - 10);
           logEl.textContent = lines.join('\n');
@@ -3112,12 +4738,17 @@ def _workstation_js() -> str:
             const cur = dirInput.value.trim();
             if (!cur || cur.startsWith('/atlas')) {
               const subMap = {
-                images2PosedRGBD: '/atlas pose /images/torii_gate.jpg --res 1280x720',
-                atlasGenerate: '/atlas flythrough /worlds/torii_3e78434c --fps 24',
-                posedImages2Splats: '/atlas splat /images/torii_gate.jpg --views 14 --mesh --rig walk',
-                splats2Mesh: '/atlas mesh /worlds/torii_3e78434c/refinedSplats_2M.spz',
+                images2PosedRGBD: '/atlas pose /images/frame.jpg --res 1280x720',
+                atlasGenerate: '/atlas flythrough /worlds/scene --fps 24',
+                posedImages2Splats: '/atlas splat /images/frame.jpg --views 14 --mesh --rig walk',
+                splats2Mesh: '/atlas mesh /worlds/scene/refinedSplats_2M.spz',
               };
-              if (subMap[taskId]) dirInput.value = subMap[taskId];
+              if (subMap[taskId]) {
+                dirInput.value = subMap[taskId];
+                syncWsMentionBindingsFromText();
+                hideWsMentionPopover();
+                updateWsMentionValidation();
+              }
             }
           }
           updateOutputTargetTag();
@@ -3125,18 +4756,18 @@ def _workstation_js() -> str:
 
         function openInNodeStudio() {
           const dirInput = el('wsDirectiveInput');
-          const cmd = (dirInput && dirInput.value.trim()) || '/atlas splat /images/torii_gate.jpg --views 14 --mesh --rig walk';
-          if (window.TinCanNodeStudio && typeof window.TinCanNodeStudio.runSlashCommand === 'function') {
+          const cmd = (dirInput && dirInput.value.trim()) || '';
+          if (cmd && window.TinCanNodeStudio && typeof window.TinCanNodeStudio.runSlashCommand === 'function') {
             try { window.TinCanNodeStudio.runSlashCommand(cmd); } catch (e) {}
           }
           if (el('win-nodes')) {
             openWindowSafe('win-nodes');
-            notify('Opened active Atlas world graph in Node Studio (win-nodes)', false);
+            notify('Opened Node Studio (win-nodes)', false);
             return;
           }
           if (el('win-node-studio')) {
             openWindowSafe('win-node-studio');
-            notify('Opened active Atlas world graph in Node Studio', false);
+            notify('Opened Node Studio', false);
             return;
           }
           if (typeof window !== 'undefined' && window.location) {
@@ -3145,8 +4776,12 @@ def _workstation_js() -> str:
         }
 
         async function saveAtlasToSpace() {
-          const opId = state.lastAtlasOpId || 'op_3e78434c27d24ebfabb4753ebe13a709';
+          const opId = state.lastAtlasOpId;
           const noteEl = el('wsAtlasStatusNote');
+          if (!opId) {
+            notify('No Atlas operation to save yet — run /atlas first.', true);
+            return false;
+          }
           try {
             const res = await apiJson('/api/atlas/operations/download', {
               channel: 'atlasDownload',
@@ -3157,11 +4792,21 @@ def _workstation_js() -> str:
                 target_dir: '/worlds',
               },
             });
-            const saved = (res && Array.isArray(res.saved_files) && res.saved_files.length)
-              ? res.saved_files
-              : [state.lastAtlasPath || '/worlds/torii_3e78434c/refinedSplats_2M.spz', '/models3d/atlas_torii.glb'];
-            saved.forEach((p) => {
-              const pathStr = typeof p === 'string' ? p : (p && p.path) || '/worlds/torii_3e78434c/refinedSplats_2M.spz';
+            if (!res || res.ok === false || res.error) {
+              throw new Error((res && res.error) || 'Atlas download failed');
+            }
+            const rawSaved = [];
+            if (Array.isArray(res.saved_files)) rawSaved.push.apply(rawSaved, res.saved_files);
+            if (res.saved_to_space) {
+              if (Array.isArray(res.saved_to_space)) rawSaved.push.apply(rawSaved, res.saved_to_space);
+              else if (Array.isArray(res.saved_to_space.files)) rawSaved.push.apply(rawSaved, res.saved_to_space.files);
+              else if (Array.isArray(res.saved_to_space.saved_files)) rawSaved.push.apply(rawSaved, res.saved_to_space.saved_files);
+              else if (res.saved_to_space.path) rawSaved.push(res.saved_to_space.path);
+            }
+            const saved = rawSaved
+              .map((p) => (typeof p === 'string' ? p : (p && p.path) || ''))
+              .filter(Boolean);
+            saved.forEach((pathStr) => {
               recordStagedOutput({
                 key: 'atlas:' + pathStr,
                 label: pathStr,
@@ -3169,111 +4814,197 @@ def _workstation_js() -> str:
                 committed: true,
               });
             });
-            if (noteEl) noteEl.textContent = 'Saved Atlas operation ' + opId + ' into .space: ' + saved.map((x) => (typeof x === 'string' ? x : x.path)).join(', ');
-            appendOmniTraceLine('+ staged: ' + saved.map((x) => (typeof x === 'string' ? x : x.path)).join(' + '));
-            notify('Saved Atlas world & splats to .space (/worlds/ & /models3d/)', false);
+            if (noteEl) {
+              noteEl.classList.remove('is-error');
+              noteEl.textContent = saved.length
+                ? ('Saved Atlas operation ' + opId + ' into .space: ' + saved.join(', '))
+                : ('Saved Atlas operation ' + opId + ' (no downloadable files reported).');
+            }
+            if (saved.length) {
+              appendOmniTraceLine('+ staged: ' + saved.join(' + '));
+              notify('Saved Atlas world & splats to .space: ' + saved[0], false);
+            } else {
+              notify('Atlas operation ' + opId + ' checked (no files saved).', false);
+            }
             await fetchSpaceLs();
             await fetchStatus();
+            return true;
           } catch (err) {
-            if (err.name === 'AbortError') return;
-            const fallbackPaths = [state.lastAtlasPath || '/worlds/torii_3e78434c/refinedSplats_2M.spz', '/models3d/torii_rigged.glb'];
-            fallbackPaths.forEach((p) => {
-              recordStagedOutput({
-                key: 'atlas:' + p,
-                label: p,
-                status: 'STAGED',
-                committed: false,
-              });
-            });
-            if (noteEl) noteEl.textContent = 'Staged Atlas outputs: ' + fallbackPaths.join(', ');
-            notify('Atlas outputs staged for .space: ' + fallbackPaths[0], false);
+            if (err && err.name === 'AbortError') return false;
+            const errMsg = (err && err.message) || 'Atlas download failed';
+            if (noteEl) {
+              noteEl.textContent = 'ERROR: ' + errMsg;
+              noteEl.classList.add('is-error');
+            }
+            appendOmniTraceLine('+ ERROR: ' + errMsg);
+            addJob('atlas-dl-err-' + Date.now().toString(36).slice(-4), 'atlas', 'download', 'FAILED', errMsg);
+            notify('Atlas save failed: ' + errMsg, true);
+            return false;
           }
         }
 
         async function runAtlasOrOmniSlash(overrideCommand) {
           const dirInput = el('wsDirectiveInput');
           const rawText = String(overrideCommand != null ? overrideCommand : ((dirInput && dirInput.value.trim()) || '')).trim();
-          const effectiveCmd = rawText || '/atlas splat /images/torii_gate.jpg --views 14 --mesh --rig walk';
+          const noteEl = el('wsAtlasStatusNote');
+          const emptyEl = el('wsAtlasEmptyState');
+          const simEl = el('wsAtlasSimulatedBadge');
+          const orbitEl = el('wsAtlasOrbitBadge');
+          const rubEl = el('wsAtlasRubCamBadge');
+          const camSumEl = el('wsAtlasCamSummary');
+          const confEl = el('wsAtlasDepthConfidence');
+          const frustumEl = el('wsAtlasFrustumStage');
+          const stageMetaEl = el('wsAtlasStageMeta');
+          const btn = el('wsDispatchBtn');
+
+          if (!rawText) {
+            const msg = 'Enter an /atlas directive or upload images first.';
+            if (noteEl) {
+              noteEl.textContent = msg;
+              noteEl.classList.add('is-error');
+            }
+            notify(msg, true);
+            return;
+          }
+
+          const effectiveCmd = rawText;
           const parsed = parseSlashDirective(effectiveCmd);
           const taskName = parsed.atlas_task || state.atlasTask || 'posedImages2Splats';
           const taskInfo = ATLAS_TASKS[taskName] || { label: taskName, price: 0.50 };
           const estCost = parsed.command === 'atlas' ? Number(taskInfo.price || 0.50) : 0.05;
           const cap = Number((el('wsMaxCostSelect') && el('wsMaxCostSelect').value) || state.maxCostUsd || 0.50);
-          const noteEl = el('wsAtlasStatusNote');
-          const rubEl = el('wsAtlasRubCamBadge');
-          const confEl = el('wsAtlasDepthConfidence');
-          const btn = el('wsDispatchBtn');
 
           if (estCost > cap + 1e-9) {
             const msg = 'Guardrail blocked: ' + taskName + ' ($' + estCost.toFixed(2) + ') exceeds max cost cap $' + cap.toFixed(2) + '.';
-            if (noteEl) noteEl.textContent = msg;
+            if (noteEl) {
+              noteEl.textContent = msg;
+              noteEl.classList.add('is-error');
+            }
             addJob('atlas-guard', 'atlas', taskName, 'BLOCKED', '$' + estCost.toFixed(2) + ' > $' + cap.toFixed(2));
             notify(msg, true);
             return;
           }
 
           if (btn) btn.disabled = true;
-          if (noteEl) noteEl.textContent = 'Dispatching ' + parsed.pill_label + ' via /api/omni/route…';
+          if (noteEl) {
+            noteEl.classList.remove('is-error');
+            noteEl.textContent = 'Dispatching ' + parsed.pill_label + ' via /api/omni/route…';
+          }
           appendOmniTraceLine('you@tincan:~/space$ ' + effectiveCmd);
 
           try {
-            let res = null;
-            try {
-              res = await apiJson('/api/omni/route', {
-                channel: 'omniRoute',
-                body: {
-                  command: effectiveCmd,
-                  prompt: effectiveCmd,
-                  scope: state.scope,
-                  owner_id: state.ownerId,
-                  peer_id: resolvePeerId(),
-                },
-              });
-            } catch (omniErr) {
-              if (parsed.command === 'atlas' || state.mode === 'atlas') {
-                res = await apiJson('/api/atlas/tasks/run', {
-                  channel: 'atlasTask',
-                  body: {
-                    task: taskName,
-                    prompt: parsed.prompt || effectiveCmd,
-                    scope: state.scope,
-                    owner_id: state.ownerId,
-                    request_body: { prompt: parsed.prompt || effectiveCmd },
-                  },
-                });
-              } else {
-                throw omniErr;
-              }
+            const omniBody = {
+              command: effectiveCmd,
+              prompt: effectiveCmd,
+              scope: state.scope,
+              owner_id: state.ownerId,
+              peer_id: resolvePeerId(),
+            };
+            if (state.attachedImageRefs && state.attachedImageRefs.length) {
+              omniBody.image_refs = state.attachedImageRefs.slice(0, 14);
+              omniBody.references = state.attachedImageRefs.slice(0, 14);
+            }
+            const res = await apiJson('/api/omni/route', {
+              channel: 'omniRoute',
+              body: omniBody,
+            });
+            if (!res || res.ok === false || res.error) {
+              const err = new Error((res && (res.error || res.message)) || 'Atlas / Omni route failed');
+              err.data = res;
+              throw err;
             }
 
             const resultObj = (res && res.result) || res || {};
             const opId = resultObj.operation_id || resultObj.id || res.operation_id || ('op_' + Math.random().toString(16).slice(2, 12));
             state.lastAtlasOpId = opId;
 
-            const cam = resultObj.rub_camera || (resultObj.response && resultObj.response.rub_camera) || {};
-            const fx = Number(cam.fx || 893.4).toFixed(1);
-            const fy = Number(cam.fy || 893.9).toFixed(1);
-            const centroid = Array.isArray(cam.centroidWorld) ? cam.centroidWorld : [-1.99, 0, -36.35];
-            state.lastAtlasRubCam = { fx: Number(fx), fy: Number(fy), centroid };
-            if (rubEl) {
-              rubEl.textContent = 'RUB Cam: fx=' + fx + ' fy=' + fy + ' · Centroid: [' + centroid.join(', ') + ']';
+            const simulated = Boolean(res.simulated || resultObj.simulated || (resultObj.response && resultObj.response.simulated));
+            state.lastAtlasSimulated = simulated;
+            if (simEl) {
+              simEl.textContent = 'SIMULATED — no World Labs key / no images';
+              simEl.classList.toggle('hidden', !simulated);
             }
-            if (confEl) {
-              confEl.textContent = '+98.4% Linear Depth Confidence (.exr verified)';
+
+            const respObj = resultObj.response || {};
+            const frames = Array.isArray(respObj.frames) ? respObj.frames : [];
+            const firstFrame = frames[0] || null;
+            let cam = resultObj.rub_camera || respObj.rub_camera || respObj.camera || (firstFrame && firstFrame.camera) || null;
+            if (!cam && firstFrame && (firstFrame.intrinsics || firstFrame.extrinsics)) {
+              cam = { intrinsics: firstFrame.intrinsics, extrinsics: firstFrame.extrinsics };
+            }
+
+            const rawFx = cam ? (cam.fx != null ? cam.fx : (cam.intrinsics && cam.intrinsics.fx)) : null;
+            const rawFy = cam ? (cam.fy != null ? cam.fy : (cam.intrinsics && cam.intrinsics.fy)) : null;
+            const hasCam = rawFx != null && rawFy != null && Number.isFinite(Number(rawFx)) && Number.isFinite(Number(rawFy));
+            const centroid = cam ? (Array.isArray(cam.centroidWorld) ? cam.centroidWorld : (cam.extrinsics && Array.isArray(cam.extrinsics.centroidWorld) ? cam.extrinsics.centroidWorld : null)) : null;
+
+            let fxStr = null;
+            let fyStr = null;
+            if (hasCam) {
+              fxStr = Number(rawFx).toFixed(1);
+              fyStr = Number(rawFy).toFixed(1);
+              state.lastAtlasRubCam = { fx: Number(fxStr), fy: Number(fyStr), centroid: centroid || null };
+              if (rubEl) {
+                rubEl.textContent = 'RUB Cam: fx=' + fxStr + ' fy=' + fyStr + (centroid ? (' · Centroid: [' + centroid.join(', ') + ']') : '');
+                rubEl.classList.remove('hidden');
+              }
+            } else {
+              state.lastAtlasRubCam = null;
+              if (rubEl) {
+                rubEl.textContent = '';
+                rubEl.classList.add('hidden');
+              }
+            }
+
+            const rawConf = resultObj.depth_confidence != null
+              ? resultObj.depth_confidence
+              : (resultObj.depthConfidence != null
+                ? resultObj.depthConfidence
+                : (respObj.depthConfidence != null
+                  ? respObj.depthConfidence
+                  : (cam && cam.depthConfidence != null ? cam.depthConfidence : null)));
+            const hasConf = rawConf != null && Number.isFinite(Number(rawConf));
+            let confLabel = '';
+            if (hasConf) {
+              const pct = Number(rawConf) <= 1 ? Number(rawConf) * 100 : Number(rawConf);
+              state.lastAtlasDepthConfidence = pct;
+              confLabel = '+' + pct.toFixed(1) + '% Depth Confidence';
+              if (confEl) {
+                confEl.textContent = confLabel;
+                confEl.classList.remove('hidden');
+              }
+            } else {
+              state.lastAtlasDepthConfidence = null;
+              if (confEl) {
+                confEl.textContent = '';
+                confEl.classList.add('hidden');
+              }
             }
 
             const rawSaved = [];
-            if (Array.isArray(res.saved_to_space)) rawSaved.push.apply(rawSaved, res.saved_to_space);
-            else if (res.saved_to_space && Array.isArray(res.saved_to_space.saved_files)) rawSaved.push.apply(rawSaved, res.saved_to_space.saved_files);
-            else if (res.saved_to_space && res.saved_to_space.path) rawSaved.push(res.saved_to_space.path);
-            if (Array.isArray(resultObj.saved_files)) rawSaved.push.apply(rawSaved, resultObj.saved_files);
-            if (!rawSaved.length) {
-              rawSaved.push(parsed.target_path || '/worlds/torii_3e78434c/refinedSplats_2M.spz');
-              if (parsed.command === 'atlas') rawSaved.push('/models3d/torii_rigged.glb');
+            const pushRawSaved = (item) => {
+              if (!item) return;
+              if (typeof item === 'string') {
+                if (item && !rawSaved.includes(item)) rawSaved.push(item);
+              } else if (typeof item === 'object' && item.path) {
+                if (!rawSaved.includes(item.path)) rawSaved.push(item.path);
+              }
+            };
+            if (Array.isArray(res.saved_to_space)) res.saved_to_space.forEach(pushRawSaved);
+            else if (res.saved_to_space && typeof res.saved_to_space === 'object') {
+              if (Array.isArray(res.saved_to_space.files)) res.saved_to_space.files.forEach(pushRawSaved);
+              if (Array.isArray(res.saved_to_space.saved_files)) res.saved_to_space.saved_files.forEach(pushRawSaved);
+              if (res.saved_to_space.path) pushRawSaved(res.saved_to_space.path);
+            } else if (res.saved_to_space) {
+              pushRawSaved(res.saved_to_space);
             }
+            if (Array.isArray(resultObj.saved_files)) resultObj.saved_files.forEach(pushRawSaved);
+            if (Array.isArray(res.files_mutated)) res.files_mutated.forEach(pushRawSaved);
 
-            const savedPaths = rawSaved.map((item) => (typeof item === 'string' ? item : (item && item.path) || '/worlds/torii_3e78434c/refinedSplats_2M.spz'));
-            state.lastAtlasPath = savedPaths[0] || state.lastAtlasPath;
+            const savedPaths = rawSaved;
+            if (savedPaths.length) {
+              state.lastAtlasPath = savedPaths[0];
+            }
             state.sessionSpendUsd += estCost;
 
             savedPaths.forEach((p) => {
@@ -3285,26 +5016,118 @@ def _workstation_js() -> str:
               });
             });
 
-            addJob(String(opId).slice(0, 14), parsed.command, taskName, 'DONE', 'fx=' + fx + ', fy=' + fy);
-            if (noteEl) {
-              noteEl.textContent = opId + ': SUCCEEDED (fx=' + fx + ', fy=' + fy + ', +98.4% Linear Depth Confidence (.exr verified)) -> ' + savedPaths.join(', ');
+            const isAsyncRunning = Boolean(res.async && res.done === false);
+            const runStatus = isAsyncRunning ? (res.status || 'RUNNING') : 'SUCCEEDED';
+            const jobStatus = isAsyncRunning ? (res.status || 'RUNNING') : 'DONE';
+            const detailParts = [];
+            if (hasCam) detailParts.push('fx=' + fxStr + ', fy=' + fyStr);
+            if (hasConf) detailParts.push(confLabel);
+            if (simulated) detailParts.push('simulated');
+            if (!detailParts.length && savedPaths.length) detailParts.push(savedPaths[0]);
+            addJob(String(opId).slice(0, 14), parsed.command, taskName, jobStatus, detailParts.join(' · '));
+
+            if (stageMetaEl) {
+              const metaParts = [taskName];
+              if (frames.length) metaParts.push(frames.length + ' frame' + (frames.length === 1 ? '' : 's'));
+              if (simulated) metaParts.push('SIMULATED');
+              stageMetaEl.textContent = metaParts.join(' · ');
             }
-            appendOmniTraceLine('+ ' + opId + ': SUCCEEDED (fx=' + fx + ', fy=' + fy + ') · staged: ' + savedPaths.join(' + '));
+
+            const hasStageData = Boolean(hasCam || hasConf || savedPaths.length || frames.length || isAsyncRunning);
+            if (emptyEl) {
+              emptyEl.classList.remove('is-error');
+              emptyEl.classList.toggle('hidden', hasStageData);
+              if (!hasStageData) {
+                emptyEl.textContent = 'Operation ' + opId + ' completed with no stage artifacts.';
+              }
+            }
+            if (orbitEl) {
+              if (hasStageData) {
+                orbitEl.textContent = (parsed.pill_label || taskName) + ' · ' + runStatus + (frames.length ? (' · ' + frames.length + ' frame' + (frames.length === 1 ? '' : 's')) : '');
+                orbitEl.classList.remove('hidden');
+              } else {
+                orbitEl.textContent = '';
+                orbitEl.classList.add('hidden');
+              }
+            }
+            if (camSumEl) {
+              if (frames.length) {
+                camSumEl.textContent = frames.length + ' posed frame' + (frames.length === 1 ? '' : 's') + (resultObj.input_frame_count ? (' · ' + resultObj.input_frame_count + ' input ref(s)') : '');
+                camSumEl.classList.remove('hidden');
+              } else {
+                camSumEl.textContent = '';
+                camSumEl.classList.add('hidden');
+              }
+            }
+            if (frustumEl) {
+              if (hasStageData) {
+                const linesHtml = [
+                  '<div class="ws-atlas-subject-box">',
+                  '<strong>◆ ' + esc(opId) + ' · ' + esc(taskName) + (simulated ? ' [SIMULATED]' : '') + '</strong>',
+                  (savedPaths.length ? '<span>Files: ' + esc(savedPaths.join(', ')) + '</span>' : '<span>Status: ' + esc(runStatus) + '</span>'),
+                  (hasCam ? '<span>RUB Cam: fx=' + esc(fxStr) + ' fy=' + esc(fyStr) + (centroid ? (' · Centroid: [' + esc(centroid.join(', ')) + ']') : '') + '</span>' : ''),
+                  '</div>'
+                ].filter(Boolean).join('');
+                frustumEl.innerHTML = linesHtml;
+                frustumEl.classList.remove('hidden');
+              } else {
+                frustumEl.innerHTML = '';
+                frustumEl.classList.add('hidden');
+              }
+            }
+
+            if (noteEl) {
+              noteEl.classList.remove('is-error');
+              const noteParts = [opId + ': ' + runStatus];
+              if (detailParts.length) noteParts.push('(' + detailParts.join(', ') + ')');
+              if (savedPaths.length) noteParts.push('-> ' + savedPaths.join(', '));
+              noteEl.textContent = noteParts.join(' ');
+            }
+            const traceParts = ['+ ' + opId + ': ' + runStatus];
+            if (detailParts.length) traceParts.push('(' + detailParts.join(', ') + ')');
+            if (savedPaths.length) traceParts.push('· staged: ' + savedPaths.join(' + '));
+            appendOmniTraceLine(traceParts.join(' '));
+
+            const primaryMedia = savedPaths.find((p) => isMediaOrBinaryPath(p)) || '';
+            if (primaryMedia) {
+              state.selectedPath = primaryMedia;
+              const mediaUrl = resultObj.raw_url || buildSpaceRawUrl(primaryMedia, resultObj.sha256 || '');
+              state.selectedMediaUrl = mediaUrl;
+              if (resultObj.probe) state.selectedProbe = resultObj.probe;
+              mountMediaStage({
+                path: primaryMedia,
+                rawUrl: mediaUrl,
+                probe: resultObj.probe || null,
+                modality: inferMediaModality(primaryMedia, '', resultObj.probe || null),
+              });
+            }
             updateOutputTargetTag();
             renderTrace();
-            notify('Omni route complete (' + parsed.pill_label + '): ' + savedPaths[0], false);
+            notify('Omni route complete (' + parsed.pill_label + ')' + (savedPaths[0] ? (': ' + savedPaths[0]) : ''), false);
             fetchSpaceLs();
             fetchStatus();
           } catch (err) {
-            if (err.name === 'AbortError') return;
-            if (noteEl) noteEl.textContent = 'Atlas / Omni route note: ' + err.message + ' · RUB Cam fx=893.4, fy=893.9 ready';
-            addJob('atlas-sim', parsed.command, taskName, 'STAGED', 'fx=893.4, fy=893.9');
-            recordStagedOutput({
-              key: 'atlas:' + (parsed.target_path || '/worlds/torii_3e78434c/refinedSplats_2M.spz'),
-              label: parsed.target_path || '/worlds/torii_3e78434c/refinedSplats_2M.spz',
-              status: 'STAGED',
-              committed: false,
-            });
+            if (err && err.name === 'AbortError') return;
+            const errMsg = (err && err.message) || (err && err.data && err.data.error) || 'Atlas / Omni route failed';
+            if (rubEl) { rubEl.textContent = ''; rubEl.classList.add('hidden'); }
+            if (confEl) { confEl.textContent = ''; confEl.classList.add('hidden'); }
+            if (simEl) { simEl.classList.add('hidden'); }
+            if (orbitEl) { orbitEl.textContent = ''; orbitEl.classList.add('hidden'); }
+            if (camSumEl) { camSumEl.textContent = ''; camSumEl.classList.add('hidden'); }
+            if (frustumEl) { frustumEl.innerHTML = ''; frustumEl.classList.add('hidden'); }
+            if (stageMetaEl) { stageMetaEl.textContent = 'FAILED'; }
+            if (emptyEl) {
+              emptyEl.textContent = 'Error: ' + errMsg;
+              emptyEl.classList.remove('hidden');
+              emptyEl.classList.add('is-error');
+            }
+            if (noteEl) {
+              noteEl.textContent = 'ERROR: ' + errMsg;
+              noteEl.classList.add('is-error');
+            }
+            appendOmniTraceLine('+ ERROR: ' + errMsg);
+            addJob('atlas-err-' + Date.now().toString(36).slice(-4), parsed.command || 'atlas', taskName, 'FAILED', errMsg);
+            notify('Atlas / Omni route failed: ' + errMsg, true);
           } finally {
             if (btn) btn.disabled = false;
           }
@@ -3320,9 +5143,9 @@ def _workstation_js() -> str:
             await saveGlbToSpace();
             didSomething = true;
           }
-          if (state.mode === 'atlas' || state.lastAtlasOpId) {
-            await saveAtlasToSpace();
-            didSomething = true;
+          if (state.lastAtlasOpId) {
+            const ok = await saveAtlasToSpace();
+            if (ok) didSomething = true;
           }
           if (!didSomething) {
             notify('Nothing pending to commit — generate an Atlas world, 3D .glb, or propose a TEE patch first.', true);
@@ -3471,12 +5294,33 @@ def _workstation_js() -> str:
           const dirInput = el('wsDirectiveInput');
           const raw = (dirInput && dirInput.value.trim()) || '';
           const parsed = parseSlashDirective(raw);
-          if (parsed.is_slash || state.mode === 'atlas') {
+          if (parsed.is_slash) {
+            return runAtlasOrOmniSlash(raw);
+          }
+          const mApi = window.TinCanMentions;
+          if (raw && raw.indexOf('@') !== -1 && mApi && typeof mApi.resolvePromptMentions === 'function') {
+            const res = mApi.resolvePromptMentions(raw, getMergedArenaModels(), {
+              knownPeerHandles: [],
+              bindings: state.mentionBindings,
+            });
+            if (res.has_unresolved) {
+              renderWsMentionValidation(res);
+              notify('Resolve ambiguous or unknown @model mentions before dispatching.', true);
+              return Promise.resolve();
+            }
+            if (res.resolved.length === 1) {
+              return runInlineSingleModel(res.resolved[0], res.prompt);
+            }
+            if (res.resolved.length >= 2) {
+              return runInlineArenaMatch(res.resolved, res.prompt, res.overflow);
+            }
+          }
+          if (state.mode === 'atlas') {
             return runAtlasOrOmniSlash(raw);
           }
           if (state.mode === '3d') return runRodin3D();
           if (state.mode === 'audit') return runAuditPropose();
-          return runArenaBenchmark();
+          return runAtlasOrOmniSlash(raw);
         }
 
         function refresh(opts) {
@@ -3488,6 +5332,7 @@ def _workstation_js() -> str:
 
           const exec = () => {
             fetchStatus();
+            hydrateArenaModels();
             fetchGatewayModels(state.gateway);
             if (state.gateway !== 'openrouter') fetchGatewayModels('openrouter');
             if (state.gateway !== 'heretic') fetchGatewayModels('heretic');
@@ -3518,6 +5363,9 @@ def _workstation_js() -> str:
           const dirInput = el('wsDirectiveInput');
           if (dirInput && (ctx.directive || ctx.prompt)) {
             dirInput.value = String(ctx.directive || ctx.prompt);
+            syncWsMentionBindingsFromText();
+            hideWsMentionPopover();
+            updateWsMentionValidation();
           }
           if (ctx.gateway && GATEWAYS[ctx.gateway]) switchGateway(ctx.gateway);
           if (ctx.mode && (MODES[ctx.mode] || ctx.mode === 'atlas_world')) switchMode(ctx.mode);
@@ -3537,8 +5385,44 @@ def _workstation_js() -> str:
           }
           const dirInput = el('wsDirectiveInput');
           if (dirInput) {
-            dirInput.oninput = () => updateOutputTargetTag();
+            const handleDirInput = () => {
+              updateOutputTargetTag();
+              syncWsMentionBindingsFromText();
+              const parsed = parseSlashDirective(dirInput.value || '');
+              const active = !parsed.is_slash ? findActiveMentionAtCursor(dirInput) : null;
+              if (active) {
+                state.mentionActiveIdx = 0;
+                renderWsMentionPopover(filterMentionModels(active.query), active);
+              } else {
+                hideWsMentionPopover();
+              }
+              updateWsMentionValidation();
+            };
+            dirInput.oninput = handleDirInput;
             dirInput.addEventListener('keydown', (ev) => {
+              const pop = el('wsMentionPopover');
+              const popOpen = Boolean(pop && !pop.classList.contains('hidden') && state.mentionPopoverItems.length > 0);
+              if (popOpen) {
+                if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
+                  if (typeof ev.preventDefault === 'function') ev.preventDefault();
+                  const step = ev.key === 'ArrowDown' ? 1 : -1;
+                  const len = state.mentionPopoverItems.length;
+                  state.mentionActiveIdx = (state.mentionActiveIdx + step + len) % len;
+                  renderWsMentionPopover(state.mentionPopoverItems, state.mentionActiveRange);
+                  return;
+                }
+                if ((ev.key === 'Enter' && !ev.shiftKey && !ev.metaKey && !ev.ctrlKey) || ev.key === 'Tab') {
+                  if (typeof ev.preventDefault === 'function') ev.preventDefault();
+                  const chosen = state.mentionPopoverItems[state.mentionActiveIdx];
+                  if (chosen) selectWsMentionModel(chosen);
+                  return;
+                }
+                if (ev.key === 'Escape') {
+                  if (typeof ev.preventDefault === 'function') ev.preventDefault();
+                  hideWsMentionPopover();
+                  return;
+                }
+              }
               if (ev.key === 'Enter' && (ev.metaKey || ev.ctrlKey)) {
                 ev.preventDefault();
                 dispatch();
@@ -3584,11 +5468,14 @@ def _workstation_js() -> str:
 
           document.querySelectorAll('#win-workstation [data-ws-slash-preset]').forEach((btn) => {
             btn.onclick = () => {
-              const preset = btn.dataset.wsSlashPreset || '/atlas splat /images/torii_gate.jpg --views 14 --mesh --rig walk';
+              const preset = btn.dataset.wsSlashPreset || '/atlas splat /images/frame.jpg --views 14 --mesh --rig walk';
               if (dirInput) {
                 dirInput.value = preset;
                 dirInput.focus();
               }
+              syncWsMentionBindingsFromText();
+              hideWsMentionPopover();
+              updateWsMentionValidation();
               updateOutputTargetTag();
             };
           });
@@ -3616,26 +5503,6 @@ def _workstation_js() -> str:
           const previewRefreshBtn = el('wsPreviewRefreshBtn');
           if (previewRefreshBtn) previewRefreshBtn.onclick = fetchSpaceNotes;
 
-          const arenaA = el('wsArenaModelA');
-          const arenaB = el('wsArenaModelB');
-          if (arenaA) arenaA.onchange = updateArenaLabels;
-          if (arenaB) arenaB.onchange = updateArenaLabels;
-          const swapBtn = el('wsArenaSwapBtn');
-          if (swapBtn && arenaA && arenaB) {
-            swapBtn.onclick = () => {
-              const tmp = arenaA.value;
-              arenaA.value = arenaB.value;
-              arenaB.value = tmp;
-              updateArenaLabels();
-            };
-          }
-          const arenaRunBtn = el('wsArenaRunBtn');
-          if (arenaRunBtn) arenaRunBtn.onclick = runArenaBenchmark;
-          const voteA = el('wsArenaVoteA');
-          const voteB = el('wsArenaVoteB');
-          if (voteA) voteA.onclick = () => voteArena('A');
-          if (voteB) voteB.onclick = () => voteArena('B');
-
           const openWsBtn = el('wsOpenInWorkstationBtn');
           if (openWsBtn) openWsBtn.onclick = openGlbInWorkstationViewer;
           const rigGlbBtn = el('wsRigGlbBtn');
@@ -3644,6 +5511,198 @@ def _workstation_js() -> str:
           if (handoffCommitBtn) handoffCommitBtn.onclick = handoffCommitToSpace;
           const handoffBoardBtn = el('wsHandoffBoardBtn');
           if (handoffBoardBtn) handoffBoardBtn.onclick = handoffPostToBoard;
+
+          // File Dropzone & Upload Input -> .space
+          const dropzone = el('wsDropzone');
+          const fileInput = el('wsFileUploadInput');
+          if (dropzone && fileInput) {
+            dropzone.onclick = (ev) => {
+              if (ev && ev.target === fileInput) return;
+              if (typeof fileInput.click === 'function') fileInput.click();
+            };
+            dropzone.addEventListener('keydown', (ev) => {
+              if (ev.key === 'Enter' || ev.key === ' ') {
+                ev.preventDefault();
+                if (typeof fileInput.click === 'function') fileInput.click();
+              }
+            });
+            dropzone.addEventListener('dragover', (ev) => {
+              ev.preventDefault();
+              dropzone.classList.add('is-dragover');
+            });
+            dropzone.addEventListener('dragleave', () => {
+              dropzone.classList.remove('is-dragover');
+            });
+            dropzone.addEventListener('drop', (ev) => {
+              ev.preventDefault();
+              dropzone.classList.remove('is-dragover');
+              if (ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files.length) {
+                uploadFilesToSpace(ev.dataTransfer.files);
+              }
+            });
+            fileInput.onchange = () => {
+              if (fileInput.files && fileInput.files.length) {
+                uploadFilesToSpace(fileInput.files);
+                try { fileInput.value = ''; } catch (e) {}
+              }
+            };
+          }
+
+          // Transform Bar controls
+          const aspectLockBtn = el('wsAspectLockBtn');
+          const aspectSel = el('wsAspectSelect');
+          const wInp = el('wsTargetWidth');
+          const hInp = el('wsTargetHeight');
+          const fitSel = el('wsFitModeSelect');
+          const cropBtn = el('wsCropToggleBtn');
+          const scaleInp = el('wsMeshScaleInput');
+          const maxTexSel = el('wsMeshMaxTexSelect');
+          const srSel = el('wsAudioSampleRateSelect');
+          const lufsChk = el('wsAudioLufsToggle');
+          const fmtSel = el('wsOutputFormatSelect');
+          const qualInp = el('wsQualityInput');
+          const saveCopyBtn = el('wsSaveCopyBtn');
+          const overwriteBtn = el('wsOverwriteBtn');
+          const exportBtn = el('wsDownloadExportBtn');
+
+          if (aspectLockBtn) {
+            aspectLockBtn.onclick = () => {
+              state.transform.aspectLocked = !state.transform.aspectLocked;
+              aspectLockBtn.classList.toggle('is-active', state.transform.aspectLocked);
+              aspectLockBtn.setAttribute('aria-pressed', state.transform.aspectLocked ? 'true' : 'false');
+              if (!state.transform.aspectLocked && aspectSel) {
+                aspectSel.value = 'free';
+                state.transform.aspectRatio = 'free';
+              } else if (state.transform.aspectLocked && aspectSel && aspectSel.value === 'free') {
+                aspectSel.value = 'original';
+                state.transform.aspectRatio = 'original';
+              }
+            };
+          }
+          if (aspectSel) {
+            aspectSel.onchange = () => {
+              state.transform.aspectRatio = aspectSel.value || 'original';
+              state.transform.aspectLocked = state.transform.aspectRatio !== 'free';
+              if (aspectLockBtn) {
+                aspectLockBtn.classList.toggle('is-active', state.transform.aspectLocked);
+                aspectLockBtn.setAttribute('aria-pressed', state.transform.aspectLocked ? 'true' : 'false');
+              }
+              const srcW = (state.selectedProbe && state.selectedProbe.width) || (wInp && Number(wInp.value)) || 0;
+              const srcH = (state.selectedProbe && state.selectedProbe.height) || (hInp && Number(hInp.value)) || 0;
+              if (srcW > 0 && state.transform.aspectLocked) {
+                const dims = computeAspectDimensions(srcW, srcH, 'w', srcW, state.transform.aspectRatio === 'original' ? 'original' : 'preset', state.transform.aspectRatio);
+                if (hInp && dims.height) hInp.value = String(dims.height);
+                state.transform.targetWidth = dims.width;
+                state.transform.targetHeight = dims.height;
+              }
+            };
+          }
+          if (wInp) {
+            wInp.onchange = () => {
+              const v = parseInt(wInp.value, 10);
+              if (!(v > 0)) return;
+              state.transform.targetWidth = v;
+              if (state.transform.aspectLocked && state.transform.aspectRatio !== 'free') {
+                const srcW = (state.selectedProbe && state.selectedProbe.width) || v;
+                const srcH = (state.selectedProbe && state.selectedProbe.height) || (hInp && parseInt(hInp.value, 10)) || v;
+                const dims = computeAspectDimensions(srcW, srcH, 'w', v, state.transform.aspectRatio === 'original' ? 'original' : 'preset', state.transform.aspectRatio);
+                if (hInp && dims.height) hInp.value = String(dims.height);
+                state.transform.targetHeight = dims.height;
+              }
+            };
+          }
+          if (hInp) {
+            hInp.onchange = () => {
+              const v = parseInt(hInp.value, 10);
+              if (!(v > 0)) return;
+              state.transform.targetHeight = v;
+              if (state.transform.aspectLocked && state.transform.aspectRatio !== 'free') {
+                const srcW = (state.selectedProbe && state.selectedProbe.width) || (wInp && parseInt(wInp.value, 10)) || v;
+                const srcH = (state.selectedProbe && state.selectedProbe.height) || v;
+                const dims = computeAspectDimensions(srcW, srcH, 'h', v, state.transform.aspectRatio === 'original' ? 'original' : 'preset', state.transform.aspectRatio);
+                if (wInp && dims.width) wInp.value = String(dims.width);
+                state.transform.targetWidth = dims.width;
+              }
+            };
+          }
+          if (fitSel) {
+            fitSel.onchange = () => {
+              state.transform.fitMode = fitSel.value || 'contain';
+              const img = el('wsMediaImg');
+              const vid = el('wsMediaVideo');
+              if (img) img.style.objectFit = state.transform.fitMode === 'pad' ? 'contain' : state.transform.fitMode;
+              if (vid) vid.style.objectFit = state.transform.fitMode === 'pad' ? 'contain' : state.transform.fitMode;
+            };
+          }
+          if (cropBtn) {
+            cropBtn.onclick = () => {
+              state.transform.cropEnabled = !state.transform.cropEnabled;
+              if (state.transform.cropEnabled && (!state.transform.cropNorm || state.transform.cropNorm.w <= 0)) {
+                state.transform.cropNorm = { x: 0.0, y: 0.0, w: 1.0, h: 1.0 };
+              }
+              syncCropOverlayDom();
+            };
+          }
+          if (scaleInp) scaleInp.onchange = () => { state.transform.meshScale = parseFloat(scaleInp.value) || 1.0; };
+          if (maxTexSel) maxTexSel.onchange = () => { state.transform.meshMaxTex = maxTexSel.value || ''; };
+          if (srSel) srSel.onchange = () => { state.transform.audioSampleRate = srSel.value || ''; };
+          if (lufsChk) lufsChk.onchange = () => { state.transform.audioLufs = Boolean(lufsChk.checked); };
+          if (fmtSel) fmtSel.onchange = () => { state.transform.outputFormat = fmtSel.value || ''; };
+          if (qualInp) qualInp.onchange = () => { state.transform.quality = parseInt(qualInp.value, 10) || 90; };
+          if (saveCopyBtn) saveCopyBtn.onclick = () => runMediaTransform('save_copy');
+          if (overwriteBtn) overwriteBtn.onclick = () => runMediaTransform('overwrite');
+          if (exportBtn) exportBtn.onclick = () => downloadMediaExport();
+
+          // Interactive 8-handle crop overlay dragging
+          const cropOverlay = el('wsCropOverlay');
+          const mediaFrame = el('wsMediaFrame');
+          if (cropOverlay && mediaFrame) {
+            let cropDrag = null;
+            cropOverlay.addEventListener('pointerdown', (ev) => {
+              const rect = typeof mediaFrame.getBoundingClientRect === 'function'
+                ? mediaFrame.getBoundingClientRect()
+                : { width: 320, height: 240 };
+              if (!rect || !rect.width || !rect.height) return;
+              const targetEl = ev.target;
+              const handle = (targetEl && targetEl.dataset && targetEl.dataset.cropHandle) || 'move';
+              cropDrag = {
+                handle,
+                startX: ev.clientX,
+                startY: ev.clientY,
+                frameW: rect.width,
+                frameH: rect.height,
+                startCrop: Object.assign({}, state.transform.cropNorm || { x: 0, y: 0, w: 1, h: 1 }),
+              };
+              if (document.body && document.body.classList) document.body.classList.add('tc-dragging-window');
+              if (cropOverlay.setPointerCapture) {
+                try { cropOverlay.setPointerCapture(ev.pointerId); } catch (e) {}
+              }
+              if (ev.preventDefault) ev.preventDefault();
+            });
+            cropOverlay.addEventListener('pointermove', (ev) => {
+              if (!cropDrag) return;
+              const dxNorm = (ev.clientX - cropDrag.startX) / cropDrag.frameW;
+              const dyNorm = (ev.clientY - cropDrag.startY) / cropDrag.frameH;
+              const aspectNum = state.transform.aspectLocked
+                ? (parseAspectRatioString(state.transform.aspectRatio) ||
+                    ((state.selectedProbe && state.selectedProbe.width && state.selectedProbe.height)
+                      ? (state.selectedProbe.width / state.selectedProbe.height)
+                      : null))
+                : null;
+              state.transform.cropNorm = applyCropHandleDrag(cropDrag.startCrop, cropDrag.handle, dxNorm, dyNorm, aspectNum);
+              syncCropOverlayDom();
+            });
+            const endCropDrag = (ev) => {
+              if (!cropDrag) return;
+              cropDrag = null;
+              if (document.body && document.body.classList) document.body.classList.remove('tc-dragging-window');
+              if (cropOverlay.releasePointerCapture) {
+                try { cropOverlay.releasePointerCapture(ev.pointerId); } catch (e) {}
+              }
+            };
+            cropOverlay.addEventListener('pointerup', endCropDrag);
+            cropOverlay.addEventListener('pointercancel', endCropDrag);
+          }
         }
 
         function observeVisibility() {
@@ -3716,6 +5775,7 @@ def _workstation_js() -> str:
               if (handle.setPointerCapture) {
                 try { handle.setPointerCapture(ev.pointerId); } catch (e) {}
               }
+              if (document.body && document.body.classList) document.body.classList.add('tc-dragging-window');
               if (document.body && document.body.style) document.body.style.userSelect = 'none';
               if (ev.preventDefault) ev.preventDefault();
             });
@@ -3728,6 +5788,7 @@ def _workstation_js() -> str:
               if (!dragging) return;
               dragging = false;
               handle.classList.remove('is-dragging');
+              if (document.body && document.body.classList) document.body.classList.remove('tc-dragging-window');
               if (document.body && document.body.style) document.body.style.userSelect = '';
               if (handle.releasePointerCapture) {
                 try { handle.releasePointerCapture(ev.pointerId); } catch (e) {}
@@ -3774,6 +5835,7 @@ def _workstation_js() -> str:
               if (hSplitter.setPointerCapture) {
                 try { hSplitter.setPointerCapture(ev.pointerId); } catch (e) {}
               }
+              if (document.body && document.body.classList) document.body.classList.add('tc-dragging-window');
               if (document.body && document.body.style) document.body.style.userSelect = 'none';
               if (ev.preventDefault) ev.preventDefault();
             });
@@ -3785,6 +5847,7 @@ def _workstation_js() -> str:
               if (!draggingH) return;
               draggingH = false;
               hSplitter.classList.remove('is-dragging');
+              if (document.body && document.body.classList) document.body.classList.remove('tc-dragging-window');
               if (document.body && document.body.style) document.body.style.userSelect = '';
               if (hSplitter.releasePointerCapture) {
                 try { hSplitter.releasePointerCapture(ev.pointerId); } catch (e) {}
@@ -3829,353 +5892,11 @@ def _workstation_js() -> str:
           }
         }
 
-        function mountMediaPreview(path, rec) {
-          const card = el('wsMediaPreviewCard');
-          const box = el('wsMediaPreviewBox');
-          const img = el('wsMediaPreviewImg');
-          const vid = el('wsMediaPreviewVideo');
-          const empty = el('wsMediaPreviewEmpty');
-          const lbl = el('wsMediaAssetLabel');
-          if (!box) return;
-          if (card) card.classList.remove('hidden');
-          box.classList.remove('hidden');
-          if (lbl) lbl.textContent = path || 'media asset';
-          const ext = String(path || '').split('.').pop().toLowerCase();
-          const isVideo = ['mp4', 'webm', 'mov'].includes(ext);
-          const mimeMap = {
-            png: 'image/png',
-            jpg: 'image/jpeg',
-            jpeg: 'image/jpeg',
-            webp: 'image/webp',
-            gif: 'image/gif',
-            svg: 'image/svg+xml',
-            mp4: 'video/mp4',
-            webm: 'video/webm',
-            mov: 'video/quicktime',
-          };
-          const mime = (rec && rec.mime_type) || mimeMap[ext] || (isVideo ? 'video/mp4' : 'image/png');
-          let srcUrl = '';
-          if (rec && rec.content_b64) {
-            srcUrl = 'data:' + mime + ';base64,' + rec.content_b64;
-          } else if (rec && rec.url) {
-            srcUrl = rec.url;
-          } else if (path) {
-            srcUrl = '/api/space/raw?scope=' + encodeURIComponent(state.scope) +
-              '&owner_id=' + encodeURIComponent(state.ownerId) +
-              '&path=' + encodeURIComponent(path);
-          }
-          if (isVideo) {
-            if (img) img.classList.add('hidden');
-            if (empty) empty.classList.add('hidden');
-            if (vid) {
-              vid.src = srcUrl;
-              vid.classList.remove('hidden');
-            }
-          } else {
-            if (vid) {
-              vid.classList.add('hidden');
-              if (typeof vid.pause === 'function') {
-                try { vid.pause(); } catch (e) {}
-              }
-            }
-            if (empty) empty.classList.add('hidden');
-            if (img) {
-              img.src = srcUrl;
-              img.alt = path || 'Workstation media preview';
-              img.classList.remove('hidden');
-            }
-          }
-          attachMediaResizeHandles(box);
-        }
-
-        function attachMediaResizeHandles(containerEl) {
-          if (!containerEl) return null;
-          const readStore = (k) => {
-            try { return typeof localStorage !== 'undefined' ? localStorage.getItem(k) : null; } catch (e) { return null; }
-          };
-          const writeStore = (k, v) => {
-            try { if (typeof localStorage !== 'undefined') localStorage.setItem(k, v); } catch (e) {}
-          };
-          const removeStore = (k) => {
-            try { if (typeof localStorage !== 'undefined') localStorage.removeItem(k); } catch (e) {}
-          };
-          const notifyResize = () => {
-            try {
-              if (typeof window.dispatchEvent === 'function' && typeof Event === 'function') {
-                window.dispatchEvent(new Event('resize'));
-              }
-            } catch (e) {}
-          };
-
-          const ds = containerEl.dataset || {};
-          const minW = Math.max(160, parseInt(ds.wsMinW || '220', 10) || 220);
-          const minH = Math.max(120, parseInt(ds.wsMinH || '160', 10) || 160);
-          const maxH = Math.max(minH + 80, parseInt(ds.wsMaxH || '680', 10) || 680);
-          const resizeKey = ds.wsResizeKey || containerEl.id || 'media';
-          const storageKey = 'tincan_ws_media_size_' + resizeKey;
-
-          const getMaxW = () => {
-            const parent = containerEl.parentElement;
-            const pRect = (parent && typeof parent.getBoundingClientRect === 'function')
-              ? parent.getBoundingClientRect()
-              : null;
-            const avail = (pRect && pRect.width) ? Math.floor(pRect.width - 24) : 960;
-            return Math.max(minW, Math.min(1200, avail));
-          };
-
-          const findPill = () => {
-            if (typeof containerEl.querySelector === 'function') {
-              const p = containerEl.querySelector('[data-ws-dim-pill="true"]');
-              if (p) return p;
-            }
-            if (containerEl.id === 'wsAtlasViewport') return el('wsAtlasDimPill');
-            if (containerEl.id === 'wsMediaPreviewBox') return el('wsMediaDimPill');
-            return null;
-          };
-
-          const updateDimPill = (wOpt, hOpt) => {
-            const pill = findPill();
-            if (!pill) return;
-            const rect = typeof containerEl.getBoundingClientRect === 'function'
-              ? containerEl.getBoundingClientRect()
-              : { width: minW, height: minH };
-            const w = Math.round(wOpt != null ? wOpt : (rect && rect.width) || minW);
-            const h = Math.round(hOpt != null ? hOpt : (rect && rect.height) || minH);
-            pill.textContent = w + ' × ' + h + ' px';
-          };
-
-          const applySize = (wOpt, hOpt, persist) => {
-            const maxW = getMaxW();
-            const rect = typeof containerEl.getBoundingClientRect === 'function'
-              ? containerEl.getBoundingClientRect()
-              : { width: minW, height: minH };
-            let nextW = wOpt != null ? Math.max(minW, Math.min(maxW, Math.round(wOpt))) : null;
-            let nextH = hOpt != null ? Math.max(minH, Math.min(maxH, Math.round(hOpt))) : null;
-            if (containerEl.style) {
-              if (nextW != null) {
-                containerEl.style.width = nextW + 'px';
-                containerEl.style.alignSelf = 'flex-start';
-              }
-              if (nextH != null) {
-                containerEl.style.height = nextH + 'px';
-                containerEl.style.flex = '0 0 auto';
-              }
-            }
-            const curW = nextW != null ? nextW : Math.round((rect && rect.width) || minW);
-            const curH = nextH != null ? nextH : Math.round((rect && rect.height) || minH);
-            updateDimPill(curW, curH);
-            if (persist) {
-              writeStore(storageKey, JSON.stringify({ w: nextW, h: nextH }));
-            }
-            notifyResize();
-            return { width: curW, height: curH };
-          };
-
-          const resetSize = () => {
-            if (containerEl.style) {
-              containerEl.style.width = '';
-              containerEl.style.height = '';
-              containerEl.style.flex = '';
-              containerEl.style.alignSelf = '';
-            }
-            removeStore(storageKey);
-            updateDimPill();
-            notifyResize();
-          };
-
-          containerEl._wsMediaReset = resetSize;
-          containerEl._wsMediaApply = applySize;
-          containerEl._wsMediaUpdatePill = updateDimPill;
-
-          if (containerEl._wsMediaResizeBound) {
-            updateDimPill();
-            return { applySize, resetSize, updateDimPill };
-          }
-          containerEl._wsMediaResizeBound = true;
-
-          // Restore saved dimensions safely within current clamped bounds
-          const savedRaw = readStore(storageKey);
-          if (savedRaw) {
-            try {
-              const parsed = JSON.parse(savedRaw);
-              if (parsed && (parsed.w != null || parsed.h != null)) {
-                applySize(parsed.w != null ? Number(parsed.w) : null, parsed.h != null ? Number(parsed.h) : null, false);
-              }
-            } catch (e) {}
-          }
-          updateDimPill();
-
-          const pill = findPill();
-          if (pill) {
-            pill.addEventListener('click', () => resetSize());
-            pill.addEventListener('dblclick', () => resetSize());
-          }
-
-          let handles = [];
-          if (typeof containerEl.querySelectorAll === 'function') {
-            handles = Array.from(containerEl.querySelectorAll('[data-ws-resize-dir]') || []);
-          }
-          if (!handles.length) {
-            const prefix = containerEl.id === 'wsAtlasViewport'
-              ? 'wsAtlasResize'
-              : (containerEl.id === 'wsMediaPreviewBox' ? 'wsMediaResize' : '');
-            if (prefix) {
-              ['E', 'S', 'SE'].forEach((suffix) => {
-                const hEl = el(prefix + suffix);
-                if (hEl) handles.push(hEl);
-              });
-            }
-          }
-
-          handles.forEach((handle) => {
-            const dir = (handle.dataset && handle.dataset.wsResizeDir) ||
-              (handle.id && handle.id.endsWith('SE') ? 'se' : (handle.id && handle.id.endsWith('E') ? 'e' : 's'));
-            let dragging = false;
-            let startX = 0;
-            let startY = 0;
-            let startW = minW;
-            let startH = minH;
-            let lastW = null;
-            let lastH = null;
-
-            handle.addEventListener('pointerdown', (ev) => {
-              dragging = true;
-              startX = ev.clientX || 0;
-              startY = ev.clientY || 0;
-              const rect = typeof containerEl.getBoundingClientRect === 'function'
-                ? containerEl.getBoundingClientRect()
-                : { width: minW, height: minH };
-              startW = Math.max(minW, Math.round((rect && rect.width) || minW));
-              startH = Math.max(minH, Math.round((rect && rect.height) || minH));
-              lastW = (dir === 'e' || dir === 'se') ? startW : null;
-              lastH = (dir === 's' || dir === 'se') ? startH : null;
-
-              handle.classList.add('is-dragging');
-              containerEl.classList.add('is-media-resizing');
-              const activePill = findPill();
-              if (activePill) activePill.classList.add('is-active');
-              if (handle.setPointerCapture) {
-                try { handle.setPointerCapture(ev.pointerId); } catch (e) {}
-              }
-              if (document.body && document.body.style) document.body.style.userSelect = 'none';
-              if (ev.preventDefault) ev.preventDefault();
-            });
-
-            handle.addEventListener('pointermove', (ev) => {
-              if (!dragging) return;
-              const dx = (ev.clientX || 0) - startX;
-              const dy = (ev.clientY || 0) - startY;
-              let nextW = null;
-              let nextH = null;
-              if (dir === 'e') {
-                nextW = startW + dx;
-              } else if (dir === 's') {
-                nextH = startH + dy;
-              } else {
-                nextW = startW + dx;
-                if (ev.shiftKey && startH > 0) {
-                  const ratio = startW / startH;
-                  nextH = nextW / ratio;
-                } else {
-                  nextH = startH + dy;
-                }
-              }
-              const res = applySize(nextW, nextH, false);
-              lastW = nextW != null ? res.width : null;
-              lastH = nextH != null ? res.height : null;
-            });
-
-            const finishDrag = (ev) => {
-              if (!dragging) return;
-              dragging = false;
-              handle.classList.remove('is-dragging');
-              containerEl.classList.remove('is-media-resizing');
-              const activePill = findPill();
-              if (activePill) activePill.classList.remove('is-active');
-              if (document.body && document.body.style) document.body.style.userSelect = '';
-              if (handle.releasePointerCapture) {
-                try { handle.releasePointerCapture(ev.pointerId); } catch (e) {}
-              }
-              if (lastW != null || lastH != null) {
-                applySize(lastW, lastH, true);
-              }
-            };
-
-            handle.addEventListener('pointerup', finishDrag);
-            handle.addEventListener('pointercancel', finishDrag);
-            handle.addEventListener('dblclick', () => resetSize());
-            handle.addEventListener('keydown', (ev) => {
-              const rect = typeof containerEl.getBoundingClientRect === 'function'
-                ? containerEl.getBoundingClientRect()
-                : { width: minW, height: minH };
-              const curW = Math.round((rect && rect.width) || minW);
-              const curH = Math.round((rect && rect.height) || minH);
-              if (ev.key === '0' || ev.key === 'Enter') {
-                ev.preventDefault();
-                resetSize();
-              } else if (ev.key === 'ArrowRight' && (dir === 'e' || dir === 'se')) {
-                ev.preventDefault();
-                applySize(curW + 16, null, true);
-              } else if (ev.key === 'ArrowLeft' && (dir === 'e' || dir === 'se')) {
-                ev.preventDefault();
-                applySize(curW - 16, null, true);
-              } else if (ev.key === 'ArrowDown' && (dir === 's' || dir === 'se')) {
-                ev.preventDefault();
-                applySize(null, curH + 16, true);
-              } else if (ev.key === 'ArrowUp' && (dir === 's' || dir === 'se')) {
-                ev.preventDefault();
-                applySize(null, curH - 16, true);
-              }
-            });
-          });
-
-          return { applySize, resetSize, updateDimPill };
-        }
-
-        function resetMediaSize(containerOrId) {
-          const node = typeof containerOrId === 'string' ? el(containerOrId) : containerOrId;
-          if (node && typeof node._wsMediaReset === 'function') {
-            node._wsMediaReset();
-            return true;
-          }
-          return false;
-        }
-
-        function initMediaResizeHandles() {
-          const seen = new Set();
-          const targets = [];
-          const pushNode = (n) => {
-            if (n && !seen.has(n)) {
-              seen.add(n);
-              targets.push(n);
-            }
-          };
-          document.querySelectorAll('#win-workstation [data-ws-resizable-media="true"]').forEach(pushNode);
-          pushNode(el('wsAtlasViewport'));
-          pushNode(el('wsMediaPreviewBox'));
-          targets.forEach((node) => attachMediaResizeHandles(node));
-
-          const resetBtn = el('wsMediaResetSizeBtn');
-          if (resetBtn) {
-            resetBtn.onclick = () => resetMediaSize('wsMediaPreviewBox');
-          }
-          const toggleBtn = el('wsMediaToggleBtn');
-          const box = el('wsMediaPreviewBox');
-          if (toggleBtn && box) {
-            toggleBtn.onclick = () => {
-              const hidden = box.classList.toggle('hidden');
-              toggleBtn.textContent = hidden ? 'Show' : 'Hide';
-            };
-          }
-        }
-
         function init() {
           if (!state.initialized) {
             bindEvents();
             initWorkstationSplitters();
-            initMediaResizeHandles();
             populateModelSelect();
-            populateArenaSelects();
             renderContextList();
             updateOutputTargetTag();
             renderJobQueue();
@@ -4202,11 +5923,27 @@ def _workstation_js() -> str:
           dispatch,
           parseSlashDirective,
           runAtlasOrOmniSlash,
+          saveAtlasToSpace,
           openInNodeStudio,
           selectAtlasTask,
-          attachMediaResizeHandles,
-          resetMediaSize,
-          mountMediaPreview,
+          selectContextItem,
+          renderContextList,
+          uploadFilesToSpace,
+          attachImageRef,
+          mountMediaStage,
+          buildTransformSpec,
+          runMediaTransform,
+          downloadMediaExport,
+          computeAspectDimensions,
+          applyCropHandleDrag,
+          buildSpaceRawUrl,
+          buildMediaPreviewUrl,
+          getMergedArenaModels,
+          hydrateArenaModels,
+          runInlineArenaMatch,
+          runInlineSingleModel,
+          updateWsMentionValidation,
+          getState: () => state,
         };
 
         if (document.readyState === 'loading') {
@@ -4218,7 +5955,8 @@ def _workstation_js() -> str:
       </script>"""
 
     return (
-        template.replace("__GATEWAYS_JSON__", gateways_json)
+        template.replace("__ARENA_MENTIONS_JS__", mentions_js)
+        .replace("__GATEWAYS_JSON__", gateways_json)
         .replace("__MODES_JSON__", modes_json)
         .replace("__TIERS_JSON__", tiers_json)
         .replace("__ATLAS_TASKS_JSON__", atlas_tasks_json)
@@ -4233,8 +5971,6 @@ def render_workstation_window_html() -> str:
     mode_tabs = _render_mode_tabs()
     rodin_tiers = _render_rodin_tiers()
     atlas_task_tiers = _render_atlas_task_tiers()
-    arena_col_a = _render_arena_column("A", "Frontier OpenRouter", "anthropic/claude-3.7-sonnet", "Model A")
-    arena_col_b = _render_arena_column("B", "NanoGPT Heretic", "nanogpt/pqhaz/DeepSeek-V4.1-Flash-1017-heretic", "Model B")
     css_block = _workstation_css()
     js_block = _workstation_js()
 
@@ -4301,6 +6037,11 @@ def render_workstation_window_html() -> str:
               <div id="wsContextList" class="ws-ctx-list" role="listbox" tabindex="0" aria-label="Space and Drive context files">
                 <div class="ws-muted-xs" style="padding: 8px;">Loading .space &amp; Drive files…</div>
               </div>
+              <div id="wsDropzone" class="ws-dropzone" tabindex="0" role="button" aria-label="Drop or upload media into .space">
+                <span class="ws-mono-xs ws-muted">Drop image, video, audio, or .glb/.spz -&gt; .space</span>
+                <span class="ws-btn ws-btn--sm">Upload</span>
+                <input id="wsFileUploadInput" type="file" class="ws-file-input-hidden" accept="image/*,video/*,audio/*,.glb,.gltf,.obj,.stl,.ply,.spz,.dxf,.pdf,.svg" multiple>
+              </div>
             </section>
 
             <section class="ws-card">
@@ -4308,7 +6049,13 @@ def render_workstation_window_html() -> str:
                 <span class="ws-sec-title">SLASH DIRECTIVE OMNIBAR (⌘K or /)</span>
                 <span id="wsSlashRouteBadge" class="ws-badge ws-badge--pos">● /atlas splat</span>
               </div>
-              <textarea id="wsDirectiveInput" rows="3" class="ws-textarea" placeholder="/atlas splat /images/torii_gate.jpg --views 14 --mesh --rig walk (or /image, /video, /audio, /3d, /rig, /text, /mux)…">/atlas splat /images/torii_gate.jpg --views 14 --mesh --rig walk</textarea>
+              <div class="ws-mention-wrap">
+                <div id="wsMentionPopover" class="ws-mention-popover hidden" role="listbox" aria-label="Model mentions"></div>
+                <textarea id="wsDirectiveInput" rows="3" class="ws-textarea" aria-autocomplete="list" aria-expanded="false" aria-controls="wsMentionPopover" placeholder="/atlas pose /images/frame.jpg --res 1280x720 (or /image, /video, /audio, /3d, /rig, /text, /mux, or @model @model prompt)…"></textarea>
+              </div>
+              <div id="wsComposerTip" class="ws-composer-tip">Tip: tag @model @model in any prompt to run an Arena match.</div>
+              <div id="wsMentionChips" class="ws-mention-chips hidden" aria-label="Bound model chips"></div>
+              <div id="wsMentionValidation" class="ws-mention-validation hidden" aria-live="polite"></div>
               <div id="wsSlashRoutesHint" class="ws-slash-hint-box">
                 <div class="ws-sec-head">
                   <span class="ws-sec-title">Chained Slash Routes Available</span>
@@ -4320,10 +6067,10 @@ def render_workstation_window_html() -> str:
                 <div>• /atlas pose | splat | flythrough | mesh | chisel</div>
                 <div>• /text | /image | /video | /audio | /3d | /rig | /mux</div>
                 <div class="ws-top-group">
-                  <button type="button" class="ws-pill" data-ws-slash-preset="/atlas pose /images/torii_gate.jpg --res 1280x720">/atlas pose</button>
-                  <button type="button" class="ws-pill" data-ws-slash-preset="/atlas splat /images/torii_gate.jpg --views 14 --mesh --rig walk">/atlas splat</button>
+                  <button type="button" class="ws-pill" data-ws-slash-preset="/atlas pose /images/frame.jpg --res 1280x720">/atlas pose</button>
+                  <button type="button" class="ws-pill" data-ws-slash-preset="/atlas splat /images/frame.jpg --views 14 --mesh --rig walk">/atlas splat</button>
                   <button type="button" class="ws-pill" data-ws-slash-preset="/audio music Japanese koto &amp; ambient rain --lufs -14">/audio</button>
-                  <button type="button" class="ws-pill" data-ws-slash-preset="/3d --model hyper3d/rodin-v2.5 --tier Regular --rig walk Torii guardian">/3d</button>
+                  <button type="button" class="ws-pill" data-ws-slash-preset="/3d --model hyper3d/rodin-v2.5 --tier Regular --rig walk stone lantern">/3d</button>
                 </div>
               </div>
               <div class="ws-mono-xs ws-muted">Zero-Exposure Key: WLT_API_KEY held by server · Target VFS: .space/worlds/ &amp; .space/models3d/</div>
@@ -4340,50 +6087,44 @@ def render_workstation_window_html() -> str:
           <!-- Draggable Left Vertical Splitter -->
           <div id="wsSplitterLeft" class="ws-splitter ws-splitter--v" role="separator" aria-orientation="vertical" aria-label="Resize left controls pane" tabindex="0" title="Drag to resize Controls pane (double-click to reset)"></div>
 
-          <!-- CENTER PANE: Mode Switch, Active Stage (Atlas World & Splat / 3D / TEE Audit / Arena), Slash Trace & Patch Preview -->
+          <!-- CENTER PANE: Mode Switch, Active Stage (Atlas World & Splat / 3D / TEE Audit), Slash Trace & Patch Preview -->
           <main class="ws-pane ws-pane--center" aria-label="Workstation active stage">
             <div class="ws-stage-head">
               <div class="ws-seg ws-seg--auto" role="tablist" aria-label="Workstation modes">
                 {mode_tabs}
               </div>
-              <span id="wsOutputTargetTag" class="ws-badge" title="Active output target">/worlds/torii_3e78434c/refinedSplats_2M.spz</span>
+              <span id="wsOutputTargetTag" class="ws-badge" title="Active output target">/worlds/</span>
             </div>
+
+            <section id="wsInlineArenaThread" class="ws-inline-arena-thread hidden" aria-label="Inline Arena &amp; Model Thread" aria-live="polite"></section>
 
             <!-- Stage 0: World Labs Atlas v2 · Splat (.SPZ) + RUB Frustum Stage -->
             <section id="wsStage-atlas" class="ws-stage-panel" aria-label="World Labs Atlas v2 Splat and RUB Frustum Stage">
               <div id="wsAtlasStageCard" class="ws-card">
                 <div class="ws-sec-head">
                   <span class="ws-sec-title">WORLD LABS ATLAS v2 · SPLAT (.SPZ) + RUB FRUSTUM STAGE</span>
-                  <span id="wsAtlasStageMeta" class="ws-mono-xs ws-muted">2.0M Splats · 14 Views · Depth EXR Ready</span>
+                  <span id="wsAtlasStageMeta" class="ws-mono-xs ws-muted">No world yet</span>
                 </div>
-                <div id="wsAtlasViewport" class="ws-3d-viewport ws-atlas-viewport ws-media-resizable" data-ws-resizable-media="true" data-ws-resize-key="atlas_viewport" data-ws-min-w="260" data-ws-min-h="200" data-ws-max-h="680">
+                <div id="wsAtlasViewport" class="ws-3d-viewport ws-atlas-viewport">
                   <div class="ws-atlas-top-row">
-                    <span id="wsAtlasOrbitBadge" class="ws-pill">ORBIT 35 DEG · 2.0M SPLATS + WIREFRAME + 14 FRUSTUMS</span>
-                    <span id="wsAtlasRubCamBadge" class="ws-mono-xs">RUB Cam: fx=893.4 fy=893.9 · Centroid: [-1.99, 0, -36.35]</span>
-                  </div>
-                  <div class="ws-atlas-top-row">
-                    <span class="ws-mono-xs ws-muted">[Cam 6 · Far Shore] ▼ &nbsp; [Cam 7 · North Arch] ▼ &nbsp; [Cam 10] ◀</span>
-                    <span id="wsAtlasDepthConfidence" class="ws-badge ws-badge--pos">+98.4% Linear Depth Confidence (.exr verified)</span>
-                  </div>
-                  <div id="wsAtlasFrustumStage" class="ws-atlas-frustum-stage">
-                    <div>[Cam 3] ▶ ──┬──────────────────────────────────────────────────────┐</div>
-                    <div class="ws-atlas-subject-box">
-                      <strong>◆ LAKE ASHI TORII SPLAT &amp; GLB MESH</strong>
-                      <span>refinedSplats_2000000.spz (2.0M) · frames_0_depth.exr (267 KB)</span>
-                      <span>+ splats2Mesh Collider Boxes: ON · /models3d/torii_rigged.glb</span>
+                    <div class="ws-top-group">
+                      <span id="wsAtlasSimulatedBadge" class="ws-badge ws-badge--ink hidden">SIMULATED — no World Labs key / no images</span>
+                      <span id="wsAtlasOrbitBadge" class="ws-pill hidden"></span>
                     </div>
-                    <div>[Cam 0 · Start Pose] ▲ &nbsp;&nbsp;&nbsp;&nbsp; [Cam 13 · 24fps Path] ▲</div>
+                    <span id="wsAtlasRubCamBadge" class="ws-mono-xs hidden"></span>
                   </div>
+                  <div class="ws-atlas-top-row">
+                    <span id="wsAtlasCamSummary" class="ws-mono-xs ws-muted hidden"></span>
+                    <span id="wsAtlasDepthConfidence" class="ws-badge ws-badge--pos hidden"></span>
+                  </div>
+                  <div id="wsAtlasEmptyState" class="ws-atlas-empty">No world yet — upload images and run /atlas pose</div>
+                  <div id="wsAtlasFrustumStage" class="ws-atlas-frustum-stage hidden"></div>
                   <div class="ws-atlas-foot-row">
-                    <span class="ws-mono-xs">Y ▲ &nbsp;└──▶ X / Z ↙ (RUB Camera Coordinate Frame)</span>
-                    <span class="ws-mono-xs ws-muted">Atlas v2 Splat -&gt; GLB ($0.50) · Open in Node Studio / Blender</span>
+                    <span class="ws-mono-xs ws-muted">RUB Camera Coordinate Frame</span>
+                    <span class="ws-mono-xs ws-muted">Atlas v2 Splat -&gt; GLB · Open in Node Studio</span>
                   </div>
-                  <button id="wsAtlasDimPill" type="button" class="ws-media-dim-pill" data-ws-dim-pill="true" title="Click or double-click resize grip to reset stage size">-- × -- px</button>
-                  <div id="wsAtlasResizeE" class="ws-media-resize-handle ws-media-resize-handle--e" data-ws-resize-dir="e" role="separator" aria-orientation="vertical" aria-label="Resize Atlas stage width" tabindex="0" title="Drag to resize width · Double-click to reset"></div>
-                  <div id="wsAtlasResizeS" class="ws-media-resize-handle ws-media-resize-handle--s" data-ws-resize-dir="s" role="separator" aria-orientation="horizontal" aria-label="Resize Atlas stage height" tabindex="0" title="Drag to resize height · Double-click to reset"></div>
-                  <div id="wsAtlasResizeSE" class="ws-media-resize-handle ws-media-resize-handle--se" data-ws-resize-dir="se" role="separator" aria-orientation="horizontal" aria-label="Resize Atlas stage width and height" tabindex="0" title="Drag corner to resize (Shift to lock aspect) · Double-click to reset"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M9 1L1 9M9 5L5 9" stroke="currentColor" stroke-width="1.25" stroke-linecap="round"/></svg></div>
                 </div>
-                <div id="wsAtlasStatusNote" class="ws-mono-xs ws-muted">op_3e78434c27d24ebfabb4753ebe13a709: SUCCEEDED (4.1s · fx=893.4, fy=893.9, +98.4% Linear Depth Confidence (.exr verified)) -&gt; /worlds/torii_3e78434c/refinedSplats_2M.spz</div>
+                <div id="wsAtlasStatusNote" class="ws-mono-xs ws-muted">Idle — upload images and run /atlas pose, or enter a slash directive.</div>
                 <div class="ws-3d-controls" style="padding-top: 4px; border-top: var(--ws-hair-soft);">
                   <div class="ws-tier-row" role="radiogroup" aria-label="World Labs Atlas v2 task tier">
                     {atlas_task_tiers}
@@ -4460,44 +6201,130 @@ def render_workstation_window_html() -> str:
               </div>
             </section>
 
-            <!-- Stage 3: Arena Benchmark (US-03) -->
-            <section id="wsStage-arena" class="ws-stage-panel hidden" aria-label="Arena Benchmark">
-              <div class="ws-arena-bar">
-                <select id="wsArenaModelA" class="ws-select" aria-label="Arena Model A">
-                  <option value="anthropic/claude-3.7-sonnet">Anthropic Claude 3.7 Sonnet</option>
-                </select>
-                <button id="wsArenaSwapBtn" type="button" class="ws-btn ws-btn--sm" title="Swap Model A and Model B">&#x21C4;</button>
-                <select id="wsArenaModelB" class="ws-select" aria-label="Arena Model B">
-                  <option value="nanogpt/pqhaz/DeepSeek-V4.1-Flash-1017-heretic">NanoGPT DeepSeek V4.1 Flash Heretic</option>
-                </select>
-                <button id="wsArenaRunBtn" type="button" class="ws-btn ws-btn--sm ws-btn--solid">Run Benchmark</button>
-              </div>
-              <div id="wsArenaGrid" class="ws-arena-grid">
-                {arena_col_a}
-                {arena_col_b}
-              </div>
-            </section>
-
-            <!-- Resizable Media & Asset Preview Stage (Images & Video) -->
-            <section id="wsMediaPreviewCard" class="ws-card" aria-label="Resizable Media and Asset Preview">
+            <!-- Shared Media Stage (atlas, 3d, /image, /video, /audio, /mux) -->
+            <section id="wsMediaStage" class="ws-media-stage" aria-label="Shared Media Stage and Transform Controls">
               <div class="ws-sec-head">
                 <div class="ws-top-group">
-                  <span class="ws-sec-title">MEDIA &amp; ASSET PREVIEW</span>
-                  <span id="wsMediaAssetLabel" class="ws-badge">no media selected</span>
+                  <span class="ws-sec-title">Media Stage · Probe, Crop &amp; Resize</span>
+                  <span id="wsMediaMetaBadge" class="ws-badge">Ready · Select or upload media</span>
                 </div>
                 <div class="ws-top-group">
-                  <button id="wsMediaResetSizeBtn" type="button" class="ws-btn ws-btn--sm" title="Reset media preview to default responsive size">Reset Size</button>
-                  <button id="wsMediaToggleBtn" type="button" class="ws-btn ws-btn--sm" title="Collapse or expand media preview stage">Hide</button>
+                  <span id="wsMediaAttachedRefsBadge" class="ws-badge ws-badge--pos hidden">0 image refs</span>
                 </div>
               </div>
-              <div id="wsMediaPreviewBox" class="ws-media-preview-box ws-media-resizable" data-ws-resizable-media="true" data-ws-resize-key="media_preview" data-ws-min-w="220" data-ws-min-h="160" data-ws-max-h="640">
-                <img id="wsMediaPreviewImg" class="hidden" alt="Workstation media image preview">
-                <video id="wsMediaPreviewVideo" class="hidden" controls playsinline></video>
-                <div id="wsMediaPreviewEmpty" class="ws-mono-xs ws-muted" style="padding: 12px; text-align: center;">Select an image (.png, .jpg, .webp, .svg) or video (.mp4, .webm, .mov) in Context Picker to preview &amp; drag-resize.</div>
-                <button id="wsMediaDimPill" type="button" class="ws-media-dim-pill" data-ws-dim-pill="true" title="Click or double-click resize grip to reset media preview size">-- × -- px</button>
-                <div id="wsMediaResizeE" class="ws-media-resize-handle ws-media-resize-handle--e" data-ws-resize-dir="e" role="separator" aria-orientation="vertical" aria-label="Resize media preview width" tabindex="0" title="Drag to resize width · Double-click to reset"></div>
-                <div id="wsMediaResizeS" class="ws-media-resize-handle ws-media-resize-handle--s" data-ws-resize-dir="s" role="separator" aria-orientation="horizontal" aria-label="Resize media preview height" tabindex="0" title="Drag to resize height · Double-click to reset"></div>
-                <div id="wsMediaResizeSE" class="ws-media-resize-handle ws-media-resize-handle--se" data-ws-resize-dir="se" role="separator" aria-orientation="horizontal" aria-label="Resize media preview width and height" tabindex="0" title="Drag corner to resize (Shift to lock aspect) · Double-click to reset"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M9 1L1 9M9 5L5 9" stroke="currentColor" stroke-width="1.25" stroke-linecap="round"/></svg></div>
+
+              <div id="wsMediaViewport" class="ws-media-viewport">
+                <div id="wsMediaEmptyHint" class="ws-mono-xs ws-muted">Select an image, video, audio, 3D mesh, or run /image /video /audio /mux /atlas to preview &amp; resize here.</div>
+                <div id="wsMediaFrame" class="ws-media-frame hidden">
+                  <img id="wsMediaImg" alt="Workstation media preview" class="hidden">
+                  <div id="wsCropOverlay" class="hidden" aria-label="Interactive crop region">
+                    <span class="ws-crop-handle ws-crop-handle--nw" data-crop-handle="nw" style="top:-5px;left:-5px;cursor:nwse-resize;"></span>
+                    <span class="ws-crop-handle ws-crop-handle--n" data-crop-handle="n" style="top:-5px;left:calc(50% - 5px);cursor:ns-resize;"></span>
+                    <span class="ws-crop-handle ws-crop-handle--ne" data-crop-handle="ne" style="top:-5px;right:-5px;cursor:nesw-resize;"></span>
+                    <span class="ws-crop-handle ws-crop-handle--e" data-crop-handle="e" style="top:calc(50% - 5px);right:-5px;cursor:ew-resize;"></span>
+                    <span class="ws-crop-handle ws-crop-handle--se" data-crop-handle="se" style="bottom:-5px;right:-5px;cursor:nwse-resize;"></span>
+                    <span class="ws-crop-handle ws-crop-handle--s" data-crop-handle="s" style="bottom:-5px;left:calc(50% - 5px);cursor:ns-resize;"></span>
+                    <span class="ws-crop-handle ws-crop-handle--sw" data-crop-handle="sw" style="bottom:-5px;left:-5px;cursor:nesw-resize;"></span>
+                    <span class="ws-crop-handle ws-crop-handle--w" data-crop-handle="w" style="top:calc(50% - 5px);left:-5px;cursor:ew-resize;"></span>
+                  </div>
+                </div>
+                <video id="wsMediaVideo" class="hidden" controls playsinline preload="metadata"></video>
+                <div id="wsMediaAudioWrap" class="ws-audio-stage hidden">
+                  <canvas id="wsMediaWaveformCanvas" width="480" height="68"></canvas>
+                  <audio id="wsMediaAudio" controls preload="metadata"></audio>
+                </div>
+                <model-viewer id="wsMediaModelViewer" class="hidden" camera-controls auto-rotate shadow-intensity="0.4" alt="3D model preview"></model-viewer>
+                <canvas id="wsMediaMeshCanvas" class="hidden" width="480" height="220"></canvas>
+              </div>
+
+              <div id="wsTransformBar" class="ws-transform-bar" aria-label="Media resize and export controls">
+                <div class="ws-transform-row">
+                  <button id="wsAspectLockBtn" type="button" class="ws-pill is-active" aria-pressed="true" title="Lock aspect ratio">Lock Aspect</button>
+                  <label class="ws-transform-field">Aspect
+                    <select id="wsAspectSelect" class="ws-select ws-select--compact" aria-label="Aspect ratio preset">
+                      <option value="original">Original</option>
+                      <option value="free">Free</option>
+                      <option value="1:1">1:1</option>
+                      <option value="16:9">16:9</option>
+                      <option value="9:16">9:16</option>
+                      <option value="4:3">4:3</option>
+                      <option value="3:2">3:2</option>
+                      <option value="21:9">21:9</option>
+                    </select>
+                  </label>
+                  <label class="ws-transform-field">W
+                    <input id="wsTargetWidth" type="number" min="16" max="8192" step="1" placeholder="auto" class="ws-input ws-input--num" aria-label="Target width px">
+                  </label>
+                  <label class="ws-transform-field">H
+                    <input id="wsTargetHeight" type="number" min="16" max="8192" step="1" placeholder="auto" class="ws-input ws-input--num" aria-label="Target height px">
+                  </label>
+                  <label class="ws-transform-field">Fit
+                    <select id="wsFitModeSelect" class="ws-select ws-select--compact" aria-label="Fit mode">
+                      <option value="contain">contain</option>
+                      <option value="cover">cover</option>
+                      <option value="fill">fill</option>
+                      <option value="pad">pad</option>
+                    </select>
+                  </label>
+                  <button id="wsCropToggleBtn" type="button" class="ws-pill" aria-pressed="false" title="Toggle interactive normalized crop box">Crop</button>
+                </div>
+                <div class="ws-transform-row">
+                  <label class="ws-transform-field">3D Scale
+                    <input id="wsMeshScaleInput" type="number" min="0.01" max="1000" step="0.1" value="1.0" class="ws-input ws-input--num" aria-label="3D mesh scale factor">
+                  </label>
+                  <label class="ws-transform-field">Max Tex
+                    <select id="wsMeshMaxTexSelect" class="ws-select ws-select--compact" aria-label="Max texture resolution">
+                      <option value="">Original</option>
+                      <option value="512">512px</option>
+                      <option value="1024">1024px</option>
+                      <option value="2048">2048px</option>
+                    </select>
+                  </label>
+                  <label class="ws-transform-field">Sample Hz
+                    <select id="wsAudioSampleRateSelect" class="ws-select ws-select--compact" aria-label="Audio sample rate">
+                      <option value="">Original</option>
+                      <option value="16000">16 kHz</option>
+                      <option value="24000">24 kHz</option>
+                      <option value="44100">44.1 kHz</option>
+                      <option value="48000">48 kHz</option>
+                    </select>
+                  </label>
+                  <label class="ws-check-label" title="Normalize audio loudness to -14 LUFS">
+                    <input id="wsAudioLufsToggle" type="checkbox">
+                    <span>-14 LUFS</span>
+                  </label>
+                </div>
+                <div class="ws-transform-row" style="justify-content: space-between;">
+                  <div class="ws-top-group">
+                    <label class="ws-transform-field">Format
+                      <select id="wsOutputFormatSelect" class="ws-select ws-select--compact" aria-label="Output format">
+                        <option value="">Auto</option>
+                        <option value="png">png</option>
+                        <option value="webp">webp</option>
+                        <option value="jpg">jpg</option>
+                        <option value="avif">avif</option>
+                        <option value="gif">gif</option>
+                        <option value="svg">svg</option>
+                        <option value="mp4">mp4</option>
+                        <option value="webm">webm</option>
+                        <option value="wav">wav</option>
+                        <option value="mp3">mp3</option>
+                        <option value="ogg">ogg</option>
+                        <option value="flac">flac</option>
+                        <option value="m4a">m4a</option>
+                        <option value="glb">glb</option>
+                      </select>
+                    </label>
+                    <label class="ws-transform-field">Q
+                      <input id="wsQualityInput" type="number" min="1" max="100" value="90" class="ws-input ws-input--num" style="width: 54px;" aria-label="Output quality 1 to 100">
+                    </label>
+                  </div>
+                  <div class="ws-top-group">
+                    <button id="wsSaveCopyBtn" type="button" class="ws-btn ws-btn--sm ws-btn--solid">Save Copy</button>
+                    <button id="wsOverwriteBtn" type="button" class="ws-btn ws-btn--sm ws-btn--danger" title="Overwrite active file with optimistic SHA-256 check">Overwrite</button>
+                    <button id="wsDownloadExportBtn" type="button" class="ws-btn ws-btn--sm ws-btn--pos">Download</button>
+                  </div>
+                </div>
               </div>
             </section>
 
@@ -4507,10 +6334,7 @@ def render_workstation_window_html() -> str:
                 <span>● ● ● TERMINAL · SLASH ROUTER &amp; ATLAS OPERATION TRACE (/api/omni/route)</span>
                 <span>Ready to Apply -&gt; .space</span>
               </div>
-              <pre id="wsOmniTraceLog" class="ws-omni-terminal-log">you@tincan:~/space$ /atlas pose /images/torii_gate.jpg --res 1280x720 --wait
-+ op_3e78434c27d24ebfabb4753ebe13a709: SUCCEEDED (4.1s · fx=893.4, fy=893.9, depth_0.exr 267KB)
-you@tincan:~/space$ /atlas splat /worlds/torii_3e78434c --views 14 --mesh --rig walk --mux /audio/torii_master.wav
-+ staged: /worlds/torii_3e78434c/refinedSplats_2M.spz + /models3d/torii_rigged.glb + /videos/torii_master.mp4</pre>
+              <pre id="wsOmniTraceLog" class="ws-omni-terminal-log">you@tincan:~/space$ </pre>
             </section>
 
             <!-- Draggable Horizontal Stage Splitter -->

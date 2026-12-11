@@ -479,16 +479,28 @@ class TinCanMeshOSEngine:
         cost_usd: Optional[float] = None,
         tokens: Optional[int] = None,
         feedback: str = "",
+        models: Optional[List[str]] = None,
     ) -> Dict[str, Any]:
         """Increment votes for winner, award brain_arena_match XP, and record flight.
 
         ``match_id``/``cost_usd``/``tokens`` come from the billed arena match
         (account_registry.arena_matches) when the duel was paid by an account.
 
-        ``model_a``/``model_b`` are the two models that were compared and
-        ``winner_side`` is "A" or "B"; they are stored with the match record.
+        ``models`` (or legacy ``model_a``/``model_b``) are the 2-4 models that
+        were compared and ``winner_side`` is "A"-"D"; they are stored with the
+        match record.
         """
         clean_feedback = str(feedback or "").strip()[:500]
+        clean_models: Optional[List[str]] = None
+        if models is not None:
+            clean_models = [str(m).strip() for m in models if str(m or "").strip()]
+            if not model_a and len(clean_models) >= 1:
+                model_a = clean_models[0]
+            if not model_b and len(clean_models) >= 2:
+                model_b = clean_models[1]
+        elif model_a or model_b:
+            clean_models = [m for m in (model_a, model_b) if m]
+
         with self._lock:
             self.arena_votes[winner_alias] = self.arena_votes.get(winner_alias, 0) + 1
             match = {
@@ -497,6 +509,7 @@ class TinCanMeshOSEngine:
                 "winner_side": winner_side,
                 "model_a": model_a,
                 "model_b": model_b,
+                "models": list(clean_models) if clean_models is not None else None,
                 "prompt_preview": prompt_preview,
                 "match_id": match_id,
                 "cost_usd": cost_usd,
@@ -512,8 +525,8 @@ class TinCanMeshOSEngine:
                 action_key="brain_arena_match",
                 display_name=display_name,
                 metadata={"winner_alias": winner_alias, "prompt_preview": prompt_preview,
-                          "model_a": model_a, "model_b": model_b, "winner_side": winner_side,
-                          "feedback": clean_feedback},
+                          "model_a": model_a, "model_b": model_b, "models": clean_models,
+                          "winner_side": winner_side, "feedback": clean_feedback},
             )
             flight = self.record_flight(
                 from_node=peer_id,
@@ -527,6 +540,7 @@ class TinCanMeshOSEngine:
                 "winner_side": winner_side,
                 "model_a": model_a,
                 "model_b": model_b,
+                "models": list(clean_models) if clean_models is not None else None,
                 "votes": self.arena_votes[winner_alias],
                 "prompt_preview": prompt_preview,
                 "match_id": match_id,

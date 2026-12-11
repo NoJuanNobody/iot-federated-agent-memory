@@ -1,18 +1,26 @@
 """Comprehensive tests for Single-File Space VFS (*.space), Wasm Runner, and Agent Space Harness."""
 
+import gzip
+import io
 import json
 import os
+import sqlite3
 import struct
 import tempfile
+import zlib
 import pytest
 
+from iot_federated_agent_memory import file_inspector
 from iot_federated_agent_memory.agent_space import (
     ARTCRAFT_WASM_APPS,
+    MAX_BACKUP_BYTES,
+    MAX_BACKUP_COUNT,
     AgentSpaceHarness,
     AgentSpaceManager,
     SingleFileSpaceVFS,
     WasmAndCodePlaygroundRunner,
     generate_minimal_glb_bytes,
+    guess_mime_type,
 )
 
 
@@ -414,4 +422,306 @@ def test_agent_space_harness_with_code_block_and_ai_router(temp_spaces_dir):
     assert "COMPUTATION_RESULT=100" in result["exec_results"][0]["stdout"]
     assert "Execution verified" in result["reply"]
     assert len(mock_router.calls) == 1
+
+
+def test_guess_mime_type_media_extensions():
+    expected = {
+        "/img/a.webp": "image/webp",
+        "/img/a.avif": "image/avif",
+        "/img/a.heic": "image/heic",
+        "/img/a.heif": "image/heif",
+        "/img/a.exr": "image/x-exr",
+        "/img/a.png": "image/png",
+        "/img/a.svg": "image/svg+xml",
+        "/vid/a.mp4": "video/mp4",
+        "/vid/a.m4v": "video/mp4",
+        "/vid/a.webm": "video/webm",
+        "/vid/a.mov": "video/quicktime",
+        "/aud/a.mp3": "audio/mpeg",
+        "/aud/a.wav": "audio/wav",
+        "/aud/a.ogg": "audio/ogg",
+        "/aud/a.flac": "audio/flac",
+        "/aud/a.m4a": "audio/mp4",
+        "/m3d/a.spz": "model/x-spz",
+        "/m3d/a.glb": "model/gltf-binary",
+        "/m3d/a.gltf": "model/gltf+json",
+        "/m3d/a.stl": "model/stl",
+        "/m3d/a.ply": "text/plain; charset=utf-8",
+        "/m3d/a.obj": "text/plain; charset=utf-8",
+        "/cad/a.dxf": "application/dxf",
+        "/doc/a.pdf": "application/pdf",
+    }
+    for path, mime in expected.items():
+        assert guess_mime_type(path) == mime
+        assert file_inspector.guess_mime_type(path) == mime
+    # ArtCraft-specific extensions continue to resolve
+    assert guess_mime_type("/proj/scene.artcraft") == "application/json"
+
+
+def test_fs_media_meta_lifecycle_and_invalidation(temp_spaces_dir):
+    vfs = SingleFileSpaceVFS(scope="user", owner_id="media_meta_user", base_dir=temp_spaces_dir)
+
+    with vfs._connect() as conn:
+        fk_enabled = conn.execute("PRAGMA foreign_keys;").fetchone()[0]
+        assert fk_enabled == 1
+
+    # Missing file cannot accept media meta
+    with pytest.raises(FileNotFoundError):
+        vfs.set_media_meta("/missing.png", "deadbeef", {"width": 10})
+
+    w1 = vfs.write_file("/assets/hero.png", b"png-v1-bytes", mime_type="image/png")
+    meta1 = vfs.set_media_meta(
+        "/assets/hero.png",
+        source_sha256=w1["sha256"],
+        probe={"width": 640, "height": 480, "modality": "image"},
+        transform={"target_width": 320, "target_height": 240},
+    )
+    assert meta1["source_sha256"] == w1["sha256"]
+
+    got = vfs.get_media_meta("/assets/hero.png")
+    assert got is not None
+    assert got["probe"]["width"] == 640
+    assert got["transform"] == {"target_width": 320, "target_height": 240}
+
+    # Identical bytes keep fs_media_meta intact
+    vfs.write_file("/assets/hero.png", b"png-v1-bytes", mime_type="image/png")
+    assert vfs.get_media_meta("/assets/hero.png") is not None
+
+    # Modified bytes invalidate fs_media_meta
+    w2 = vfs.write_file("/assets/hero.png", b"png-v2-different-bytes", mime_type="image/png")
+    assert w2["sha256"] != w1["sha256"]
+    assert vfs.get_media_meta("/assets/hero.png") is None
+
+    # Re-attach meta and delete_file removes both fs_files and fs_media_meta in one tx
+    vfs.set_media_meta("/assets/hero.png", source_sha256=w2["sha256"], probe={"width": 800, "height": 600})
+    assert vfs.get_media_meta("/assets/hero.png") is not None
+    vfs.delete_file("/assets/hero.png")
+    assert vfs.get_media_meta("/assets/hero.png") is None
+
+
+def test_fs_file_backups_fifo_count_and_bytes_cap(temp_spaces_dir):
+    assert MAX_BACKUP_COUNT == 10
+    assert MAX_BACKUP_BYTES == 32 * 1024 * 1024
+
+    vfs = SingleFileSpaceVFS(scope="user", owner_id="backup_cap_user", base_dir=temp_spaces_dir)
+
+    # 1. Count cap: 12 backups -> pruned FIFO to 10 newest
+    saved_ids = []
+    for i in range(12):
+        vfs.write_file("/assets/seq.bin", f"payload-{i:02d}".encode("utf-8"))
+        rec = vfs.save_file_backup("/assets/seq.bin")
+        assert rec is not None
+        saved_ids.append(rec["backup_id"])
+
+    listed = vfs.list_file_backups("/assets/seq.bin")
+    assert len(listed) == MAX_BACKUP_COUNT
+    listed_ids = [r["backup_id"] for r in listed]
+    # Two oldest evicted
+    assert saved_ids[0] not in listed_ids
+    assert saved_ids[1] not in listed_ids
+    assert saved_ids[-1] == listed_ids[0]
+
+    # 2. Byte cap: 3 x 12 MiB = 36 MiB > 32 MiB -> oldest evicted so total <= 32 MiB
+    vfs_bytes = SingleFileSpaceVFS(scope="user", owner_id="backup_bytes_user", base_dir=temp_spaces_dir)
+    chunk_12mb = b"A" * (12 * 1024 * 1024)
+    big_ids = []
+    for idx in range(3):
+        p = f"/assets/big_{idx}.bin"
+        vfs_bytes.write_file(p, chunk_12mb[: len(chunk_12mb) - idx])
+        bkp = vfs_bytes.save_file_backup(p)
+        assert bkp is not None
+        big_ids.append(bkp["backup_id"])
+
+    remaining = vfs_bytes.list_file_backups()
+    total_backup_bytes = sum(r["size_bytes"] for r in remaining)
+    assert total_backup_bytes <= MAX_BACKUP_BYTES
+    remaining_ids = {r["backup_id"] for r in remaining}
+    assert big_ids[0] not in remaining_ids
+    assert big_ids[1] in remaining_ids
+    assert big_ids[2] in remaining_ids
+
+    # Single file exceeding MAX_BACKUP_BYTES is skipped cleanly
+    vfs_bytes.write_file("/assets/too_big.bin", b"X" * (MAX_BACKUP_BYTES + 1024))
+    assert vfs_bytes.save_file_backup("/assets/too_big.bin") is None
+
+
+def test_restore_file_backup_and_mismatch_error(temp_spaces_dir):
+    import base64
+
+    vfs = SingleFileSpaceVFS(scope="user", owner_id="restore_user", base_dir=temp_spaces_dir)
+    v1_bytes = b"RIFF\x18\x00\x00\x00WEBPVP8 v1data"
+    w1 = vfs.write_file("/media/banner.webp", v1_bytes, mime_type="image/webp")
+    bkp = vfs.save_file_backup("/media/banner.webp")
+    assert bkp is not None
+
+    # Overwrite with v2 and attach metadata for v2
+    v2_bytes = b"RIFF\x18\x00\x00\x00WEBPVP8 v2data-modified"
+    w2 = vfs.write_file("/media/banner.webp", v2_bytes, mime_type="image/webp")
+    vfs.set_media_meta("/media/banner.webp", source_sha256=w2["sha256"], probe={"width": 100, "height": 50})
+
+    # Mismatch path or missing backup_id raises FileNotFoundError
+    with pytest.raises(FileNotFoundError):
+        vfs.restore_file_backup("/media/other.webp", bkp["backup_id"])
+    with pytest.raises(FileNotFoundError):
+        vfs.restore_file_backup("/media/banner.webp", "bkp_nonexistent")
+
+    # Restore v1
+    restored = vfs.restore_file_backup("/media/banner.webp", bkp["backup_id"], updated_by="undo-test")
+    assert restored["restored"] is True
+    assert restored["sha256"] == w1["sha256"]
+    assert restored["updated_by"] == "undo-test"
+    rec = vfs.read_file("/media/banner.webp", as_text=False)
+    assert base64.b64decode(rec["content_b64"]) == v1_bytes
+    assert rec["mime_type"] == "image/webp"
+    # Meta for v2 was invalidated on restore
+    assert vfs.get_media_meta("/media/banner.webp") is None
+
+
+def _make_minimal_png(w: int, h: int, color_type: int = 6) -> bytes:
+    ihdr = struct.pack(">IIBBBBB", w, h, 8, color_type, 0, 0, 0)
+    ihdr_chunk = struct.pack(">I", len(ihdr)) + b"IHDR" + ihdr + struct.pack(">I", zlib.crc32(b"IHDR" + ihdr) & 0xFFFFFFFF)
+    idat_raw = zlib.compress(b"\x00" * (h * (1 + w * 4)))
+    idat_chunk = struct.pack(">I", len(idat_raw)) + b"IDAT" + idat_raw + struct.pack(">I", zlib.crc32(b"IDAT" + idat_raw) & 0xFFFFFFFF)
+    iend_chunk = struct.pack(">I", 0) + b"IEND" + struct.pack(">I", zlib.crc32(b"IEND") & 0xFFFFFFFF)
+    return b"\x89PNG\r\n\x1a\n" + ihdr_chunk + idat_chunk + iend_chunk
+
+
+def _make_jpeg_with_exif(raw_w: int, raw_h: int, orientation: int) -> bytes:
+    # Build minimal little-endian TIFF EXIF APP1 with 1 IFD0 tag (0x0112 Orientation)
+    tiff = bytearray(b"II")
+    tiff.extend(struct.pack("<HI", 42, 8))
+    tiff.extend(struct.pack("<H", 1))
+    tiff.extend(struct.pack("<HHII", 0x0112, 3, 1, orientation))
+    tiff.extend(struct.pack("<I", 0))
+    app1_payload = b"Exif\x00\x00" + bytes(tiff)
+    app1 = b"\xff\xe1" + struct.pack(">H", len(app1_payload) + 2) + app1_payload
+    # SOF0 marker: precision=8, height, width, components=3
+    sof0_payload = struct.pack(">BHHB", 8, raw_h, raw_w, 3) + b"\x01\x11\x00\x02\x11\x00\x03\x11\x00"
+    sof0 = b"\xff\xc0" + struct.pack(">H", len(sof0_payload) + 2) + sof0_payload
+    return b"\xff\xd8" + app1 + sof0 + b"\xff\xda\x00\x02\xff\xd9"
+
+
+def test_file_inspector_pure_python_probes_and_dxf_counts():
+    # 1. PNG
+    png_bytes = _make_minimal_png(120, 80, color_type=6)
+    p_png = file_inspector._probe_png_dim(png_bytes)
+    assert p_png == {"width": 120, "height": 80, "has_alpha": True, "is_animated": False, "frame_count": 1}
+
+    # 2. JPEG + EXIF Orientation 6 (90 CW -> swaps raw 100x50 to 50x100)
+    jpg_bytes = _make_jpeg_with_exif(100, 50, orientation=6)
+    p_jpg = file_inspector._probe_jpeg_dim(jpg_bytes)
+    assert p_jpg is not None
+    assert p_jpg["width"] == 50 and p_jpg["height"] == 100
+    assert p_jpg["exif_orientation"] == 6
+
+    # 3. WebP (VP8L & VP8X animated)
+    vp8l_bits = (319 & 0x3FFF) | ((239 & 0x3FFF) << 14) | (1 << 28)  # 320x240 with alpha
+    vp8l_body = b"\x2f" + struct.pack("<I", vp8l_bits)
+    webp_vp8l = b"RIFF" + struct.pack("<I", 12 + len(vp8l_body)) + b"WEBPVP8L" + struct.pack("<I", len(vp8l_body)) + vp8l_body
+    p_vp8l = file_inspector._probe_webp_dim(webp_vp8l)
+    assert p_vp8l == {"width": 320, "height": 240, "has_alpha": True, "is_animated": False, "frame_count": 1}
+
+    vp8x_body = bytes([0x12, 0, 0, 0]) + (639).to_bytes(3, "little") + (359).to_bytes(3, "little")
+    anmf_chunk = b"ANMF" + struct.pack("<I", 0)
+    webp_vp8x = (
+        b"RIFF"
+        + struct.pack("<I", 4 + 8 + len(vp8x_body) + 2 * len(anmf_chunk))
+        + b"WEBPVP8X"
+        + struct.pack("<I", len(vp8x_body))
+        + vp8x_body
+        + anmf_chunk
+        + anmf_chunk
+    )
+    p_vp8x = file_inspector._probe_webp_dim(webp_vp8x)
+    assert p_vp8x == {"width": 640, "height": 360, "has_alpha": True, "is_animated": True, "frame_count": 2}
+
+    # 4. GIF (2 frames)
+    gif_bytes = (
+        b"GIF89a"
+        + struct.pack("<HHBBB", 64, 32, 0x00, 0, 0)
+        + b"\x21\xf9\x04\x01\x00\x00\x00\x00"
+        + b"\x2c" + struct.pack("<HHHHB", 0, 0, 64, 32, 0) + b"\x02\x00"
+        + b"\x2c" + struct.pack("<HHHHB", 0, 0, 64, 32, 0) + b"\x02\x00"
+        + b"\x3b"
+    )
+    p_gif = file_inspector._probe_gif_dim(gif_bytes)
+    assert p_gif == {"width": 64, "height": 32, "has_alpha": True, "is_animated": True, "frame_count": 2}
+
+    # 5. SVG
+    svg_bytes = b'<svg xmlns="http://www.w3.org/2000/svg" width="400" viewBox="0 0 800 400"><rect width="10" height="10"/></svg>'
+    p_svg = file_inspector._probe_svg_dim(svg_bytes)
+    assert p_svg is not None
+    assert p_svg["width"] == 400 and p_svg["height"] == 200
+    assert p_svg["viewBox"] == [0.0, 0.0, 800.0, 400.0]
+
+    # 6. WAV + 128-bucket waveform_peaks
+    sr = 8000
+    samples = [16384 if (i % 16) < 8 else -16384 for i in range(1024)]
+    pcm = struct.pack(f"<{len(samples)}h", *samples)
+    fmt_chunk = b"fmt " + struct.pack("<IHHIIHH", 16, 1, 1, sr, sr * 2, 2, 16)
+    data_chunk = b"data" + struct.pack("<I", len(pcm)) + pcm
+    wav_bytes = b"RIFF" + struct.pack("<I", 4 + len(fmt_chunk) + len(data_chunk)) + b"WAVE" + fmt_chunk + data_chunk
+    p_wav = file_inspector._probe_wav_meta(wav_bytes)
+    assert p_wav is not None
+    assert p_wav["sample_rate"] == 8000 and p_wav["channels"] == 1
+    assert abs(p_wav["duration_sec"] - (1024 / 8000)) < 1e-3
+    assert len(p_wav["waveform_peaks"]) == 128
+    assert all(0.0 <= pk <= 1.0 for pk in p_wav["waveform_peaks"])
+    assert max(p_wav["waveform_peaks"]) > 0.4
+
+    # 7. MP4 (ftyp + moov/mvhd/trak/tkhd/stsd)
+    def _box(btype: bytes, payload: bytes) -> bytes:
+        return struct.pack(">I", 8 + len(payload)) + btype + payload
+
+    mvhd = _box(b"mvhd", struct.pack(">I", 0) + struct.pack(">IIII", 0, 0, 1000, 2500) + b"\x00" * 80)
+    matrix = struct.pack(">9i", 0x00010000, 0, 0, 0, 0x00010000, 0, 0, 0, 0x40000000)
+    tkhd_body = struct.pack(">I", 0) + b"\x00" * 36 + matrix + struct.pack(">II", 1280 << 16, 720 << 16)
+    tkhd = _box(b"tkhd", tkhd_body)
+    stsd = _box(b"stsd", struct.pack(">II", 0, 1) + _box(b"avc1", b"\x00" * 16))
+    stbl = _box(b"stbl", stsd)
+    minf = _box(b"minf", stbl)
+    mdia = _box(b"mdia", minf)
+    trak = _box(b"trak", tkhd + mdia)
+    mp4_bytes = _box(b"ftyp", b"isom\x00\x00\x02\x00isom") + _box(b"moov", mvhd + trak)
+    p_mp4 = file_inspector._probe_mp4_meta(mp4_bytes)
+    assert p_mp4 is not None
+    assert p_mp4["duration_sec"] == 2.5
+    assert p_mp4["width"] == 1280 and p_mp4["height"] == 720
+    assert p_mp4["video_codec"] == "h264"
+
+    # 8. GLB
+    glb_bytes = generate_minimal_glb_bytes("probe_tri")
+    p_glb = file_inspector._probe_glb_summary(glb_bytes)
+    assert p_glb is not None
+    assert p_glb["vertex_count"] == 3 and p_glb["primitive_count"] == 1
+    assert p_glb["is_rigged"] is False and p_glb["draco_compressed"] is False
+
+    # 9. SPZ (gzipped NGSP header)
+    spz_raw = struct.pack("<4sIIBBBB", b"NGSP", 2, 2000000, 3, 12, 0, 0) + b"\x00" * 16
+    spz_gz = gzip.compress(spz_raw)
+    p_spz = file_inspector._probe_spz_summary(spz_gz)
+    assert p_spz is not None
+    assert p_spz["version"] == 2 and p_spz["num_points"] == 2000000
+    assert p_spz["sh_degree"] == 3 and p_spz["fractional_bits"] == 12
+    assert file_inspector._probe_spz_summary(gzip.compress(b"BAD!1234567890123456")) is None
+
+    # 10. PDF
+    pdf_bytes = b"%PDF-1.4\n1 0 obj<</Type/Pages/Count 3/Kids[2 0 R]>>endobj\n2 0 obj<</Type/Page/MediaBox[0 0 612 792]>>endobj\n%%EOF"
+    p_pdf = file_inspector._probe_pdf_summary(pdf_bytes)
+    assert p_pdf == {"pdf_page_count": 3, "pdf_page_size_pt": [612.0, 792.0]}
+
+    # 11. DXF segment_count & circle_count + inspect_binary_file media_probe
+    dxf_bytes = b"0\nSECTION\n2\nENTITIES\n0\nLINE\n10\n0\n20\n0\n11\n10\n21\n5\n0\nCIRCLE\n10\n5\n20\n5\n40\n2\n0\nENDSEC\n0\nEOF\n"
+    dxf_res = file_inspector.inspect_binary_file(dxf_bytes, "/cad/plan.dxf")
+    assert dxf_res["kind"] == "dxf"
+    assert dxf_res["segment_count"] == 1
+    assert dxf_res["circle_count"] == 1
+    assert dxf_res["bounds"] == [0.0, 0.0, 10.0, 7.0]
+    assert dxf_res["media_probe"]["modality"] == "vector"
+    assert dxf_res["media_probe"]["dxf_segment_count"] == 1
+
+    png_res = file_inspector.inspect_binary_file(png_bytes, "/img/test.png")
+    assert png_res["kind"] == "hex"
+    assert png_res["media_probe"]["width"] == 120 and png_res["media_probe"]["height"] == 80
+
 

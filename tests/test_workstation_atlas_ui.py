@@ -69,9 +69,9 @@ def test_workstation_gateway_and_mode_defs_include_atlas() -> None:
         "worldlabs/splats2Mesh",
     }.issubset(atlas_model_ids)
 
-    assert ("atlas", "Atlas World & Splat", "/worlds/torii_3e78434c/refinedSplats_2M.spz") in MODE_DEFS
+    assert ("atlas", "Atlas World & Splat", "/worlds/") in MODE_DEFS
     mode_keys = [m[0] for m in MODE_DEFS]
-    assert mode_keys == ["atlas", "3d", "audit", "arena"]
+    assert mode_keys == ["atlas", "3d", "audit"]
 
 
 def test_workstation_atlas_markup_and_terminal_aeonik_palette() -> None:
@@ -93,14 +93,18 @@ def test_workstation_atlas_markup_and_terminal_aeonik_palette() -> None:
         "wsStage-atlas",
         "wsStage-3d",
         "wsStage-audit",
-        "wsStage-arena",
+        "wsInlineArenaThread",
+        "wsComposerTip",
         "wsDirectiveInput",
         "wsSlashRouteBadge",
         "wsOpenNodeStudioBtn",
         "wsAtlasViewport",
+        "wsAtlasEmptyState",
+        "wsAtlasSimulatedBadge",
         "wsAtlasOrbitBadge",
         "wsAtlasRubCamBadge",
         "wsAtlasDepthConfidence",
+        "wsAtlasFrustumStage",
         "wsAtlasStatusNote",
         "wsAtlasSaveBtn",
         "wsOmniTraceConsole",
@@ -112,8 +116,8 @@ def test_workstation_atlas_markup_and_terminal_aeonik_palette() -> None:
 
     assert "SLASH DIRECTIVE OMNIBAR (⌘K or /)" in html
     assert "Open in Node Studio" in html
-    assert "fx=893.4" in html and "fy=893.9" in html
-    assert "+98.4% Linear Depth Confidence (.exr verified)" in html
+    assert "No world yet — upload images and run /atlas pose" in html
+    assert "SIMULATED — no World Labs key / no images" in html
     assert "Pose RGBD $0.05" in html
     assert "24fps Path $0.25" in html
     assert "Splat + GLB $0.50" in html
@@ -124,6 +128,80 @@ def test_workstation_atlas_markup_and_terminal_aeonik_palette() -> None:
     mesh_counts = Counter(re.findall(r'(?<![\w-])id="([^"]+)"', MESH_OS_HTML_UI))
     duplicates = [eid for eid in ws_ids if mesh_counts[eid] != 1]
     assert duplicates == []
+
+
+def test_workstation_and_shell_have_zero_demo_strings_and_honest_empty_state() -> None:
+    html = render_workstation_window_html()
+    shell_rendered = apply_shell_component("/*TC_SHELL_CSS*/\n/*TC_SHELL_JS*/")
+
+    ws_start = MESH_OS_HTML_UI.find('id="win-workstation"')
+    ws_script_end = MESH_OS_HTML_UI.find("</script>", ws_start)
+    assert ws_start != -1 and ws_script_end > ws_start
+    mesh_ws_slice = MESH_OS_HTML_UI[ws_start:ws_script_end]
+
+    for surface_name, text in (
+        ("workstation_html", html),
+        ("mesh_os_workstation_slice", mesh_ws_slice),
+        ("shell_css", SHELL_CSS),
+        ("shell_js", SHELL_JS),
+        ("shell_rendered", shell_rendered),
+    ):
+        lower = text.lower()
+        for forbidden in ("torii", "op_3e78434c", "3e78434c", "893.4", "893.9", "98.4%", "lake ashi"):
+            assert forbidden not in lower, f"Forbidden demo string {forbidden!r} found in {surface_name}"
+
+    for forbidden_arena in (
+        "wsArenaModelA",
+        "wsArenaModelB",
+        "wsArenaRunBtn",
+        "wsStage-arena",
+        "wsModeBtn-arena",
+        'data-ws-mode="arena"',
+        'data-ws-tab="arena"',
+        "Arena Benchmark",
+    ):
+        assert forbidden_arena not in html, f"Removed Arena tab token {forbidden_arena!r} found in workstation_html"
+        assert forbidden_arena not in mesh_ws_slice, f"Removed Arena tab token {forbidden_arena!r} found in mesh_ws_slice"
+    assert "Tip: tag @model @model in any prompt to run an Arena match." in html
+
+    # #wsDirectiveInput starts empty (placeholder only)
+    m_dir = re.search(r'<textarea id="wsDirectiveInput"[^>]*>(.*?)</textarea>', html, flags=re.DOTALL)
+    assert m_dir is not None
+    assert m_dir.group(1) == ""
+
+    # #wsOutputTargetTag starts at /worlds/
+    m_tag = re.search(r'<span id="wsOutputTargetTag"[^>]*>(.*?)</span>', html, flags=re.DOTALL)
+    assert m_tag is not None
+    assert m_tag.group(1) == "/worlds/"
+
+    # #wsAtlasStageMeta starts at "No world yet"
+    m_meta = re.search(r'<span id="wsAtlasStageMeta"[^>]*>(.*?)</span>', html, flags=re.DOTALL)
+    assert m_meta is not None
+    assert m_meta.group(1) == "No world yet"
+
+    # #wsAtlasEmptyState visible initially; telemetry/stage badges start hidden
+    m_empty = re.search(r'<div id="wsAtlasEmptyState" class="([^"]+)">(.*?)</div>', html, flags=re.DOTALL)
+    assert m_empty is not None
+    assert "hidden" not in m_empty.group(1)
+    assert m_empty.group(2) == "No world yet — upload images and run /atlas pose"
+
+    for hidden_id in (
+        "wsAtlasSimulatedBadge",
+        "wsAtlasOrbitBadge",
+        "wsAtlasRubCamBadge",
+        "wsAtlasDepthConfidence",
+        "wsAtlasFrustumStage",
+    ):
+        m_el = re.search(rf'id="{hidden_id}" class="([^"]+)"[^>]*>(.*?)</', html, flags=re.DOTALL)
+        assert m_el is not None, f"Could not inspect {hidden_id}"
+        assert "hidden" in m_el.group(1), f"{hidden_id} must start hidden"
+        if hidden_id != "wsAtlasSimulatedBadge":
+            assert m_el.group(2).strip() == "", f"{hidden_id} must start empty"
+
+    # #wsOmniTraceLog starts strictly with prompt line only
+    m_log = re.search(r'<pre id="wsOmniTraceLog"[^>]*>(.*?)</pre>', html, flags=re.DOTALL)
+    assert m_log is not None
+    assert m_log.group(1) == "you@tincan:~/space$ "
 
 
 def test_workstation_js_slash_omnibar_and_atlas_dispatch() -> None:
@@ -147,10 +225,19 @@ const vm = require('vm');
 const assert = require('assert');
 
 function makeElem(id) {
+  const initialHidden = new Set([
+    'win-workstation',
+    'wsAtlasSimulatedBadge',
+    'wsAtlasOrbitBadge',
+    'wsAtlasRubCamBadge',
+    'wsAtlasCamSummary',
+    'wsAtlasDepthConfidence',
+    'wsAtlasFrustumStage',
+  ]);
   return {
     id,
-    value: id === 'wsDirectiveInput' ? '/atlas splat /images/torii_gate.jpg --views 14 --mesh --rig walk' : '',
-    textContent: '',
+    value: '',
+    textContent: id === 'wsOmniTraceLog' ? 'you@tincan:~/space$ ' : '',
     innerHTML: '',
     disabled: false,
     checked: true,
@@ -160,7 +247,7 @@ function makeElem(id) {
     setAttribute(k, v) { this._attrs[k] = String(v); },
     getAttribute(k) { return Object.prototype.hasOwnProperty.call(this._attrs, k) ? this._attrs[k] : null; },
     classList: {
-      _set: new Set(id === 'win-workstation' ? ['hidden'] : []),
+      _set: new Set(initialHidden.has(id) ? ['hidden'] : []),
       add(c) { this._set.add(c); },
       remove(c) { this._set.delete(c); },
       toggle(c, force) {
@@ -187,6 +274,7 @@ function makeElem(id) {
 
 const elements = new Map();
 const fetchCalls = [];
+let mockOmniResponder = null;
 const document = {
   readyState: 'complete',
   head: makeElem('head'),
@@ -218,13 +306,17 @@ const sandbox = {
   URLSearchParams,
   fetch: async (url, opts) => {
     const bodyObj = opts && opts.body ? JSON.parse(opts.body) : null;
-    fetchCalls.push({ url, body: bodyObj });
+    fetchCalls.push({ url: String(url), body: bodyObj });
     if (String(url) === '/api/omni/route') {
+      if (typeof mockOmniResponder === 'function') {
+        return mockOmniResponder(bodyObj);
+      }
       return {
         ok: true,
         status: 200,
         json: async () => ({
           ok: true,
+          simulated: true,
           route: {
             is_slash: true,
             command: 'atlas',
@@ -236,17 +328,29 @@ const sandbox = {
           },
           result: {
             ok: true,
-            operation_id: 'op_3e78434c27d24ebfabb4753ebe13a709',
-            rub_camera: { fx: 893.4, fy: 893.9, centroidWorld: [-1.99, 0, -36.35] },
-            saved_files: [
-              '/worlds/torii_3e78434c/refinedSplats_2M.spz',
-              '/models3d/torii_rigged.glb'
-            ]
+            simulated: true,
+            operation_id: 'op_alpha123456',
+            response: {
+              depthConfidence: 0.912,
+              frames: [
+                {
+                  camera: {
+                    intrinsics: { fx: 612.5, fy: 614.0 },
+                    extrinsics: { centroidWorld: [0.5, 1.2, -8.4] },
+                  },
+                },
+              ],
+            },
           },
-          saved_to_space: [
-            '/worlds/torii_3e78434c/refinedSplats_2M.spz',
-            '/models3d/torii_rigged.glb'
-          ]
+          saved_to_space: {
+            scope: 'user',
+            owner_id: 'default_user',
+            files: [
+              '/worlds/scene_alpha/refinedSplats_2M.spz',
+              '/models3d/scene_alpha_mesh.glb',
+            ],
+            path: '/worlds/scene_alpha/refinedSplats_2M.spz',
+          },
         })
       };
     }
@@ -261,11 +365,34 @@ vm.runInNewContext(code, sandbox);
   const api = window.TinCanWorkstation;
   assert.ok(api, 'TinCanWorkstation missing');
 
-  // Verify all 8 slash commands parse cleanly
+  // Verify initial state has no seeded demo values
+  const st = api.getState();
+  assert.strictEqual(st.lastAtlasOpId, '');
+  assert.strictEqual(st.lastAtlasPath, '');
+  assert.strictEqual(st.lastAtlasRubCam, null);
+  assert.strictEqual(st.lastAtlasSimulated, false);
+  assert.strictEqual(st.lastAtlasDepthConfidence, null);
+
+  // Empty dispatch in atlas mode must not call /api/omni/route with fake torii command
+  await api.dispatch();
+  assert.strictEqual(fetchCalls.filter((c) => c.url === '/api/omni/route').length, 0);
+  assert.ok(document.getElementById('wsAtlasStatusNote').textContent.includes('Enter an /atlas directive'));
+
+  // openInNodeStudio with empty input must not pass a fake command
+  const nodeStudioCalls = [];
+  window.TinCanNodeStudio = { runSlashCommand: (c) => nodeStudioCalls.push(c) };
+  api.openInNodeStudio();
+  assert.strictEqual(nodeStudioCalls.length, 0);
+
+  // saveAtlasToSpace without lastAtlasOpId must not call /api/atlas/operations/download
+  await api.saveAtlasToSpace();
+  assert.strictEqual(fetchCalls.filter((c) => c.url === '/api/atlas/operations/download').length, 0);
+
+  // Verify all 8 slash commands parse cleanly without torii defaults
   const slashFixtures = [
-    ['/atlas splat /images/torii.jpg --views 14', 'atlas', '● /atlas splat'],
-    ['/image --model flux-2-max cyberpunk shrine', 'image', '◐ /image'],
-    ['/video --fps 24 shrine flythrough', 'video', '▶ /video'],
+    ['/atlas splat /images/frame.jpg --views 14', 'atlas', '● /atlas splat'],
+    ['/image --model flux-2-max cyberpunk plaza', 'image', '◐ /image'],
+    ['/video --fps 24 courtyard flythrough', 'video', '▶ /video'],
     ['/audio music koto rain', 'audio', '♪ /audio music'],
     ['/3d --tier Regular stone lantern', '3d', '◆ /3d'],
     ['/rig --anim walk /models3d/guardian.glb', 'rig', '🦴 /rig'],
@@ -277,6 +404,7 @@ vm.runInNewContext(code, sandbox);
     assert.strictEqual(parsed.is_slash, true, 'Expected is_slash for ' + cmd);
     assert.strictEqual(parsed.command, expectedVerb);
     assert.strictEqual(parsed.pill_label, expectedPill);
+    assert.strictEqual(parsed.target_path.toLowerCase().includes('torii'), false);
   }
 
   // Test typing into #wsDirectiveInput updates #wsSlashRouteBadge
@@ -285,19 +413,83 @@ vm.runInNewContext(code, sandbox);
   if (typeof dirInput.oninput === 'function') dirInput.oninput();
   assert.strictEqual(document.getElementById('wsSlashRouteBadge').textContent, '♪ /audio music');
 
-  // Test dispatching /atlas command to /api/omni/route
-  dirInput.value = '/atlas splat /images/torii_gate.jpg --views 14 --mesh --rig walk';
+  // 1. Test mocked failing /api/omni/route (HTTP 422) -> FAILED job, error stage, + ERROR, zero fake numbers
+  mockOmniResponder = async () => ({
+    ok: false,
+    status: 422,
+    json: async () => ({ ok: false, error: 'World Labs requires at least 2 posed views' }),
+  });
+  dirInput.value = '/atlas splat /images/frame.jpg --views 14';
   if (typeof dirInput.oninput === 'function') dirInput.oninput();
+  await api.dispatch();
+
+  assert.strictEqual(st.lastAtlasOpId, '');
+  assert.strictEqual(st.lastAtlasRubCam, null);
+  assert.strictEqual(st.jobs[0].status, 'FAILED');
+  assert.ok(document.getElementById('wsJobQueueList').innerHTML.includes('ws-badge--danger'));
+  assert.ok(document.getElementById('wsJobQueueList').innerHTML.includes('FAILED'));
+  assert.ok(document.getElementById('wsAtlasEmptyState').classList.contains('is-error'));
+  assert.strictEqual(document.getElementById('wsAtlasEmptyState').classList.contains('hidden'), false);
+  assert.ok(document.getElementById('wsAtlasEmptyState').textContent.includes('World Labs requires at least 2 posed views'));
+  assert.ok(document.getElementById('wsAtlasStatusNote').textContent.includes('ERROR: World Labs requires at least 2 posed views'));
+  assert.ok(document.getElementById('wsOmniTraceLog').textContent.includes('+ ERROR: World Labs requires at least 2 posed views'));
+  assert.strictEqual(document.getElementById('wsAtlasRubCamBadge').classList.contains('hidden'), true);
+  assert.strictEqual(document.getElementById('wsAtlasDepthConfidence').classList.contains('hidden'), true);
+  assert.strictEqual(document.getElementById('wsStagedList').innerHTML.includes('STAGED'), false);
+
+  // 2. Test mocked { ok: false } HTTP 200 response -> also treated as FAILED
+  mockOmniResponder = async () => ({
+    ok: true,
+    status: 200,
+    json: async () => ({ ok: false, error: 'WLT upstream rejected payload' }),
+  });
+  await api.dispatch();
+  assert.strictEqual(st.jobs[0].status, 'FAILED');
+  assert.ok(document.getElementById('wsOmniTraceLog').textContent.includes('+ ERROR: WLT upstream rejected payload'));
+
+  // 3. Test simulated: true response with saved_to_space.files & frames[0].camera.intrinsics & depthConfidence
+  mockOmniResponder = null;
   await api.dispatch();
 
   const omniCall = fetchCalls.find((c) => c.url === '/api/omni/route');
   assert.ok(omniCall, 'Expected POST to /api/omni/route');
   assert.ok(omniCall.body.command.startsWith('/atlas splat'));
-  assert.ok(document.getElementById('wsAtlasRubCamBadge').textContent.includes('fx=893.4'));
-  assert.ok(document.getElementById('wsAtlasRubCamBadge').textContent.includes('fy=893.9'));
-  assert.ok(document.getElementById('wsAtlasDepthConfidence').textContent.includes('+98.4% Linear Depth Confidence (.exr verified)'));
-  assert.ok(document.getElementById('wsStagedList').innerHTML.includes('/worlds/torii_3e78434c/refinedSplats_2M.spz'));
-  assert.ok(document.getElementById('wsStagedList').innerHTML.includes('/models3d/torii_rigged.glb'));
+  assert.strictEqual(document.getElementById('wsAtlasSimulatedBadge').classList.contains('hidden'), false);
+  assert.strictEqual(document.getElementById('wsAtlasSimulatedBadge').textContent, 'SIMULATED — no World Labs key / no images');
+  assert.strictEqual(document.getElementById('wsAtlasRubCamBadge').classList.contains('hidden'), false);
+  assert.ok(document.getElementById('wsAtlasRubCamBadge').textContent.includes('fx=612.5'));
+  assert.ok(document.getElementById('wsAtlasRubCamBadge').textContent.includes('fy=614.0'));
+  assert.strictEqual(document.getElementById('wsAtlasDepthConfidence').classList.contains('hidden'), false);
+  assert.strictEqual(document.getElementById('wsAtlasDepthConfidence').textContent, '+91.2% Depth Confidence');
+  assert.ok(document.getElementById('wsStagedList').innerHTML.includes('/worlds/scene_alpha/refinedSplats_2M.spz'));
+  assert.ok(document.getElementById('wsStagedList').innerHTML.includes('/models3d/scene_alpha_mesh.glb'));
+
+  // 4. Test live response WITHOUT camera or depthConfidence -> badges stay hidden & empty
+  mockOmniResponder = async () => ({
+    ok: true,
+    status: 200,
+    json: async () => ({
+      ok: true,
+      simulated: false,
+      result: {
+        ok: true,
+        simulated: false,
+        operation_id: 'op_live_nocam',
+      },
+      saved_to_space: {
+        files: ['/worlds/live_scene/model.spz'],
+      },
+    }),
+  });
+  await api.dispatch();
+  assert.strictEqual(document.getElementById('wsAtlasSimulatedBadge').classList.contains('hidden'), true);
+  assert.strictEqual(document.getElementById('wsAtlasRubCamBadge').classList.contains('hidden'), true);
+  assert.strictEqual(document.getElementById('wsAtlasRubCamBadge').textContent, '');
+  assert.strictEqual(document.getElementById('wsAtlasDepthConfidence').classList.contains('hidden'), true);
+  assert.strictEqual(document.getElementById('wsAtlasDepthConfidence').textContent, '');
+  assert.strictEqual(st.lastAtlasRubCam, null);
+  assert.strictEqual(st.lastAtlasDepthConfidence, null);
+  assert.ok(document.getElementById('wsStagedList').innerHTML.includes('/worlds/live_scene/model.spz'));
 
   // Test Open in Node Studio button
   api.openInNodeStudio();
@@ -349,6 +541,7 @@ const vm = require('vm');
 const assert = require('assert');
 
 const postedPayloads = [];
+let shellMockMode = 'real';
 const sandbox = {
   console,
   setInterval: () => 0,
@@ -370,11 +563,44 @@ const sandbox = {
   fetch: async (url, opts) => {
     const body = opts && opts.body ? JSON.parse(opts.body) : {};
     postedPayloads.push({ url, body });
+    if (shellMockMode === 'error') {
+      return {
+        ok: false,
+        status: 500,
+        json: async () => ({ ok: false, error: 'Upstream Atlas error' }),
+      };
+    }
+    if (shellMockMode === 'nocam') {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          ok: true,
+          simulated: false,
+          route: {
+            is_slash: true,
+            command: 'atlas',
+            subcommand: 'pose',
+            modality: 'atlas',
+            model: 'worldlabs/images2PosedRGBD',
+            pill_label: '● /atlas pose',
+          },
+          result: {
+            operation_id: 'op_nocam_123',
+            simulated: false,
+          },
+          saved_to_space: {
+            files: ['/worlds/nocam/pose.json'],
+          },
+        }),
+      };
+    }
     return {
       ok: true,
       status: 200,
       json: async () => ({
         ok: true,
+        simulated: shellMockMode === 'simulated',
         route: {
           is_slash: true,
           command: body.command.split(/\s+/)[0].replace(/^\//, ''),
@@ -384,19 +610,26 @@ const sandbox = {
           pill_label: body.command.startsWith('/audio') ? '♪ /audio music' : '● /atlas splat'
         },
         result: {
-          operation_id: 'op_3e78434c27d24ebfabb4753ebe13a709',
-          rub_camera: { fx: 893.4, fy: 893.9 },
+          operation_id: 'op_alpha123456',
+          simulated: shellMockMode === 'simulated',
+          rub_camera: { fx: 612.5, fy: 614.0 },
+          depthConfidence: 0.912,
           sparkline: body.command.startsWith('/audio') ? '│┃│┃┃│┃┃' : undefined,
           lufs: -14.0,
           saved_files: [
-            '/worlds/torii_3e78434c/refinedSplats_2M.spz',
-            '/models3d/torii_rigged.glb'
+            '/worlds/scene_alpha/refinedSplats_2M.spz',
+            '/models3d/scene_alpha_rigged.glb'
           ]
         },
-        saved_to_space: [
-          '/worlds/torii_3e78434c/refinedSplats_2M.spz',
-          '/models3d/torii_rigged.glb'
-        ]
+        saved_to_space: {
+          scope: 'user',
+          owner_id: 'owner_atlas',
+          files: [
+            '/worlds/scene_alpha/refinedSplats_2M.spz',
+            '/models3d/scene_alpha_rigged.glb'
+          ],
+          path: '/worlds/scene_alpha/refinedSplats_2M.spz'
+        }
       })
     };
   }
@@ -410,21 +643,21 @@ vm.runInNewContext(code, sandbox);
   assert.ok(shell && typeof shell.run === 'function', 'TinCanShell.run missing');
 
   const commands = [
-    '/atlas splat /images/torii_gate.jpg --views 14 --mesh --rig walk',
-    '/image --model gemini-nano-banana-2.1 neon torii',
-    '/video --model kling-4.0 lake flythrough',
+    '/atlas splat /images/frame.jpg --views 14 --mesh --rig walk',
+    '/image --model gemini-nano-banana-2.1 neon courtyard',
+    '/video --model kling-4.0 canyon flythrough',
     '/audio music Japanese koto & rain',
     '/3d --model hyper3d/rodin-v2.5 guardian statue',
     '/rig --anim walk /models3d/guardian.glb',
     '/text architectural critique',
-    '/mux --video /videos/torii.mp4 --audio /audio/koto.wav',
+    '/mux --video /videos/scene.mp4 --audio /audio/koto.wav',
   ];
 
   for (const cmd of commands) {
     const res = await shell.run(cmd);
     assert.strictEqual(res.ok, true, 'Command failed: ' + cmd + ' -> ' + res.text);
-    assert.ok(res.text.includes('op_3e78434c27d24ebfabb4753ebe13a709'), 'Missing operation ID in output');
-    assert.ok(res.text.includes('/worlds/torii_3e78434c/refinedSplats_2M.spz'), 'Missing saved VFS path');
+    assert.ok(res.text.includes('op_alpha123456'), 'Missing operation ID in output');
+    assert.ok(res.text.includes('/worlds/scene_alpha/refinedSplats_2M.spz'), 'Missing saved VFS path from saved_to_space.files');
   }
 
   assert.strictEqual(postedPayloads.length, commands.length);
@@ -435,10 +668,27 @@ vm.runInNewContext(code, sandbox);
   assert.strictEqual(postedPayloads[0].body.owner_id, 'owner_atlas');
 
   const atlasRes = await shell.run(commands[0]);
-  assert.ok(atlasRes.text.includes('fx=893.4') && atlasRes.text.includes('fy=893.9'));
+  assert.ok(atlasRes.text.includes('fx=612.5') && atlasRes.text.includes('fy=614.0'));
+  assert.ok(atlasRes.text.includes('+91.2% Depth Confidence'));
 
   const audioRes = await shell.run(commands[3]);
   assert.ok(audioRes.text.includes('│┃│┃┃│┃┃'));
+
+  shellMockMode = 'simulated';
+  const simRes = await shell.run(commands[0]);
+  assert.ok(simRes.text.includes('SIMULATED — no World Labs key / no images'));
+
+  shellMockMode = 'nocam';
+  const nocamRes = await shell.run('/atlas pose /images/frame.jpg');
+  assert.strictEqual(nocamRes.ok, true);
+  assert.strictEqual(nocamRes.text.includes('RUB Cam:'), false);
+  assert.strictEqual(nocamRes.text.includes('Depth Confidence'), false);
+  assert.ok(nocamRes.text.includes('/worlds/nocam/pose.json'));
+
+  shellMockMode = 'error';
+  const errRes = await shell.run('/atlas pose /images/frame.jpg');
+  assert.strictEqual(errRes.ok, false);
+  assert.ok(errRes.text.includes('Upstream Atlas error'));
 
   process.stdout.write('SHELL_OMNI_OK');
 })().catch((err) => {
@@ -474,184 +724,84 @@ def test_token_vault_worldlabs_atlas_pool_indicator() -> None:
         assert f'id="{elem_id}"' in html
 
 
-def test_workstation_interactive_media_resize_handles_ai_258() -> None:
+def test_workstation_media_stage_slash_commands_and_docked_container_css() -> None:
     html = render_workstation_window_html()
-
-    # Aeonik Celadon & Ink + Monochrome dark mode + interactive resize CSS tokens
-    assert "nwse-resize" in html
-    assert "ew-resize" in html
-    assert "ns-resize" in html
-    assert "user-select: none" in html
-    assert "JetBrains Mono" in html
+    assert "@container wsbody" in html
+    assert "#wsMediaStage" in html
+    assert "#wsTransformBar" in html
+    assert 'id="wsMediaStage"' in html
+    assert 'id="wsTransformBar"' in html
+    assert 'id="wsDropzone"' in html
+    assert 'id="wsFileUploadInput"' in html
     assert legacy_palette_classes(html) == []
-    for forbidden in ("bg-slate-900", "bg-gray-900", "text-cyan-400", "border-cyan-500"):
-        assert forbidden not in html
-
-    for elem_id in (
-        "wsAtlasDimPill",
-        "wsAtlasResizeE",
-        "wsAtlasResizeS",
-        "wsAtlasResizeSE",
-        "wsMediaPreviewCard",
-        "wsMediaPreviewBox",
-        "wsMediaPreviewImg",
-        "wsMediaPreviewVideo",
-        "wsMediaDimPill",
-        "wsMediaResizeE",
-        "wsMediaResizeS",
-        "wsMediaResizeSE",
-        "wsMediaResetSizeBtn",
-    ):
-        assert f'id="{elem_id}"' in html, f"Missing media resize element id={elem_id}"
 
     node = shutil.which("node")
-    assert node is not None, "Node.js is required to verify media resize JS"
+    assert node is not None
     script = _extract_workstation_script(html)
-
-    check = subprocess.run(
-        [node, "--check", "-"],
-        input=script,
-        text=True,
-        capture_output=True,
-        check=False,
-    )
-    assert check.returncode == 0, f"node --check failed: {check.stderr}"
-
     harness = r"""
 const vm = require('vm');
 const assert = require('assert');
-
 function makeElem(id) {
-  const listeners = {};
   return {
-    id,
-    value: '',
-    textContent: '',
-    innerHTML: '',
-    src: '',
-    alt: '',
-    disabled: false,
-    checked: true,
-    dataset: id === 'wsMediaPreviewBox'
-      ? { wsMinW: '220', wsMinH: '160', wsMaxH: '640', wsResizeKey: 'media_preview' }
-      : (id === 'wsMediaResizeSE' ? { wsResizeDir: 'se' } : (id === 'wsMediaResizeE' ? { wsResizeDir: 'e' } : (id === 'wsMediaResizeS' ? { wsResizeDir: 's' } : {}))),
-    style: {},
-    parentElement: { getBoundingClientRect: () => ({ width: 800, height: 600 }) },
-    _attrs: {},
+    id, value: '', src: '', textContent: '', innerHTML: '', disabled: false, checked: false,
+    dataset: {}, style: {}, _attrs: {},
     setAttribute(k, v) { this._attrs[k] = String(v); },
     getAttribute(k) { return Object.prototype.hasOwnProperty.call(this._attrs, k) ? this._attrs[k] : null; },
     classList: {
       _set: new Set(id === 'win-workstation' ? ['hidden'] : []),
       add(c) { this._set.add(c); },
       remove(c) { this._set.delete(c); },
-      toggle(c, force) {
-        if (force === undefined) {
-          if (this._set.has(c)) this._set.delete(c); else this._set.add(c);
-        } else if (force) {
-          this._set.add(c);
-        } else {
-          this._set.delete(c);
-        }
-      },
+      toggle(c, f) { if (f === undefined) { if (this._set.has(c)) this._set.delete(c); else this._set.add(c); } else if (f) this._set.add(c); else this._set.delete(c); },
       contains(c) { return this._set.has(c); }
     },
-    addEventListener(type, fn) { (listeners[type] = listeners[type] || []).push(fn); },
-    _emit(type, ev) { (listeners[type] || []).forEach((fn) => fn(ev || {})); },
-    appendChild() {},
-    removeChild() {},
-    querySelector() { return null; },
-    querySelectorAll() { return []; },
-    getBoundingClientRect() {
-      const w = parseFloat(this.style.width) || 400;
-      const h = parseFloat(this.style.height) || 240;
-      return { width: w, height: h };
-    },
-    focus() {},
-    scrollIntoView() {}
+    addEventListener() {}, appendChild() {}, removeChild() {},
+    getContext() { return { clearRect() {}, fillRect() {}, beginPath() {}, moveTo() {}, lineTo() {}, closePath() {}, stroke() {}, fillText() {}, setTransform() {} }; },
+    querySelector() { return null; }, querySelectorAll() { return []; },
+    getBoundingClientRect() { return { width: 480, height: 220 }; }, focus() {}, scrollIntoView() {}
   };
 }
-
 const elements = new Map();
+const fetchBodies = [];
 const document = {
-  readyState: 'complete',
-  head: makeElem('head'),
-  body: makeElem('body'),
-  getElementById(id) {
-    if (!elements.has(id)) elements.set(id, makeElem(id));
-    return elements.get(id);
-  },
-  querySelector() { return null; },
-  querySelectorAll() { return []; },
-  createElement(tag) { return makeElem(tag); },
-  addEventListener() {}
+  readyState: 'complete', head: makeElem('head'), body: makeElem('body'),
+  getElementById(id) { if (!elements.has(id)) elements.set(id, makeElem(id)); return elements.get(id); },
+  querySelector() { return null; }, querySelectorAll() { return []; },
+  createElement(t) { return makeElem(t); }, addEventListener() {}
 };
-const window = {
-  document,
-  addEventListener() {},
-  dispatchEvent() {},
-  location: { search: '', href: '' }
-};
+const window = { document, addEventListener() {}, location: { search: '', href: '' } };
 const sandbox = {
-  window,
-  document,
-  console,
-  setTimeout,
-  clearTimeout,
-  AbortController,
-  Event: function(name) { this.type = name; },
+  window, document, console, setTimeout, clearTimeout, AbortController,
   MutationObserver: function() { return { observe() {}, disconnect() {} }; },
   URLSearchParams,
-  fetch: undefined
+  fetch: async (url, opts) => {
+    const body = opts && opts.body ? JSON.parse(opts.body) : null;
+    fetchBodies.push({ url: String(url), body });
+    if (String(url) === '/api/omni/route') {
+      const cmd = (body && body.command) || '';
+      const outPath = cmd.startsWith('/mux') ? '/videos/muxed.mp4' : (cmd.startsWith('/audio') ? '/audio/koto.wav' : '/images/shrine.png');
+      return { ok: true, status: 200, json: async () => ({ ok: true, result: { operation_id: 'op_m', saved_files: [outPath], sha256: 'sha_out' }, saved_to_space: [outPath] }) };
+    }
+    return { ok: true, status: 200, json: async () => ({}) };
+  }
 };
 sandbox.globalThis = sandbox;
-const code = require('fs').readFileSync(0, 'utf8');
-vm.runInNewContext(code, sandbox);
+vm.runInNewContext(require('fs').readFileSync(0, 'utf8'), sandbox);
 
-const box = document.getElementById('wsMediaPreviewBox');
-const handleSE = document.getElementById('wsMediaResizeSE');
-const pill = document.getElementById('wsMediaDimPill');
-
-// Drag corner grip (nwse-resize)
-handleSE._emit('pointerdown', { clientX: 100, clientY: 100, pointerId: 1, preventDefault() {} });
-assert.strictEqual(document.body.style.userSelect, 'none', 'user-select must be none during drag');
-assert.strictEqual(box.classList.contains('is-media-resizing'), true);
-
-handleSE._emit('pointermove', { clientX: 220, clientY: 180, pointerId: 1 });
-assert.strictEqual(box.style.width, '520px');
-assert.strictEqual(box.style.height, '320px');
-assert.strictEqual(pill.textContent, '520 × 320 px');
-
-// Verify min/max clamping prevents clipping
-handleSE._emit('pointermove', { clientX: 5000, clientY: 5000, pointerId: 1 });
-assert.strictEqual(box.style.width, '776px');
-assert.strictEqual(box.style.height, '640px');
-
-handleSE._emit('pointerup', { pointerId: 1 });
-assert.strictEqual(document.body.style.userSelect, '', 'user-select must restore after drag');
-assert.strictEqual(box.classList.contains('is-media-resizing'), false);
-
-// Double-click-to-reset affordance
-handleSE._emit('dblclick', {});
-assert.strictEqual(box.style.width, '');
-assert.strictEqual(box.style.height, '');
-
-// Media preview mounting for image & video assets
-window.TinCanWorkstation.mountMediaPreview('/images/torii_gate.png', { url: '/images/torii_gate.png' });
-assert.strictEqual(document.getElementById('wsMediaPreviewImg').classList.contains('hidden'), false);
-assert.strictEqual(document.getElementById('wsMediaPreviewVideo').classList.contains('hidden'), true);
-
-window.TinCanWorkstation.mountMediaPreview('/videos/torii_master.mp4', { url: '/videos/torii_master.mp4' });
-assert.strictEqual(document.getElementById('wsMediaPreviewVideo').classList.contains('hidden'), false);
-assert.strictEqual(document.getElementById('wsMediaPreviewImg').classList.contains('hidden'), true);
-
-process.stdout.write('MEDIA_RESIZE_OK');
+(async () => {
+  const api = window.TinCanWorkstation;
+  api.attachImageRef({ name: 'ref.jpg', path: '/images/ref.jpg', mimeType: 'image/jpeg', sha256: 'sha_ref' });
+  await api.runAtlasOrOmniSlash('/image neon courtyard');
+  assert.ok(document.getElementById('wsMediaImg').src.includes('/api/space/file?raw=1'));
+  await api.runAtlasOrOmniSlash('/mux --video /videos/a.mp4 --audio /audio/b.wav');
+  assert.ok(document.getElementById('wsMediaVideo').src.includes('/api/space/file?raw=1'));
+  await api.runAtlasOrOmniSlash('/audio music koto');
+  assert.ok(document.getElementById('wsMediaAudio').src.includes('/api/space/file?raw=1'));
+  const routeCalls = fetchBodies.filter((x) => x.url === '/api/omni/route');
+  assert.strictEqual(routeCalls.length, 3);
+  assert.ok(routeCalls[0].body.image_refs && routeCalls[0].body.image_refs[0].path === '/images/ref.jpg');
+  process.stdout.write('WS_MEDIA_ATLAS_OK');
+})().catch((e) => { console.error(e); process.exit(1); });
 """
-    run = subprocess.run(
-        [node, "-e", harness],
-        input=script,
-        text=True,
-        capture_output=True,
-        check=False,
-    )
-    assert run.returncode == 0, f"Media resize VM test failed: {run.stderr}"
-    assert run.stdout.strip() == "MEDIA_RESIZE_OK"
+    run = subprocess.run([node, "-e", harness], input=script, text=True, capture_output=True, check=False)
+    assert run.returncode == 0, f"Workstation media atlas VM test failed: {run.stderr}"
+    assert run.stdout.strip() == "WS_MEDIA_ATLAS_OK"

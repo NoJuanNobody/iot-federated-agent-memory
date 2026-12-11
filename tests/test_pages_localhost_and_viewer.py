@@ -341,3 +341,64 @@ def test_localhost_ui_and_universal_viewer_markers_and_js_syntax():
             subprocess.run(["node", "--check", p], check=True, capture_output=True, text=True)
         finally:
             os.unlink(p)
+
+
+def test_serve_space_pages_rfc7233_ranges_etag_and_svg_sandbox(live_server):
+    base_url, _ = live_server
+    owner = f"pg-range-{uuid.uuid4().hex[:8]}"
+    blob = b"0123456789abcdefghij"
+    svg = b'<svg xmlns="http://www.w3.org/2000/svg"><circle cx="5" cy="5" r="4"/></svg>'
+    for fpath, (raw, mime) in {
+        "/site/data.bin": (blob, "application/octet-stream"),
+        "/site/logo.svg": (svg, "image/svg+xml"),
+    }.items():
+        payload = json.dumps({
+            "scope": "user", "owner_id": owner, "path": fpath,
+            "content": base64.b64encode(raw).decode("ascii"),
+            "is_base64": True, "mime_type": mime, "action": "write", "updated_by": owner,
+        }).encode("utf-8")
+        req = urllib.request.Request(f"{base_url}/api/space/file", data=payload, headers={"Content-Type": "application/json"}, method="POST")
+        with urllib.request.urlopen(req, timeout=10) as r:
+            assert r.status == 200
+
+    bin_url = f"{base_url}/pages/user/{owner}/site/data.bin"
+    with urllib.request.urlopen(bin_url, timeout=5) as r:
+        assert r.status == 200
+        assert r.headers.get("Accept-Ranges") == "bytes"
+        etag = r.headers.get("ETag")
+        assert etag
+        assert r.read() == blob
+
+    # 304 Not Modified
+    req_304 = urllib.request.Request(bin_url, headers={"If-None-Match": etag})
+    with pytest.raises(urllib.error.HTTPError) as exc_304:
+        urllib.request.urlopen(req_304, timeout=5)
+    assert exc_304.value.code == 304
+
+    # 206 Range slice
+    req_206 = urllib.request.Request(bin_url, headers={"Range": "bytes=2-6"})
+    with urllib.request.urlopen(req_206, timeout=5) as r:
+        assert r.status == 206
+        assert r.headers.get("Content-Range") == f"bytes 2-6/{len(blob)}"
+        assert r.read() == blob[2:7]
+
+    # 206 suffix range
+    req_suf = urllib.request.Request(bin_url, headers={"Range": "bytes=-4"})
+    with urllib.request.urlopen(req_suf, timeout=5) as r:
+        assert r.status == 206
+        assert r.headers.get("Content-Range") == f"bytes 16-19/{len(blob)}"
+        assert r.read() == blob[-4:]
+
+    # 416 Range Not Satisfiable
+    req_416 = urllib.request.Request(bin_url, headers={"Range": "bytes=999-"})
+    with pytest.raises(urllib.error.HTTPError) as exc_416:
+        urllib.request.urlopen(req_416, timeout=5)
+    assert exc_416.value.code == 416
+    assert exc_416.value.headers.get("Content-Range") == f"bytes */{len(blob)}"
+
+    # SVG CSP sandbox
+    svg_url = f"{base_url}/pages/user/{owner}/site/logo.svg"
+    with urllib.request.urlopen(svg_url, timeout=5) as r:
+        assert r.status == 200
+        assert r.headers.get("X-Content-Type-Options") == "nosniff"
+        assert r.headers.get("Content-Security-Policy") == "sandbox"

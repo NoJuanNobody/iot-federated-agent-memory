@@ -39,6 +39,8 @@ class ChromeTab:
     tab_index: int
     url: str
     title: str
+    window_id: Optional[int] = None
+    tab_id: Optional[int] = None
 
     @property
     def label(self) -> str:
@@ -64,8 +66,10 @@ def list_chrome_tabs() -> List[ChromeTab]:
     tell application "Google Chrome"
       set out to ""
       repeat with w from 1 to count of windows
+        set winId to id of window w
         repeat with t from 1 to count of tabs of window w
-          set out to out & w & sep & t & sep & (URL of tab t of window w) & sep & (title of tab t of window w) & linefeed
+          set tabId to id of tab t of window w
+          set out to out & w & sep & t & sep & (URL of tab t of window w) & sep & (title of tab t of window w) & sep & winId & sep & tabId & linefeed
         end repeat
       end repeat
       return out
@@ -74,15 +78,19 @@ def list_chrome_tabs() -> List[ChromeTab]:
     raw = run_osascript(script)
     tabs: List[ChromeTab] = []
     for line in raw.splitlines():
-        parts = line.split("\t", 3)
+        parts = line.split("\t", 5)
         if len(parts) < 3:
             continue
+        win_id = int(parts[4]) if len(parts) > 4 and parts[4].strip().isdigit() else None
+        tab_id = int(parts[5]) if len(parts) > 5 and parts[5].strip().isdigit() else None
         tabs.append(
             ChromeTab(
                 window_index=int(parts[0]),
                 tab_index=int(parts[1]),
                 url=parts[2],
                 title=parts[3] if len(parts) > 3 else "",
+                window_id=win_id,
+                tab_id=tab_id,
             )
         )
     return tabs
@@ -91,17 +99,36 @@ def list_chrome_tabs() -> List[ChromeTab]:
 def eval_tab_js(tab: ChromeTab, js_expr: str) -> Any:
     """Execute a JavaScript expression inside a specific Chrome tab and parse JSON output."""
     wrapped = f"(() => {{ try {{ return JSON.stringify({js_expr}); }} catch (err) {{ return JSON.stringify({{__js_error: String(err)}}); }} }})()"
-    script = """
-    on run argv
-      set winIdx to (item 1 of argv) as integer
-      set tabIdx to (item 2 of argv) as integer
-      set jsCode to item 3 of argv
-      tell application "Google Chrome"
-        execute tab tabIdx of window winIdx javascript jsCode
-      end tell
-    end run
-    """
-    raw = run_osascript(script, [str(tab.window_index), str(tab.tab_index), wrapped])
+    if tab.tab_id is not None:
+        script = """
+        on run argv
+          set targetTabId to (item 1 of argv) as text
+          set jsCode to item 2 of argv
+          tell application "Google Chrome"
+            repeat with w in windows
+              repeat with t in tabs of w
+                if ((id of t) as text) is targetTabId then
+                  return execute t javascript jsCode
+                end if
+              end repeat
+            end repeat
+            error "Chrome tab id " & targetTabId & " not found"
+          end tell
+        end run
+        """
+        raw = run_osascript(script, [str(tab.tab_id), wrapped])
+    else:
+        script = """
+        on run argv
+          set winIdx to (item 1 of argv) as integer
+          set tabIdx to (item 2 of argv) as integer
+          set jsCode to item 3 of argv
+          tell application "Google Chrome"
+            execute tab tabIdx of window winIdx javascript jsCode
+          end tell
+        end run
+        """
+        raw = run_osascript(script, [str(tab.window_index), str(tab.tab_index), wrapped])
     if not raw or raw == "missing value":
         return None
     try:
@@ -173,6 +200,107 @@ def find_target_tabs(
     return tt_tab, wp_tab
 
 
+def open_tiktok_tab_in_chrome() -> ChromeTab:
+    """Open a new TikTok tab in Google Chrome using the active logged-in profile."""
+    script = """
+    tell application "Google Chrome"
+      if (count of windows) = 0 then make new window
+      set newTab to make new tab at end of tabs of window 1 with properties {URL:"https://www.tiktok.com"}
+      return "1:" & (count of tabs of window 1)
+    end tell
+    """
+    spec = run_osascript(script)
+    time.sleep(3.5)
+    tabs = list_chrome_tabs()
+    resolved = parse_tab_override(spec, tabs)
+    if not resolved:
+        raise RuntimeError("Failed to open TikTok tab in Google Chrome.")
+    return resolved
+
+
+def ensure_on_favorites_tab(tt_tab: ChromeTab, wait_timeout: float = 12.0) -> Dict[str, Any]:
+    """Ensure the TikTok tab is navigated to the logged-in user's Profile -> Favorites tab."""
+    prep_js = """
+    (() => {
+      const closeBtn = document.querySelector('[data-e2e="browse-close"]');
+      let closedModal = false;
+      if (closeBtn) {
+        closeBtn.click();
+        closedModal = true;
+      }
+      const hasItems = Boolean(document.querySelector('[data-e2e="favorites-item"], [data-e2e="collection-item-list"]'));
+      const favTab = document.querySelector('[data-e2e="favorites-tab"]');
+      const navProfile = document.querySelector('[data-e2e="nav-profile"]');
+      return {
+        closedModal,
+        hasItems,
+        hasFavTab: Boolean(favTab),
+        favSelected: Boolean(favTab && favTab.getAttribute('aria-selected') === 'true'),
+        hasNavProfile: Boolean(navProfile),
+        pathname: location.pathname
+      };
+    })()
+    """
+    state = eval_tab_js(tt_tab, prep_js) or {}
+    if state.get("closedModal"):
+        time.sleep(0.9)
+        state = eval_tab_js(tt_tab, prep_js) or {}
+
+    if not state.get("hasItems") and not state.get("hasFavTab") and "/collection/" not in str(state.get("pathname", "")):
+        # Navigate to the logged-in user's profile via [data-e2e="nav-profile"]
+        clicked_profile = eval_tab_js(
+            tt_tab,
+            """
+            (() => {
+              const nav = document.querySelector('[data-e2e="nav-profile"]');
+              if (nav) {
+                const a = nav.tagName === 'A' ? nav : nav.querySelector('a[href]');
+                if (a && a.href) { location.href = a.href; return true; }
+                nav.click();
+                return true;
+              }
+              return false;
+            })()
+            """,
+        )
+        if clicked_profile:
+            deadline = time.time() + wait_timeout
+            while time.time() < deadline:
+                time.sleep(0.8)
+                has_fav = eval_tab_js(
+                    tt_tab,
+                    "Boolean(document.querySelector('[data-e2e=\"favorites-tab\"]'))",
+                )
+                if has_fav:
+                    break
+
+    click_fav_res = eval_tab_js(
+        tt_tab,
+        """
+        (() => {
+          const hasItems = Boolean(document.querySelector('[data-e2e="favorites-item"]'));
+          const favTab = document.querySelector('[data-e2e="favorites-tab"]');
+          if (!hasItems && favTab && favTab.getAttribute('aria-selected') !== 'true' && !location.pathname.includes('/collection/')) {
+            favTab.click();
+            return true;
+          }
+          return false;
+        })()
+        """,
+    )
+    if click_fav_res:
+        deadline = time.time() + wait_timeout
+        while time.time() < deadline:
+            time.sleep(0.8)
+            ready = eval_tab_js(
+                tt_tab,
+                "Boolean(document.querySelector('[data-e2e=\"favorites-item-list\"], [data-e2e=\"favorites-item\"]'))",
+            )
+            if ready:
+                break
+    return state
+
+
 def normalize_tiktok_url(raw_url: str) -> Tuple[Optional[str], Optional[str], str]:
     """Return (clean_video_url, video_id, kind) for a TikTok link."""
     cleaned = raw_url.strip().split("?")[0].split("#")[0]
@@ -232,28 +360,8 @@ def collect_favorites_grid(
     scroll_pause: float = 1.2,
     stagnant_limit: int = 6,
 ) -> Tuple[List[str], int]:
-    """Close any open modal if needed and scroll through TikTok Favorites collecting video URLs."""
-    prep_js = """
-    (() => {
-      const closeBtn = document.querySelector('[data-e2e="browse-close"]');
-      let closedModal = false;
-      if (closeBtn) {
-        closeBtn.click();
-        closedModal = true;
-      }
-      const hasItems = Boolean(document.querySelector('[data-e2e="favorites-item"]'));
-      const favTab = document.querySelector('[data-e2e="favorites-tab"]');
-      let clickedFavTab = false;
-      if (!hasItems && favTab && favTab.getAttribute('aria-selected') !== 'true' && !location.pathname.includes('/collection/')) {
-        favTab.click();
-        clickedFavTab = true;
-      }
-      return { closedModal, clickedFavTab };
-    })()
-    """
-    prep = eval_tab_js(tt_tab, prep_js) or {}
-    if prep.get("closedModal") or prep.get("clickedFavTab"):
-        time.sleep(0.9)
+    """Ensure Favorites tab is active and scroll through TikTok Favorites collecting video URLs."""
+    ensure_on_favorites_tab(tt_tab)
 
     ordered_urls: List[str] = []
     seen_ids: Set[str] = set()
@@ -372,8 +480,8 @@ def collect_favorites_modal(
     return ordered_urls, len(skipped_photos)
 
 
-def fetch_existing_watchparty_ids(wp_tab: ChromeTab) -> Set[str]:
-    """Fetch existing video IDs directly from Watch Party `/api/playlist` in the tab."""
+def fetch_watchparty_playlist(wp_tab: ChromeTab) -> List[Dict[str, Any]]:
+    """Fetch the full video items list from `/api/playlist` inside the open Watch Party tab."""
     sync_js = """
     (() => {
       try {
@@ -382,14 +490,194 @@ def fetch_existing_watchparty_ids(wp_tab: ChromeTab) -> Set[str]:
         xhr.send(null);
         if (xhr.status >= 200 && xhr.status < 300) {
           const data = JSON.parse(xhr.responseText);
-          return (data.videos || []).map(v => String(v.video_id || ''));
+          return data.videos || [];
         }
       } catch (e) {}
       return [];
     })()
     """
-    ids = eval_tab_js(wp_tab, sync_js)
-    return {str(v) for v in (ids or []) if v}
+    videos = eval_tab_js(wp_tab, sync_js)
+    return videos if isinstance(videos, list) else []
+
+
+def canonical_playlist_video_key(item: Dict[str, Any]) -> Tuple[str, Optional[str]]:
+    """
+    Return `(canonical_key, tiktok_video_id_or_none)` for a Watch Party playlist entry.
+    Matches duplicates across raw TikTok IDs, `video-<id>`, `/videos/<id>.mp4`, and full URLs.
+    """
+    candidates = [
+        str(item.get("video_id") or ""),
+        str(item.get("id") or ""),
+        str(item.get("embed_url") or ""),
+        str(item.get("cite_url") or ""),
+    ]
+    for raw in candidates:
+        m = re.search(r"(?<!\d)(\d{15,22})(?!\d)", raw)
+        if m:
+            tt_id = m.group(1)
+            return f"tiktok:{tt_id}", tt_id
+
+    for raw in (str(item.get("embed_url") or ""), str(item.get("cite_url") or "")):
+        cleaned = raw.strip().split("?")[0].split("#")[0]
+        if cleaned.endswith(".mp4") or "/videos/" in cleaned:
+            stem = Path(cleaned).stem.lower()
+            if stem:
+                return f"mp4:{stem}", None
+
+    vid = str(item.get("video_id") or item.get("id") or "").strip().lower()
+    if vid.startswith("video-"):
+        vid = vid[len("video-") :]
+    return f"id:{vid}", None
+
+
+def _playlist_item_score(item: Dict[str, Any]) -> Tuple[int, int, float]:
+    """Score playlist items so deduplication keeps the richest metadata entry."""
+    title = str(item.get("title") or "").strip()
+    creator = str(item.get("creator") or "").strip()
+    generic_title = (
+        not title
+        or title.startswith("S3 Stored Video")
+        or title.startswith("TinCan Video (")
+    )
+    has_rich_title = 0 if generic_title else 1
+    has_custom_creator = 1 if (creator and creator not in ("@nojuannobody", "@tincan")) else 0
+    added_at = float(item.get("added_at") or 0.0)
+    return (has_rich_title, has_custom_creator, -added_at)
+
+
+def dedupe_watchparty_playlist(wp_tab: ChromeTab, dry_run: bool = False) -> Tuple[int, Set[str]]:
+    """
+    Inspect all videos currently in Watch Party (`/api/playlist`), remove duplicate entries
+    while preserving one canonical copy of each video, and refresh the open Watch Party UI.
+    Returns `(removed_duplicates_count, canonical_existing_ids)`.
+    """
+    videos = fetch_watchparty_playlist(wp_tab)
+    groups: Dict[str, List[Dict[str, Any]]] = {}
+    known_ids: Set[str] = set()
+
+    for v in videos:
+        ckey, tt_id = canonical_playlist_video_key(v)
+        groups.setdefault(ckey, []).append(v)
+        if tt_id:
+            known_ids.add(tt_id)
+        raw_vid = str(v.get("video_id") or "").strip()
+        if raw_vid:
+            known_ids.add(raw_vid)
+
+    removed_count = 0
+    for ckey, items in groups.items():
+        if len(items) <= 1:
+            continue
+
+        # Sort so the best metadata entry is kept first
+        ranked = sorted(items, key=_playlist_item_score, reverse=True)
+        keep = ranked[0]
+        dups = ranked[1:]
+
+        keep_id = str(keep.get("id") or "")
+        keep_vid = str(keep.get("video_id") or "")
+
+        if dry_run:
+            for d in dups:
+                removed_count += 1
+                print(
+                    f"  [dedupe dry-run] Would remove duplicate {ckey}: "
+                    f"id={d.get('id')} video_id={d.get('video_id')} title={d.get('title')!r} "
+                    f"(keeping id={keep_id} title={keep.get('title')!r})"
+                )
+            continue
+
+        same_id_collision = any(
+            str(d.get("id") or "") in (keep_id, keep_vid)
+            or str(d.get("video_id") or "") in (keep_id, keep_vid)
+            for d in dups
+        )
+
+        # Remove duplicate IDs via /api/playlist/remove in the Watch Party tab
+        targets_to_remove: List[str] = []
+        for d in dups:
+            target = str(d.get("id") or d.get("video_id") or "").strip()
+            if target and target not in targets_to_remove:
+                targets_to_remove.append(target)
+
+        for target in targets_to_remove:
+            eval_tab_js(
+                wp_tab,
+                f"""
+                (() => {{
+                  const xhr = new XMLHttpRequest();
+                  xhr.open('POST', '/api/playlist/remove', false);
+                  xhr.setRequestHeader('Content-Type', 'application/json');
+                  xhr.send(JSON.stringify({{ id: {json.dumps(target)} }}));
+                  return xhr.status;
+                }})()
+                """,
+            )
+
+        # If duplicate entries shared the exact same id/video_id as `keep`, `/api/playlist/remove`
+        # removed all copies of that id, so re-add the single canonical `keep` item once.
+        if same_id_collision:
+            readd_payload = {
+                "url": keep.get("video_id") or keep.get("cite_url") or keep.get("embed_url"),
+                "title": keep.get("title"),
+                "creator": keep.get("creator"),
+                "category": keep.get("category", "spotlight"),
+                "duration_seconds": keep.get("duration_seconds", 35),
+            }
+            eval_tab_js(
+                wp_tab,
+                f"""
+                (() => {{
+                  const xhr = new XMLHttpRequest();
+                  xhr.open('POST', '/api/playlist/add', false);
+                  xhr.setRequestHeader('Content-Type', 'application/json');
+                  xhr.send(JSON.stringify({json.dumps(readd_payload)}));
+                  return xhr.status;
+                }})()
+                """,
+            )
+
+        removed_count += len(dups)
+        print(
+            f"[+] Deduped {ckey}: removed {len(dups)} duplicate(s), kept id={keep_id} ({keep.get('title')!r})"
+        )
+
+    if removed_count > 0 and not dry_run:
+        # Refresh Watch Party UI state in the open browser tab
+        _run_page_script(
+            wp_tab,
+            """
+            fetch('/api/playlist')
+              .then(r => r.json())
+              .then(data => {
+                if (typeof playlistVideos !== 'undefined') {
+                  playlistVideos = data.videos || [];
+                  if (typeof currentVideoIdx !== 'undefined') {
+                    currentVideoIdx = Math.min(currentVideoIdx, Math.max(0, playlistVideos.length - 1));
+                  }
+                }
+                if (typeof renderPlaylistUI === 'function') renderPlaylistUI();
+                if (typeof renderAdminCrudTables === 'function') renderAdminCrudTables();
+              })
+              .catch(() => {});
+            """,
+        )
+
+    return removed_count, known_ids
+
+
+def fetch_existing_watchparty_ids(wp_tab: ChromeTab) -> Set[str]:
+    """Fetch existing canonical video IDs directly from Watch Party `/api/playlist` in the tab."""
+    videos = fetch_watchparty_playlist(wp_tab)
+    out: Set[str] = set()
+    for v in videos:
+        _, tt_id = canonical_playlist_video_key(v)
+        if tt_id:
+            out.add(tt_id)
+        raw_vid = str(v.get("video_id") or "").strip()
+        if raw_vid:
+            out.add(raw_vid)
+    return out
 
 
 def ensure_watchparty_window_visible(wp_tab: ChromeTab) -> None:
@@ -531,7 +819,27 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--watchparty-tab", default=None, help="Override Chrome Watch Party tab as W:T (e.g. 1:1).")
     parser.add_argument("--save-urls", type=Path, default=None, help="Write collected TikTok URLs to a file.")
     parser.add_argument("--from-file", type=Path, default=None, help="Ingest URLs from a file instead of scraping TikTok.")
+    parser.add_argument("--no-open-tiktok", action="store_true", help="Do not open a TikTok tab if none is currently open.")
+    parser.add_argument("--prestage-mp4", action="store_true", help="Also download MP4 locally via yt-dlp/TikWM and push to S3 before UI ingest.")
+    parser.add_argument("--dedupe-only", action="store_true", help="Only deduplicate existing videos in Watch Party without scraping TikTok.")
+    parser.add_argument("--no-dedupe", action="store_true", help="Skip deduplicating existing Watch Party playlist entries.")
     return parser.parse_args()
+
+
+def prestage_local_mp4_to_s3(url: str) -> Optional[str]:
+    """Optionally download the TikTok MP4 locally via yt-dlp/TikWM and upload to Railway S3."""
+    repo_root = Path(__file__).resolve().parent.parent
+    if str(repo_root) not in sys.path:
+        sys.path.insert(0, str(repo_root))
+    try:
+        from iot_federated_agent_memory.video_playlist import download_tiktok_mp4
+
+        _, vid, kind = normalize_tiktok_url(url)
+        if not vid or kind != "video":
+            return None
+        return download_tiktok_mp4(vid, url, sync_s3=True)
+    except Exception:
+        return None
 
 
 def main() -> int:
@@ -544,7 +852,16 @@ def main() -> int:
         return 1
 
     print(f"[+] Watch Party tab: {wp_tab.label} ({wp_tab.url})")
-    existing_ids = set() if args.include_existing else fetch_existing_watchparty_ids(wp_tab)
+    if not args.no_dedupe:
+        removed_dups, deduped_ids = dedupe_watchparty_playlist(wp_tab, dry_run=args.dry_run)
+        print(f"[+] Watch Party playlist deduplication: {removed_dups} duplicate(s) {'found (dry-run)' if args.dry_run else 'removed'} ({len(deduped_ids)} unique video IDs active).")
+    else:
+        deduped_ids = fetch_existing_watchparty_ids(wp_tab)
+
+    if args.dedupe_only:
+        return 0
+
+    existing_ids = set() if args.include_existing else deduped_ids
 
     if args.from_file:
         if not args.from_file.is_file():
@@ -554,6 +871,13 @@ def main() -> int:
         skipped_photos = 0
         print(f"[+] Loaded {len(urls)} video URL(s) from {args.from_file}")
     else:
+        if tt_tab is None and not args.no_open_tiktok:
+            print("[*] No open TikTok tab found — opening https://www.tiktok.com in Google Chrome...")
+            try:
+                tt_tab = open_tiktok_tab_in_chrome()
+            except Exception as exc:
+                print(f"[-] Could not open TikTok tab: {exc}", file=sys.stderr)
+                return 1
         if tt_tab is None:
             print("[-] No open TikTok tab found in Google Chrome.", file=sys.stderr)
             return 1
@@ -606,7 +930,14 @@ def main() -> int:
     ok_count = 0
     fail_count = 0
     for idx, url in enumerate(to_ingest, 1):
+        if args.prestage_mp4:
+            prestage_local_mp4_to_s3(url)
         ok, detail = ingest_url_via_watchparty_ui(wp_tab, url, timeout_s=args.timeout)
+        if not ok and not args.prestage_mp4:
+            # Fallback: download MP4 locally + upload to S3, then retry Watch Party UI ingest once
+            staged = prestage_local_mp4_to_s3(url)
+            if staged:
+                ok, detail = ingest_url_via_watchparty_ui(wp_tab, url, timeout_s=args.timeout)
         if ok:
             ok_count += 1
             print(f"[+{idx}/{len(to_ingest)}] Ingested {url} ({detail})")

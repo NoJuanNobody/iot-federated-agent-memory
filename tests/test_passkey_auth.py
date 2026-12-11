@@ -209,9 +209,9 @@ def test_registration_requires_grant_and_uses_platform_uv(env, monkeypatch):
     token = svc.issue_enrollment_grant("peer-desktop")
     opts = svc.begin_registration("peer-desktop", token, RP, ORIGINS)
     sel = opts["publicKey"]["authenticatorSelection"]
-    assert sel["authenticatorAttachment"] == "platform"
-    assert sel["residentKey"] == "preferred"
+    assert sel["residentKey"] == "required"
     assert sel["userVerification"] == "required"
+    assert "authenticatorAttachment" not in sel or sel["authenticatorAttachment"] is None
     assert opts["publicKey"]["rp"]["id"] == RP
 
     calls = []
@@ -539,3 +539,81 @@ def test_real_webauthn_rejects_wrong_origin_and_missing_user_verification(env):
     with pytest.raises(PasskeyError):
         svc.finish_registration("peer-desktop", opts["challenge_id"], wrong_rp.create(opts["publicKey"]))
     assert not svc.has_passkey("peer-desktop")
+
+
+def test_registration_options_require_discoverable_cross_device_passkey(env):
+    registry, svc, _ = env
+    register(registry, "peer-desktop", "tony@example.com")
+    opts = svc.begin_registration("peer-desktop", svc.issue_enrollment_grant("peer-desktop"), RP, ORIGINS)
+    sel = opts["publicKey"]["authenticatorSelection"]
+    assert sel["residentKey"] == "required"
+    assert sel["userVerification"] == "required"
+    assert "authenticatorAttachment" not in sel or sel["authenticatorAttachment"] is None
+
+
+def test_api_enroll_requires_session_and_allows_authenticated_new_passkey(live_server):
+    # Unauthenticated enroll must be rejected
+    status, body = _post(f"{live_server}/api/passkey/enroll", {"peer_id": "peer-anon"})
+    assert status == 401 and body["code"] == "sign_in_required"
+
+    # Register a new account and capture the HttpOnly session cookie
+    email = f"enroll-{uuid.uuid4().hex[:8]}@example.com"
+    peer_id = f"peer-enr-{uuid.uuid4().hex[:6]}"
+    req = urllib.request.Request(
+        f"{live_server}/api/account/register",
+        data=json.dumps({
+            "peer_id": peer_id,
+            "full_name": "Enroll Tester",
+            "phone_number": "+15615550122",
+            "email": email,
+        }).encode(),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    with urllib.request.urlopen(req) as resp:
+        assert resp.status == 201
+        cookie = resp.headers.get("Set-Cookie", "").split(";", 1)[0]
+    assert cookie
+
+    # Session endpoint reports signed_in, email, and has_passkey
+    sess_req = urllib.request.Request(f"{live_server}/api/account/session", headers={"Cookie": cookie})
+    with urllib.request.urlopen(sess_req) as resp:
+        sess = json.loads(resp.read())
+    assert sess["signed_in"] is True
+    assert sess["email"] == email
+    assert sess["has_passkey"] is False
+
+    # Authenticated /api/passkey/enroll returns a fresh enroll_token
+    enr_req = urllib.request.Request(
+        f"{live_server}/api/passkey/enroll",
+        data=json.dumps({"peer_id": peer_id}).encode(),
+        headers={"Content-Type": "application/json", "Cookie": cookie},
+        method="POST",
+    )
+    with urllib.request.urlopen(enr_req) as resp:
+        assert resp.status == 200
+        enr = json.loads(resp.read())
+    assert enr["enroll_token"]
+
+    # Authenticated /api/passkey/register/options also works without explicit enroll_token
+    opt_req = urllib.request.Request(
+        f"{live_server}/api/passkey/register/options",
+        data=json.dumps({"peer_id": peer_id}).encode(),
+        headers={"Content-Type": "application/json", "Cookie": cookie},
+        method="POST",
+    )
+    with urllib.request.urlopen(opt_req) as resp:
+        assert resp.status == 200
+        opts = json.loads(resp.read())
+    assert opts["challenge_id"] and opts["publicKey"]["authenticatorSelection"]["residentKey"] == "required"
+
+
+def test_mesh_ui_has_create_new_passkey_button():
+    from iot_federated_agent_memory.mesh_os_ui import MESH_OS_HTML_UI
+
+    html = MESH_OS_HTML_UI
+    assert 'id="passkeyCreateBtn"' in html
+    assert 'onclick="createNewPasskey()"' in html
+    assert 'async function createNewPasskey()' in html
+    assert 'id="passkeySignInBtn"' in html
+

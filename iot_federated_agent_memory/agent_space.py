@@ -737,24 +737,23 @@ def resolve_artcraft_app(path: str) -> Optional[str]:
     return EXTENSION_TO_ARTCRAFT_APP.get(ext)
 
 
-def guess_mime_type(path: str) -> str:
-    """Determine MIME type with ArtCraft and 3D extensions fallback."""
-    ext = os.path.splitext(path)[1].lower()
-    if ext == ".dxf":
-        return "image/vnd.dxf"
-    if ext == ".glb":
-        return "model/gltf-binary"
-    if ext == ".gltf":
-        return "model/gltf+json"
-    if ext == ".space":
-        return "application/x-sqlite3"
-    if ext == ".fountain":
-        return "text/plain"
+from .file_inspector import _EXTRA_MIMES as _INSPECTOR_EXTRA_MIMES
+from .file_inspector import guess_mime_type as _inspector_guess_mime_type
+
+
+def guess_mime_type(path: str, stored_mime: str = "") -> str:
+    """Determine MIME type aligned with file_inspector._EXTRA_MIMES and ArtCraft extensions."""
+    ext = os.path.splitext((path or "").strip().lower())[1]
+    if ext in _INSPECTOR_EXTRA_MIMES:
+        return _INSPECTOR_EXTRA_MIMES[ext]
     if ext in EXTENSION_TO_ARTCRAFT_APP:
         app = ARTCRAFT_WASM_APPS[EXTENSION_TO_ARTCRAFT_APP[ext]]
         return app["mime_type"]
-    mtype, _ = mimetypes.guess_type(path)
-    return mtype or "application/octet-stream"
+    return _inspector_guess_mime_type(path, stored_mime=stored_mime)
+
+
+MAX_BACKUP_COUNT = 10
+MAX_BACKUP_BYTES = 32 * 1024 * 1024
 
 
 # ---------------------------------------------------------------------------
@@ -848,6 +847,9 @@ def _resolve_default_spaces_base_dir() -> str:
 
 class SingleFileSpaceVFS:
     """Represents a single SQLite container file on disk (*.space) that is an isolated filesystem."""
+
+    MAX_BACKUP_COUNT = MAX_BACKUP_COUNT
+    MAX_BACKUP_BYTES = MAX_BACKUP_BYTES
 
     def __init__(
         self,
@@ -1026,6 +1028,7 @@ class SingleFileSpaceVFS:
             conn.execute("PRAGMA busy_timeout=10000;")
             conn.execute("PRAGMA journal_mode=WAL;")
             conn.execute("PRAGMA synchronous=NORMAL;")
+            conn.execute("PRAGMA foreign_keys=ON;")
             yield conn
             conn.commit()
         finally:
@@ -1055,6 +1058,34 @@ class SingleFileSpaceVFS:
                     updated_by TEXT
                 );
                 """
+            )
+            cur.execute(
+                """
+                CREATE TABLE IF NOT EXISTS fs_media_meta (
+                    path TEXT PRIMARY KEY,
+                    source_sha256 TEXT NOT NULL,
+                    probe_json TEXT NOT NULL,
+                    transform_json TEXT,
+                    updated_at REAL NOT NULL,
+                    FOREIGN KEY(path) REFERENCES fs_files(path) ON DELETE CASCADE
+                );
+                """
+            )
+            cur.execute(
+                """
+                CREATE TABLE IF NOT EXISTS fs_file_backups (
+                    backup_id TEXT PRIMARY KEY,
+                    path TEXT NOT NULL,
+                    sha256 TEXT NOT NULL,
+                    mime_type TEXT NOT NULL,
+                    size_bytes INTEGER NOT NULL,
+                    content BLOB NOT NULL,
+                    created_at REAL NOT NULL
+                );
+                """
+            )
+            cur.execute(
+                "CREATE INDEX IF NOT EXISTS idx_fs_file_backups_path_ts ON fs_file_backups(path, created_at DESC);"
             )
             cur.execute(
                 """
@@ -1280,6 +1311,10 @@ class SingleFileSpaceVFS:
                 """,
                 (norm_path, raw_bytes, mime_type, size_bytes, sha256, updated_at, updated_by),
             )
+            cur.execute(
+                "DELETE FROM fs_media_meta WHERE path = ? AND source_sha256 != ?",
+                (norm_path, sha256),
+            )
 
         self._sync_to_s3_async()
         return {
@@ -1315,9 +1350,202 @@ class SingleFileSpaceVFS:
             cur.execute("SELECT path FROM fs_files WHERE path = ?", (norm_path,))
             if not cur.fetchone():
                 raise FileNotFoundError(f"File not found in space: {norm_path}")
+            cur.execute("DELETE FROM fs_media_meta WHERE path = ?", (norm_path,))
             cur.execute("DELETE FROM fs_files WHERE path = ?", (norm_path,))
         self._sync_to_s3_async()
         return {"deleted": True, "path": norm_path}
+
+    def get_media_meta(self, path: str) -> Optional[Dict[str, Any]]:
+        """Retrieve cached media probe and non-destructive transform spec for a VFS file."""
+        norm_path = self.normalize_path(path)
+        with self._lock, self._connect() as conn:
+            cur = conn.cursor()
+            cur.execute(
+                "SELECT path, source_sha256, probe_json, transform_json, updated_at FROM fs_media_meta WHERE path = ?",
+                (norm_path,),
+            )
+            row = cur.fetchone()
+            if not row:
+                return None
+            return {
+                "path": row["path"],
+                "source_sha256": row["source_sha256"],
+                "probe": json.loads(row["probe_json"] or "{}"),
+                "transform": json.loads(row["transform_json"]) if row["transform_json"] is not None else None,
+                "updated_at": row["updated_at"],
+            }
+
+    def set_media_meta(
+        self,
+        path: str,
+        source_sha256: str,
+        probe: Dict[str, Any],
+        transform: Optional[Dict[str, Any]] = None,
+    ) -> Dict[str, Any]:
+        """Persist media probe and optional transform metadata for an existing VFS file."""
+        norm_path = self.normalize_path(path)
+        probe_payload = probe if isinstance(probe, dict) else {}
+        probe_json = json.dumps(probe_payload)
+        transform_json = json.dumps(transform) if transform is not None else None
+        updated_at = time.time()
+        with self._lock, self._connect() as conn:
+            cur = conn.cursor()
+            cur.execute("SELECT 1 FROM fs_files WHERE path = ?", (norm_path,))
+            if not cur.fetchone():
+                raise FileNotFoundError(f"File not found in space: {norm_path}")
+            cur.execute(
+                """
+                INSERT INTO fs_media_meta (path, source_sha256, probe_json, transform_json, updated_at)
+                VALUES (?, ?, ?, ?, ?)
+                ON CONFLICT(path) DO UPDATE SET
+                    source_sha256 = excluded.source_sha256,
+                    probe_json = excluded.probe_json,
+                    transform_json = excluded.transform_json,
+                    updated_at = excluded.updated_at
+                """,
+                (norm_path, source_sha256, probe_json, transform_json, updated_at),
+            )
+        self._sync_to_s3_async()
+        return {
+            "path": norm_path,
+            "source_sha256": source_sha256,
+            "probe": probe_payload,
+            "transform": transform,
+            "updated_at": updated_at,
+        }
+
+    def save_file_backup(self, path: str) -> Optional[Dict[str, Any]]:
+        """Save current file bytes into bounded FIFO fs_file_backups ring buffer before overwrite."""
+        norm_path = self.normalize_path(path)
+        with self._lock, self._connect() as conn:
+            cur = conn.cursor()
+            cur.execute(
+                "SELECT content, mime_type, size_bytes, sha256 FROM fs_files WHERE path = ?",
+                (norm_path,),
+            )
+            row = cur.fetchone()
+            if not row:
+                return None
+            blob = row["content"] or b""
+            size_bytes = int(row["size_bytes"] if row["size_bytes"] is not None else len(blob))
+            if size_bytes > self.MAX_BACKUP_BYTES:
+                return None
+
+            backup_id = f"bkp_{uuid.uuid4().hex[:12]}"
+            created_at = time.time()
+            mime_type = row["mime_type"] or guess_mime_type(norm_path)
+            sha256 = row["sha256"] or hashlib.sha256(blob).hexdigest()
+
+            cur.execute(
+                """
+                INSERT INTO fs_file_backups (backup_id, path, sha256, mime_type, size_bytes, content, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                """,
+                (backup_id, norm_path, sha256, mime_type, size_bytes, blob, created_at),
+            )
+
+            cur.execute("SELECT backup_id, size_bytes FROM fs_file_backups ORDER BY created_at ASC, rowid ASC")
+            all_rows = cur.fetchall()
+            total_count = len(all_rows)
+            total_bytes = sum(int(r["size_bytes"] or 0) for r in all_rows)
+            prune_ids: List[str] = []
+            for r in all_rows:
+                if total_count <= self.MAX_BACKUP_COUNT and total_bytes <= self.MAX_BACKUP_BYTES:
+                    break
+                if r["backup_id"] == backup_id:
+                    continue
+                prune_ids.append(r["backup_id"])
+                total_count -= 1
+                total_bytes -= int(r["size_bytes"] or 0)
+            if prune_ids:
+                cur.executemany("DELETE FROM fs_file_backups WHERE backup_id = ?", [(bid,) for bid in prune_ids])
+
+        return {
+            "backup_id": backup_id,
+            "path": norm_path,
+            "sha256": sha256,
+            "mime_type": mime_type,
+            "size_bytes": size_bytes,
+            "created_at": created_at,
+        }
+
+    def list_file_backups(self, path: Optional[str] = None) -> List[Dict[str, Any]]:
+        """List stored file backups (metadata only, newest first)."""
+        with self._lock, self._connect() as conn:
+            cur = conn.cursor()
+            if path:
+                norm_path = self.normalize_path(path)
+                cur.execute(
+                    "SELECT backup_id, path, sha256, mime_type, size_bytes, created_at "
+                    "FROM fs_file_backups WHERE path = ? ORDER BY created_at DESC, rowid DESC",
+                    (norm_path,),
+                )
+            else:
+                cur.execute(
+                    "SELECT backup_id, path, sha256, mime_type, size_bytes, created_at "
+                    "FROM fs_file_backups ORDER BY created_at DESC, rowid DESC"
+                )
+            return [
+                {
+                    "backup_id": r["backup_id"],
+                    "path": r["path"],
+                    "sha256": r["sha256"],
+                    "mime_type": r["mime_type"],
+                    "size_bytes": r["size_bytes"],
+                    "created_at": r["created_at"],
+                }
+                for r in cur.fetchall()
+            ]
+
+    def restore_file_backup(self, path: str, backup_id: str, updated_by: str = "undo") -> Dict[str, Any]:
+        """Restore file bytes and MIME type from fs_file_backups back into fs_files."""
+        norm_path = self.normalize_path(path)
+        with self._lock, self._connect() as conn:
+            cur = conn.cursor()
+            cur.execute(
+                "SELECT backup_id, path, sha256, mime_type, size_bytes, content FROM fs_file_backups WHERE backup_id = ?",
+                (backup_id,),
+            )
+            row = cur.fetchone()
+            if not row or row["path"] != norm_path:
+                raise FileNotFoundError(f"Backup '{backup_id}' not found for path: {norm_path}")
+
+            raw_bytes = row["content"] or b""
+            mime_type = row["mime_type"] or guess_mime_type(norm_path)
+            size_bytes = len(raw_bytes)
+            sha256 = hashlib.sha256(raw_bytes).hexdigest()
+            updated_at = time.time()
+
+            cur.execute(
+                """
+                INSERT INTO fs_files (path, content, mime_type, size_bytes, sha256, updated_at, updated_by)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(path) DO UPDATE SET
+                    content = excluded.content,
+                    mime_type = excluded.mime_type,
+                    size_bytes = excluded.size_bytes,
+                    sha256 = excluded.sha256,
+                    updated_at = excluded.updated_at,
+                    updated_by = excluded.updated_by
+                """,
+                (norm_path, raw_bytes, mime_type, size_bytes, sha256, updated_at, updated_by),
+            )
+            cur.execute(
+                "DELETE FROM fs_media_meta WHERE path = ? AND source_sha256 != ?",
+                (norm_path, sha256),
+            )
+
+        self._sync_to_s3_async()
+        return {
+            "restored": True,
+            "backup_id": backup_id,
+            "path": norm_path,
+            "mime_type": mime_type,
+            "size_bytes": size_bytes,
+            "sha256": sha256,
+            "updated_at": updated_at,
+            "updated_by": updated_by,
+        }
 
     def compute_merkle_root(self) -> str:
         """Compute deterministic SHA-256 Merkle root over sorted path:sha256 pairs."""

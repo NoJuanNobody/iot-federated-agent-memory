@@ -76,9 +76,12 @@ def test_workstation_launcher_and_route_registered():
     # /workstation and /3dstudio enter classic single-window mode like /space and /arena
     assert "'/workstation'" in html
     assert "'/3dstudio'" in html
-    # quick-launch pills exist in feed quickbar for both Workstation and 3D Studio
-    assert '<button class="zen-btn zq-extra" type="button" data-tool="win-agentspace">Workstation</button>' in html
-    assert '<button class="zen-btn zq-extra" type="button" data-tool="win-workstation">3D Studio</button>' in html
+    # quick-launch Aeonik dock tiles exist for both Workstation and 3D Studio
+    assert 'id="zenDockShell"' in html
+    assert 'id="zenDockTrigger"' in html
+    assert 'id="zenTopControls"' in html
+    assert 'data-tool="win-agentspace"' in html and "Workstation" in html
+    assert 'data-tool="win-workstation"' in html and "3D Studio" in html
     # TOOLS and SLASH entries plus HELP_TEXT registration
     assert "id: 'win-agentspace'" in html
     assert "name: 'Workstation'" in html

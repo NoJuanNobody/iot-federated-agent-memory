@@ -1,4 +1,4 @@
-# TinCan: Authenticated, Conflict-Free Shared Memory for Decentralized Edge AI Agents
+# TinCan: Authenticated, Conflict-Free Shared Memory and Local-First Mesh OS for Decentralized Edge AI Agents
 
 **Alejandro Londono**  
 Department of Electrical Engineering and Computer Science  
@@ -8,13 +8,13 @@ Florida Atlantic University, Boca Raton, FL, USA
 
 ## Abstract
 
-AI coding assistants and autonomous agents increasingly run on local devices—laptops, desktops, Raspberry Pi boards, and field gateways—rather than solely in remote cloud datacenters. When multiple agents collaborate across different machines, they need a shared working memory recording files, tasks, relationships, and design decisions. Today, centralized cloud stores break local sync whenever internet access drops, while naive peer-to-peer (P2P) gossip wastes bandwidth by broadcasting full state and silently overwrites concurrent offline edits.
+AI coding assistants and autonomous agents increasingly run on local devices—laptops, desktops, Raspberry Pi boards, and field gateways—rather than solely in remote cloud datacenters. When multiple agents collaborate across different machines, they need a shared working memory recording files, tasks, relationships, skills, and design decisions. Centralized cloud stores break local collaboration whenever internet access drops, while naive peer-to-peer (P2P) gossip wastes bandwidth by broadcasting full state and silently overwrites concurrent offline edits.
 
-This paper presents **TinCan**, an offline-first shared memory system for decentralized edge AI agents with no central server or cloud relay. TinCan stores agent memory as a **knowledge graph** built from **Conflict-Free Replicated Data Types (CRDTs)** that automatically merge concurrent edits into identical final state: per-field maps (`LWWMap`) for entity attributes, add-wins sets (`ORSet`) for graph edges, and multi-value registers (`MVRegister`) that flag conflicting decisions instead of dropping them. A 16-way **Prefix Merkle Tree** pinpoints only changed keys during sync, and every update is signed with **Ed25519** and verified against a pinned `TrustStore`.
+This paper presents **TinCan**, an offline-first shared memory system and local-first Mesh OS for decentralized edge AI agents requiring no central server or cloud relay. TinCan models agent memory as a **knowledge graph** built from **Conflict-Free Replicated Data Types (CRDTs)** that deterministically converge under concurrent edits: per-field `LWWMap` for entity attributes, add-wins `ORSet` with causally stable tombstone garbage collection (`gc_tombstones`) for graph edges, and `MVRegister` for conflicting decisions. A 16-way **Prefix Merkle Tree** ($d=3$) isolates divergent keys during sync, per-key **state-delta compaction** (`compact_key_deltas`) eliminates heavy-partition replay bloat, and every update is signed with **Ed25519**, verified against a pinned `TrustStore`, and optionally encrypted with **XSalsa20-Poly1305 AEAD** (`SecretBox`). Above this core, TinCan provides a split-plane local-first Mesh OS spanning a Tauri 2 desktop shell, multi-tab terminal TUI, unified WebRTC P2P Talk (camera+screen share and DataChannel cursors), a portable mesh skill catalog, and an adversarially hardened Skill Graph Loop (SGL) engine.
 
-We evaluate TinCan's Python implementation using a reproducible hybrid simulation harness (seed 42) across $N \in \{3, 5, 10, 25\}$ nodes, a live loopback UDP pair-programming demo, and macOS profiling of the slim 8-module edge build. Against modeled naive full-state gossip and central-server baselines, TinCan cuts per-sync bandwidth by **94.43%** at $N=25$ (3,589 B vs. 64,430 B), converges under **30% simulated packet loss** (250.0 ms vs. 2,125.0 ms and 4,290.0 ms), and loses **0 writes** across partitions (vs. **84 lost writes** in baselines) while surfacing all **42 concurrent conflicts**. We also clearly separate locally executed tests from physical multi-machine, Raspberry Pi, and radio trials planned next.
+We verify the implemented TinCan software through automated local and containerized Linux checks (`harness_report.json`): 28 core, fuzz, and security tests pass, a live loopback UDP two-agent demo converges in **258.4 ms** with zero lost writes, the slim 8-module edge container (**118.42 KB** of Python; **217.07 MB** image) runs inside a **128 MB RAM cap** at **38.79 MB** peak RSS, two Docker containers auto-discover over bridge multicast (**1,352.9 ms**), and containerized peers converge under real Linux **`tc netem` 10%–30% packet loss** (vs. **549.7 ms** live cloud relay RTT). Beyond these baseline software verifications, we outline a structured suite of **five proposed real-world experiments**—covering multi-device scalability, Wi-Fi packet-loss sweeps, long-partition compaction, cross-NAT peering, and physical Raspberry Pi/LoRa trials—that researchers can execute using TinCan and its included test harnesses.
 
-**Keywords:** Edge Computing, Conflict-Free Replicated Data Types (CRDTs), Merkle Anti-Entropy, Decentralized AI Agents, Federated Knowledge Graphs, Cryptographic Provenance, Offline-First Networking.
+**Keywords:** Edge Computing, Conflict-Free Replicated Data Types (CRDTs), Merkle Anti-Entropy, Decentralized AI Agents, Federated Knowledge Graphs, Cryptographic Provenance, Local-First Mesh OS, Offline-First Networking.
 
 ---
 
@@ -22,265 +22,253 @@ We evaluate TinCan's Python implementation using a reproducible hybrid simulatio
 
 In *The Third Industrial Revolution* and the accompanying VICE documentary *The Third Industrial Revolution: A Radical New Sharing Economy* [13], economic theorist Jeremy Rifkin argues that modern infrastructure is undergoing a historic architectural shift: *"The revolution here is from hierarchical to lateral power. That's the power shift."* As communication, energy, and edge computing converge into an Internet of Things (IoT), Rifkin describes the result as *"a distributed nervous system that will allow everyone on the planet at low cost to engage directly with each other"*—a platform *"designed to be distributed, not centralised"* that *"works best when it is collaborative, open and transparent, rather than closed and proprietary"* [13].
 
-Software development and edge automation reflect this same transition: instead of a single AI assistant inside a cloud browser, teams of specialized AI agents now run locally across user devices—for example, a backend coding agent on a developer's laptop collaborating with a testing agent on a second workstation or Raspberry Pi. Yet ironically, most multi-agent tools still route shared memory through a centralized, hierarchical cloud server, contradicting the lateral peer-to-peer model that makes edge IoT resilient.
+Software development and edge automation are starting to follow a similar pattern. Alongside cloud-hosted assistants, developers increasingly run local AI tools across their own devices—for instance, a coding assistant on a laptop working alongside a testing script on a second machine or a Raspberry Pi. Even so, most multi-agent setups still depend on a central cloud service to share state, skills, and live collaboration, which makes local-first and offline workflows harder than they need to be.
 
-Building true lateral shared memory for edge agents is hard because four practical goals pull against each other:
+Supporting practical peer-to-peer collaboration across personal and edge devices means balancing five everyday design goals:
 
-1. **Offline availability:** Edge devices frequently lose internet access; if shared memory lives only in the cloud, a WAN outage stops adjacent local agents from syncing.
-2. **Low bandwidth:** Edge wireless and radio links have tight bandwidth and packet drops, so broadcasting the full database on every sync wastes airtime.
-3. **No silent data loss:** When offline agents edit different fields of the same record, whole-record "last-write-wins" (LWW) silently erases one agent's work.
-4. **Trust without a central server:** Without a central login server, a compromised LAN device could forge or tamper with updates unless every message is cryptographically verified.
+1. **Working smoothly offline:** Local devices should still be able to read, write, and sync with nearby peers when internet access is spotty or unavailable.
+2. **Keeping sync traffic light:** On Wi-Fi or constrained links, devices should share only what changed rather than repeatedly re-sending an entire database or long offline edit histories.
+3. **Avoiding accidental overwrites:** When two people or agents edit different parts of the same project offline, both edits should survive—and genuine disagreements should be flagged rather than quietly erased.
+4. **Practical trust without a central login server:** On a shared network, devices should verify who sent an update, optionally keep traffic private, and check shared skills before running them.
+5. **Usable local-first tools:** Shared memory is most helpful when paired with everyday desktop, terminal, and real-time collaboration tools that let humans inspect state and stay in the loop.
 
-This paper introduces **TinCan**, a decentralized, offline-first shared memory system designed specifically for edge AI agents. Rather than relying on a central relay or naive full-state broadcasting, TinCan combines four proven building blocks into a compact, pure-Python architecture:
+This paper introduces **TinCan**, a decentralized, offline-first shared memory engine and local-first Mesh OS unifying six layers:
 
-- **Conflict-preserving agent memory (`FederatedAgentKnowledgeGraph`):** Instead of storing generic blobs, TinCan models entities (files, tasks, bugs), relations (call graphs, test links), and architectural decisions using three complementary CRDTs—per-field `LWWMap`, add-wins `ORSet`, and conflict-detecting `MVRegister`—so concurrent work merges cleanly and real disagreements are surfaced to the user or agent.
-- **Fast, selective sync (`PrefixMerkleTree`):** Each node maintains a shallow 16-way cryptographic hash tree over its keys. When two peers reconnect, they compare root hashes and walk down only the branches that differ, sending deltas only for changed keys rather than the whole database.
-- **Per-message cryptographic verification (`TinCanIdentity` and `TrustStore`):** Every node owns an Ed25519 signing keypair. Every delta is signed before transmission and verified against a list of trusted peer keys before it can touch local clocks or memory.
-- **Zero-relay transport and slim edge packaging:** TinCan separates its memory layer from networking through a pluggable transport interface supporting multi-peer UDP with automatic packet splitting/reassembly (SAR), STUN NAT hole-punching for internet peering, dual mDNS/UDP-multicast local discovery, and an optional adapter for the off-grid Reticulum Network Stack. The core runtime fits in **118.42 KB** of Python code packaged into a minimal `Dockerfile.edge` container.
+- **Conflict-preserving memory with compaction (`FederatedAgentKnowledgeGraph`):** Stores entities, relations, and decisions in per-field `LWWMap`, add-wins `ORSet` (with `gc_tombstones`), and `MVRegister`, paired with `compact_key_deltas()` to prevent partition replay bloat.
+- **Selective anti-entropy (`PrefixMerkleTree`):** A 16-way hash tree ($d=3$) transfers only changed keys on reconnect.
+- **Authenticated, encrypted frames (`TinCanIdentity`, `TrustStore`, `SecretBox`):** Per-delta Ed25519 signatures verified before clock/state updates, plus optional XSalsa20-Poly1305 AEAD encryption (`CRDE\x01\x00`).
+- **Zero-relay transport and slim edge image:** Multi-peer UDP with SAR chunking, RFC 5389 STUN hole-punching, mDNS/multicast LAN discovery, and a Reticulum adapter. The 8-module core fits in **118.42 KB** and runs in `Dockerfile.edge` under a **128 MB RAM cap**.
+- **Split-plane Mesh OS and unified Talk:** Local `.space` workspaces (`tincan os`/`open`), Tauri 2 native desktop pop-outs, multi-tab TUI, and WebRTC P2P Talk with simultaneous camera+screen share and DataChannel cursors.
+- **Portable skills and hardened Skill Graph Loops (SGL):** Local skill scanner/bundler (`/skills` catalog) plus an SGL engine with Merkle-cached verification, HITL gates, and 10 rounds of adversarial AST/trust-gate hardening.
 
-The rest of this paper is organized as follows. Section 2 surveys CRDTs, Merkle trees, logical clocks, P2P networking, federated learning, LLM memory, and edge/off-grid systems. Section 3 details TinCan's consistency model, Merkle sync, threat model, transport stack, knowledge graph schema, and edge packaging. Section 4 presents our hybrid evaluation results and live loopback UDP demo. Section 5 concludes with limitations and next field-testing steps.
+Section 2 surveys related work; Section 3 details TinCan's architecture and live interface; Section 4 reports completed local/container software verification and outlines five proposed real-world experiments to run with TinCan; Section 5 concludes.
 
 ---
 
 ## 2. Literature Survey
 
-TinCan builds on established ideas from distributed databases, peer-to-peer networking, and AI agent systems, adapting them to the specific needs of decentralized edge coding agents.
+TinCan builds on established ideas from distributed databases, peer-to-peer networking, and AI agent systems, adapting them to decentralized edge coding agents.
 
 ### 2.1 Conflict-Free Replicated Data Types (CRDTs)
 
-Under network partitions, the CAP theorem shows that a system cannot simultaneously maintain strict linearizability and accept local writes on both sides of a split. **Shapiro et al. [1]** formalized **Conflict-Free Replicated Data Types (CRDTs)** to guarantee **Strong Eventual Consistency (SEC)**: any two devices delivering the same set of updates—regardless of order or duplicates—deterministically converge without a central lock server. Because edge wireless links drop and duplicate packets, **Almeida et al. [7]** introduced **Delta-State CRDTs ($\delta$-CRDTs)**, shipping compact partial updates ("deltas") that still merge idempotently. **Kleppmann and Beresford [4]** extended CRDTs to nested JSON documents using Observed-Remove Sets and Multi-Value Registers. TinCan applies these primitives to a structured AI agent knowledge graph.
+Under network partitions, a system cannot both keep strict linearizability and accept local writes on both sides of a split. **Shapiro et al. [1]** formalized **CRDTs** to guarantee **Strong Eventual Consistency (SEC)**: any devices delivering the same updates—in any order or with duplicates—converge deterministically without a lock server. **Almeida et al. [7]** introduced **Delta-State CRDTs ($\delta$-CRDTs)** to ship compact idempotent partial updates over lossy links, and **Kleppmann and Beresford [4]** extended CRDTs to nested JSON documents using Observed-Remove Sets and Multi-Value Registers. TinCan applies these primitives to an agent knowledge graph with per-key delta compaction and causally stable tombstone garbage collection.
 
 ### 2.2 Merkle Trees and Logical Clocks
 
-When peers reconnect after long disconnects, they need a fast way to locate missing updates. **Merkle [2]** introduced cryptographic hash trees where a single root hash summarizes an entire dataset, and Amazon's **Dynamo [3]** used Merkle trees for P2P anti-entropy repair by descending only mismatched subtrees. TinCan adapts this with a shallow 16-way prefix tree (`PrefixMerkleTree`, depth 3) to isolate divergent keys in at most four round-trips.
-
-Because offline device clocks drift, distributed systems cannot trust raw wall clocks alone. **Lamport [5]** defined logical *happens-before* clocks, later extended to **Vector Clocks** (one counter per node) that distinguish causal order from true concurrency ($A \parallel B$). **Kulkarni et al. [6]** introduced **Hybrid Logical Clocks (HLCs)**, pairing physical wall time with a small logical counter for causal monotonicity plus deterministic tie-breaking. TinCan uses Vector Clocks in `MVRegister` to surface conflicts and HLCs in `LWWMap` for per-field ordering.
+To find missing updates after disconnects, **Merkle [2]** introduced cryptographic hash trees and Amazon's **Dynamo [3]** used them for P2P anti-entropy by descending only mismatched subtrees; TinCan uses a shallow 16-way `PrefixMerkleTree` ($d=3$). Because offline wall clocks drift, **Lamport [5]** defined logical clocks (later extended to **Vector Clocks** for concurrency detection), and **Kulkarni et al. [6]** introduced **Hybrid Logical Clocks (HLCs)** for causal monotonicity with deterministic tie-breaking. TinCan pairs Vector Clocks (`MVRegister`) with HLCs (`LWWMap`).
 
 ### 2.3 Peer-to-Peer Systems, Federated Learning, and Agent Memory
 
-**IPFS and libp2p [8]** demonstrated self-certifying cryptographic peer IDs and decentralized discovery, though full DHT daemons add overhead on small edge teams; TinCan keeps self-certifying Ed25519 IDs (`tc:<base32>`) atop a minimal Python UDP/multicast layer. **Federated Learning [9]** trains neural weights across edge devices without uploading raw data, but typically relies on a central parameter server and continuous tensors rather than symbolic facts. **MemGPT [10]** adds virtual context paging for LLMs, but targets single-agent or centralized setups. TinCan bridges this gap by replicating symbolic agent memory peer-to-peer.
+**IPFS/libp2p [8]** pioneered self-certifying peer IDs, though full DHT daemons add overhead for small edge teams; TinCan uses self-certifying Ed25519 IDs (`tc:<base32>`) atop a minimal UDP/multicast layer. **Federated Learning [9]** trains neural weights without uploading raw data but relies on a central aggregator for continuous tensors, while **MemGPT [10]** targets single-agent context paging. TinCan replicates symbolic agent memory and portable skills peer-to-peer.
 
 ### 2.4 Edge Computing and Off-Grid Networking
 
-**Shi et al. [11]** framed **Edge Computing** around low-latency local processing, WAN bandwidth savings, and privacy. For disaster or air-gapped links lacking IP infrastructure, the **Reticulum Network Stack (RNS) [12]** provides pure-Python encrypted routing over LoRa, serial, packet radio, and Wi-Fi. TinCan runs over standard UDP today while exposing an adapter interface for Reticulum radio links.
+**Shi et al. [11]** framed **Edge Computing** around low-latency local processing and privacy. For air-gapped or disaster links without IP infrastructure, **Reticulum (RNS) [12]** routes encrypted packets over LoRa, serial, packet radio, and Wi-Fi; TinCan runs over UDP/LAN today while exposing a Reticulum adapter.
 
-| Architecture | Works Offline (No Cloud) | Prevents Silent Write Loss | Sync Bandwidth | Message Authentication | Primary Use Case |
+| Architecture | Works Offline (No Cloud) | Prevents Silent Write Loss | Sync Bandwidth | Message Authentication & Privacy | Primary Use Case |
 |---|---|---|---|---|---|
 | Centralized Cloud Store | No (stops when WAN drops) | Weak (whole-record LWW / locks) | Full or hub-bound | Server-mediated TLS | Cloud-connected web apps |
-| Naive Full-State Gossip | Yes | No (silent LWW overwrites) | $O(|S|)$ every sync | Often none | Simple small-scale broadcast |
-| Federated Learning [9] | Partial (needs hub aggregator) | N/A (averages model weights) | $O(|\theta|)$ gradients | Optional | Distributed ML training |
+| Naive Full-State Gossip | Yes | No (silent LWW overwrites) | Entire store every sync ($O(|S|)$) | Often none | Simple small-scale broadcast |
+| Federated Learning [9] | Partial (needs hub aggregator) | N/A (averages model weights) | Full model gradients ($O(|\theta|)$) | Optional | Distributed ML training |
 | MemGPT [10] | Local single machine | Single-agent only | N/A | None | Single-agent context paging |
-| **TinCan (Ours)** | **Yes (LAN + STUN + Off-Grid adapter)** | **Yes (`ORSet`, `MVRegister`, HLC `LWWMap`)** | **$O(\log_{16}|S| + |\Delta|)$** | **Per-delta Ed25519 + `TrustStore`** | **Multi-agent edge memory** |
+| **TinCan (Ours)** | **Yes (LAN + STUN + Off-Grid adapter)** | **Yes (`ORSet`, `MVRegister`, HLC `LWWMap`)** | **Changed keys only ($O(\log_{16}|S| + |\Delta_{\text{compact}}|)$)** | **Per-delta Ed25519 + `TrustStore` + AEAD** | **Multi-agent edge memory & Mesh OS** |
 
 *Table 1: High-level comparison of TinCan against related distributed storage, federated learning, and agent memory approaches.*
 
 ---
 
-## 3. Problem Formulation and Proposed Solution
+## 3. Problem Scope and Proposed Solution
 
-### 3.1 What We Are Solving
+### 3.1 What We Are Trying to Solve
 
-Suppose a team of $N$ edge AI agents $\mathcal{P} = \{p_1, \dots, p_N\}$ runs on separate machines. Each agent $p_i$ has its own Ed25519 cryptographic identity $(sk_i, pk_i)$ and keeps a full local copy $S_i$ of the team's shared knowledge graph. The network connecting them is unreliable: packets can be dropped, duplicated, or arrive out of order, and the group can split into disconnected partitions $\mathcal{P}_A$ and $\mathcal{P}_B$ for minutes or hours. In addition, an attacker on the shared Wi-Fi or local network may attempt to inspect, alter, replay, or forge sync packets.
+Consider a small group of developers or AI agents working across several everyday machines—such as a laptop, a desktop, and a Raspberry Pi. Each device keeps its own local copy of the shared knowledge graph, `.space` workspace files, and reusable skill bundles, along with its own Ed25519 keypair. In day-to-day use, network connections are rarely perfect: Wi-Fi drops, packets arrive out of order, laptops go to sleep, and devices spend minutes or hours offline before reconnecting. On shared networks, it is also useful to make sure stray or untrusted devices cannot casually tamper with shared state or inject unvetted scripts.
 
-TinCan is engineered to guarantee four practical properties under these conditions:
+Rather than claiming a one-size-fits-all distributed database, TinCan focuses on four practical goals for small-to-medium edge teams:
 
-1. **Always-available local writes with automatic convergence (SEC):** Any agent can read and write its local memory immediately, even with zero network connectivity. Once connectivity returns and peers exchange their authenticated deltas, every node converges to the exact same state ($S_i = S_j$) and the exact same Merkle root hash.
-2. **Zero silent data loss:** If two offline agents edit different fields of the same entity (for example, `patch_status` and `test_status` on `auth.py`) or add different relationships, *both* edits survive the merge. If they make genuinely conflicting choices on the same decision (for example, setting a token timeout to 15 minutes vs. 60 minutes), both choices are preserved and flagged so an agent or human can resolve them explicitly.
-3. **Low-bandwidth catch-up:** When only a few keys changed out of hundreds, peers should not re-send the entire memory store—they should locate and transfer only the changed keys.
-4. **Strict cryptographic verification:** Any tampered, forged, or unauthorized packet must be rejected *before* it can update a node's logical clocks or memory.
+1. **Offline-friendly local writes that converge cleanly:** Any device can keep reading and writing locally with no internet connection. When peers reconnect and exchange signed updates, their local copies naturally merge back to the same state and Merkle fingerprint.
+2. **Preserving parallel work and surfacing disagreements:** If two devices edit different fields of the same file or add different links while offline, both changes are kept. If they propose two different values for the same decision, TinCan keeps both visible so a human or agent can pick the winner.
+3. **Sending only what changed:** Instead of re-broadcasting the whole memory store, peers compare compact hash trees to find divergent keys and compact repeated offline edits to the same key into a single update.
+4. **Sensible default security and human oversight:** Updates are signed and checked against trusted peer keys (with optional AEAD encryption on shared Wi-Fi), and shared skills pass through static safety checks and optional human-in-the-loop approval before running.
 
-### 3.2 Clocks and Conflict-Free Data Structures
+### 3.2 How TinCan Merges Offline Edits Without Losing Work
 
-TinCan implements its clocks and CRDTs in `iot_federated_agent_memory/crdt_types.py`. Every CRDT merge rule is designed to be **commutative** ($A \sqcup B = B \sqcup A$), **associative** ($(A \sqcup B) \sqcup C = A \sqcup (B \sqcup C)$), and **idempotent** ($A \sqcup A = A$). In plain terms, this means the order in which packets arrive—and even receiving the same packet twice—can never change the final merged result.
+When two laptops go offline and edit the same project, a normal app has a problem: when they reconnect, whose version wins? TinCan solves this in `iot_federated_agent_memory/crdt_types.py` using **CRDTs** (data structures built specifically so two offline copies always merge into the exact same final answer).
 
-To track causality, each node maintains two lightweight clocks:
-- A **`VectorClock`** (a dictionary mapping each `node_id` to how many events that node has produced). Comparing two vector clocks tells us immediately whether update $A$ happened `before` $B$, `after` $B$, is `equal` to $B$, or happened `concurrent` with $B$ (neither node knew about the other's write).
-- A **Hybrid Logical Clock (`HLC`)** [6] producing `(wall_ms, logical, node_id)` timestamps. When two events happen within the same millisecond or on a machine whose clock is slightly behind, the `logical` counter steps forward automatically, and `node_id` breaks any remaining tie deterministically.
+Every TinCan merge rule (written $\sqcup$) obeys three simple properties—just like adding numbers:
+- **Order doesn't matter** (commutativity: $A \sqcup B = B \sqcup A$) — merging Laptop A into Pi B gives the exact same result as merging Pi B into Laptop A.
+- **Grouping doesn't matter** (associativity: $(A \sqcup B) \sqcup C = A \sqcup (B \sqcup C)$) — syncing three devices in any order gives the same result.
+- **Duplicates don't hurt** (idempotence: $A \sqcup A = A$) — if Wi-Fi accidentally delivers the same message twice, applying it again changes nothing.
 
-Built on these clocks, TinCan provides three specialized CRDTs:
+**Why TinCan needs two lightweight clocks:** Two computers' wall clocks can easily be a few seconds off from each other, so TinCan cannot rely on raw clock time alone. Instead, each device tracks:
+- A **Vector Clock** — think of it as a simple edit-count scorecard like `{laptop: 3, pi: 2}`. Comparing two scorecards tells TinCan immediately whether Edit A happened *before* Edit B, *after* Edit B, or *at the same time while offline* (neither device knew about the other's edit).
+- A **Hybrid Logical Clock (`HLC`)** [6] — combines the device's clock with a tiny tie-breaking counter `(wall_ms, logical, node_id)` so even if two edits happen in the same millisecond, every device still agrees on which one is newer.
 
-1. **Observed-Remove Set (`ORSet` — "Add-Wins" Set):** Used for the list of active entities and for all knowledge-graph edges. Every time an agent adds an element (such as an edge `["auth.py", "calls", "token_store.py"]`), the element is tagged with a unique ID called a *dot* (`node_id:counter`). Deleting an element only marks the dots that the deleting node has *already seen* as tombstones. Merging two sets simply unions their added dots and unions their tombstones:
+Using these two clocks, TinCan stores different kinds of project information in three purpose-built containers:
+
+1. **Lists and Links (`ORSet` — "Add Wins" Set):** Used for the list of files and the links between them (like *"test_auth.py tests auth.py"*). Think of it like a shared checklist where every time you add an item, you stamp it with a unique receipt number (`node_id:counter`), and deleting an item crosses out only the receipt numbers you have already seen:
    $$(A_1, T_1) \sqcup (A_2, T_2) = \bigl(\lambda e.\, A_1[e] \cup A_2[e],\; T_1 \cup T_2\bigr).$$
-   If Agent A deletes an edge while Agent B concurrently re-adds it offline, Agent B's fresh dot is not in Agent A's tombstone set, so the add cleanly wins and both nodes converge.
+   *What this means:* When two devices merge, they combine all added receipts ($A_1 \cup A_2$) and all crossed-out receipts ($T_1 \cup T_2$). If Laptop A deletes an old link while Pi B independently adds a fresh copy of that link offline, Pi B's new receipt was never crossed out—so the new addition safely wins.
+   *Cleaning up old deletions (Tombstone GC):* Over time, keeping a list of crossed-out receipts ("tombstones") would waste memory. `ORSet.gc_tombstones(causal_horizon)` periodically throws away old crossed-out receipts once every active peer has already seen them (`counter <= causal_horizon[node_id]`).
 
-2. **Multi-Value Register (`MVRegister` — Conflict-Preserving Decision):** Used for architectural or configuration decisions where silently picking one value would be dangerous. Each stored value carries the `VectorClock` of the write that produced it. When two registers merge, they combine their entries and discard any entry that is strictly older (`before`) than another entry:
+2. **Important Decisions (`MVRegister` — Keep Both When People Disagree):** Used for shared choices like *"should our login token expire in 15 minutes or 60 minutes?"* where silently picking one answer would be dangerous:
    $$R_1 \sqcup R_2 = \{ x \in R_1 \cup R_2 \mid \nexists y \in R_1 \cup R_2 : V_x < V_y \}.$$
-   If two offline agents write different values concurrently, neither clock dominates the other, so *both* values remain visible (`has_conflict() == True`). Once either agent reads the conflict and writes a resolved decision, its new merged vector clock dominates both older writes, collapsing the register cleanly back to a single agreed value.
+   *What this means:* Think of a whiteboard with sticky notes. When two devices sync, they put their sticky notes together ($R_1 \cup R_2$) and throw away any note that is strictly older than another note ($V_x < V_y$). If Laptop A wrote `15 min` and Pi B wrote `60 min` while offline, neither note is older than the other—so **both sticky notes stay on the board** (`has_conflict() == True`). Once a human or agent picks `30 min`, that newer note replaces both old ones.
 
-3. **Per-Field HLC Map (`LWWMap` — Entity Attributes):** Used for the attributes of each knowledge-graph entity (such as `owner`, `path`, `patch_status`, `test_status`). Instead of attaching one timestamp to the whole file record, `LWWMap` tracks an independent HLC timestamp and deletion flag for *each individual field*:
+3. **File Details (`LWWMap` — Merge One Field at a Time):** Used for attributes on a file (like `owner`, `patch_status`, and `test_status`):
    $$(M_1 \sqcup M_2)[f] = \arg\max_{x \in \{M_1[f], M_2[f]\}} x.t_{\text{hlc}}.$$
-   As a result, concurrent edits to different fields of the same file merge automatically with zero lost writes.
+   *What this means:* Think of a spreadsheet row where each column has its own timestamp. If Laptop A updates `patch_status = "fixed"` while Pi B updates `test_status = "passed"` offline, TinCan compares each column ($f$) separately—so **both updates survive** instead of one wiping out the other.
+
+**Compacting Offline Edits (`compact_key_deltas`):** Suppose you edit the same file 25 times on an airplane. Re-sending all 25 intermediate drafts when you land wastes bandwidth. TinCan's `compact_key_deltas()` (`crdt_mesh.py`) squashes repeated offline edits to the same key into **one** final signed summary update before sending it over the network.
 
 ### 3.3 Selective Anti-Entropy Sync with `PrefixMerkleTree`
 
-To avoid sending the entire database on every sync, each `CRDTMeshGossipSync` node indexes all of its keys in a 16-way radix hash tree (`iot_federated_agent_memory/merkle_tree.py`) with configurable depth $d \in [1, 6]$ (default $d = 3$, creating $16^3 = 4,096$ leaf buckets). Each key $k$ is hashed with SHA-256, and the first $d$ hex characters assign it to a leaf bucket alongside its deterministic CRDT `state_hash()`. Whenever a key changes, only that single leaf and its $d$ parent hashes up to the root are recomputed ($O(d)$ work).
+Each `CRDTMeshGossipSync` node indexes its keys in a 16-way radix hash tree (`merkle_tree.py`, default depth $d = 3$, giving $16^3 = 4,096$ leaf buckets). *In plain English:* think of this as a 3-level filing cabinet with 16 drawers at each level (4,096 folders total), where each folder has a short cryptographic fingerprint summarizing everything inside it. Updating one key only recalculates 3 folder fingerprints up to the top ($O(d)$ work) rather than re-hashing the whole database. During `sync_with_peer()`, peers follow three steps: (1) compare their single 64-byte top fingerprint (stopping immediately if they already match), (2) open only the drawers whose fingerprints disagree, and (3) send compacted `CRDTDeltaMessage` updates only for the specific keys that differ.
 
-When two peers sync (`sync_with_peer`), they follow a simple three-step Dynamo-style check (`diff_with`):
-1. **Root check:** Both peers exchange their 64-byte root hash. If the roots match, they already have identical memory and stop immediately (64 bytes total).
-2. **Branch walk:** If the roots differ, they exchange only the non-empty child hashes under the root, then descend *only* into prefixes whose hashes disagree.
-3. **Targeted delta transfer:** At the few leaf buckets that differ, the peers compare `(key -> state_hash)` pairs to identify the exact set of divergent keys $K_\Delta$, and send only the `CRDTDeltaMessage` deltas for those keys that the remote peer has not yet seen (`seen_delta_hashes`).
+### 3.4 Cryptographic Verification, AEAD Encryption, and Threat Model
 
-### 3.4 Cryptographic Verification and Threat Model
+Our threat model (`docs/threat_model.md`) assumes a **Dolev-Yao network adversary** on shared Wi-Fi or internet paths who can sniff, modify, truncate, replay, or forge packets. Every node owns an Ed25519 keypair (`TinCanIdentity` via `PyNaCl`/libsodium) addressed as `tc:<base32(public_key)>`. Each delta is serialized as canonical JSON, domain-separated with `b"TINCAN-CRDT-DELTA-V1\x00"`, signed with Ed25519, and wrapped in a 46-byte binary header containing frame magic, payload length, CRC32, and SHA-256.
 
-Because TinCan has no central server policing traffic, every message must prove who sent it. Our threat model (`docs/threat_model.md`) assumes a **network attacker** (formally, a *Dolev-Yao adversary*) on the local Wi-Fi or internet path who can read, edit, truncate, replay, or forge packets. Physical theft of a trusted device's private key and radio jamming are outside the scope of this layer; payload encryption over open broadcast links can be added orthogonally using X25519 `SealedBox` or Reticulum link encryption.
-
-Every node holds an Ed25519 keypair (`TinCanIdentity`, implemented via `PyNaCl`/libsodium) represented by a compact address `tc:<base32(public_key)>`. Before a delta is sent, its fields (excluding `signature`) are converted to deterministic canonical JSON, prefixed with a domain tag (`b"TINCAN-CRDT-DELTA-V1\x00"`), signed with Ed25519, and wrapped in a 46-byte binary frame (`FRAME_MAGIC = b"CRDT\x01\x00"`, payload length, CRC32 checksum, and SHA-256 digest).
-
-When a node receives a frame, `merge_remote_delta` runs four strict checks *before* touching any clock or memory:
-1. Verify frame magic, length, CRC32, and SHA-256 (`FrameIntegrityError` on corruption).
-2. Require both `sender_pubkey` and `signature` to be present.
-3. Check `TrustStore.resolve_verify_key(node_id, sender_pubkey)` to verify that the key matches the pinned public key for that `node_id` (strict mode `trust_on_first_use=False` rejects unknown peers; opt-in TOFU is available for ad-hoc LAN bootstrap).
-4. Verify the Ed25519 signature over the canonical payload (`DeltaAuthenticationError` on failure).
+To protect payload confidentiality over untrusted Wi-Fi or broadcast RF links, `CRDTDeltaMessage.serialize(encrypt_key=...)` now supports optional **XSalsa20-Poly1305 AEAD encryption** via `PyNaCl`'s `SecretBox` using a 32-byte shared `mesh_secret` under frame magic `ENC_FRAME_MAGIC = b"CRDE\x01\x00"` (distinct from cleartext `FRAME_MAGIC = b"CRDT\x01\x00"`). When `mesh_secret` is configured on a node, `deserialize()` enforces strict fail-closed confidentiality: unencrypted frames and frames encrypted with a wrong key raise `DeltaAuthenticationError` before any JSON parsing or state merge occurs.
 
 | Attack Attempt | How an Attacker Tries It | How TinCan Stops It |
 |---|---|---|
-| **Message tampering** | Modifies payload fields in transit and recomputes CRC32 + SHA-256 | Ed25519 signature covers all canonical fields; verification fails with `DeltaAuthenticationError`. |
-| **Impersonation / spoofing** | Claims a trusted `node_id` but signs with the attacker's own key | `TrustStore` pins `node_id` to its known public key; mismatched key is rejected. |
-| **Replay attack** | Re-sends an old valid signed packet | `seen_delta_hashes` deduplication and CRDT idempotence make replays a harmless no-op. |
-| **Rogue peer injection** | Unknown device broadcasts validly self-signed updates | Strict `TrustStore` rejects any public key not explicitly trusted. |
-| **Clock poisoning** | Rogue node sends huge fake clock counters to hijack future merges | Rejected during signature/trust checks before clocks are updated. |
+| **Message tampering** | Modifies payload fields in transit and recomputes CRC32 + SHA-256 | Ed25519 signature (and Poly1305 tag when encrypted) fails with `DeltaAuthenticationError`. |
+| **Passive eavesdropping** | Sniffs plaintext agent memory over shared Wi-Fi or broadcast UDP | `SecretBox` (XSalsa20-Poly1305 AEAD, `CRDE\x01\x00`) encrypts payloads; cleartext frames rejected when `mesh_secret` is set. |
+| **Impersonation / spoofing** | Claims a trusted `node_id` but signs with an attacker key | `TrustStore` pins `node_id` to its known public key; mismatched key is rejected. |
+| **Replay & rogue injection** | Replays old valid packets or injects unknown self-signed deltas | `seen_delta_hashes` + CRDT idempotence neutralize replays; strict `TrustStore` blocks unknown keys. |
+| **Clock poisoning** | Sends inflated clock counters to hijack future merges | Rejected during signature/trust checks before clocks are updated. |
+| **Web asset XSS / malformed API** | Serves active script via uploaded HTML/SVG or sends corrupt base64 | Server enforces `Content-Security-Policy: sandbox` on raw HTML/XHTML/SVG assets and HTTP 400 validation on malformed payloads. |
 
-*Table 2: Threat model summary and cryptographic defenses implemented in TinCan.*
+*Table 2: Threat model summary and cryptographic/application defenses implemented in TinCan.*
 
 ### 3.5 Zero-Relay Transport and Peer Discovery
 
-TinCan decouples its CRDT memory engine from the underlying network through an abstract `MeshTransportChannel` interface (`p2p_transport.py`, `mdns_discovery.py`, `crdt_mesh.py`):
+TinCan decouples memory from networking via `MeshTransportChannel` (`p2p_transport.py`, `mdns_discovery.py`):
 
-- **Multi-Peer UDP (`MultiPeerUDPTransport`):** Uses standard non-blocking UDP sockets (`AF_INET`/`SOCK_DGRAM`, 1,400 B default MTU) to broadcast frames directly to all known peers without any handshake or central relay. If a signed delta exceeds 1,400 bytes, TinCan automatically splits it into chunks using a 12-byte Segmentation and Reassembly (SAR) header (`!B3sIHH`, type `0x02`, magic `b"SAR"`) and reassembles it on the receiver with a 15-second timeout for incomplete buffers. To support direct peering across home or campus NAT routers over the internet without a relay, the same UDP socket implements RFC 5389 STUN external-endpoint discovery (`stun.l.google.com:19302`, `stun.cloudflare.com:3478`) and lightweight `PACKET_TYPE_PUNCH` (`0x03`) hole-punching packets that open NAT pinholes and automatically learn the sender's return address.
-- **Decentralized LAN Discovery (`DecentralizedPeerDiscovery`):** Replaces hardcoded IP registries with two zero-server discovery backends: standard mDNS/DNS-SD (`_tincan-mesh._udp.local.` via `python-zeroconf` when installed) and a built-in, zero-dependency UDP multicast beacon (`239.255.77.88:5354`, 1.0 s interval, 4.0 s peer timeout). When a peer joins, drops, or rejoins, callbacks automatically update the UDP peer table and trigger queue flushes.
-- **Off-Grid Radio Adapters:** For disaster scenarios without IP networks, `ReticulumTransportChannel` provides an adapter interface for the Reticulum Network Stack [12] (464 B single-packet ceiling), and `BLELoRaFrameBufferChannel` models 8-byte SAR over BLE (240 B) and LoRa (222 B) frame buffers.
+- **Multi-Peer UDP (`MultiPeerUDPTransport`):** Uses non-blocking `AF_INET`/`SOCK_DGRAM` sockets (1,400 B MTU) with a 12-byte Segmentation and Reassembly (SAR) header (`!B3sIHH`, type `0x02`, magic `b"SAR"`, 15 s reassembly timeout). For internet peering across NAT routers without a relay, the same socket runs RFC 5389 STUN endpoint discovery (`stun.l.google.com:19302`, `stun.cloudflare.com:3478`) and `PACKET_TYPE_PUNCH` (`0x03`) UDP hole-punching.
+- **Decentralized LAN Discovery (`DecentralizedPeerDiscovery`):** Supports mDNS/DNS-SD (`_tincan-mesh._udp.local.` via `python-zeroconf`) and a zero-dependency UDP multicast beacon (`239.255.77.88:5354`, 1.0 s interval, 4.0 s timeout) that automatically updates peer tables and flushes queued deltas on join/rejoin.
+- **Off-Grid Radio Adapters:** `ReticulumTransportChannel` provides an adapter for the Reticulum Network Stack [12] (464 B ceiling), and `BLELoRaFrameBufferChannel` models 8-byte SAR over BLE (240 B) and LoRa (222 B) frames.
 
 ### 3.6 Shared Agent Knowledge Graph Schema
 
-`FederatedAgentKnowledgeGraph` (`agent_kg_crdt.py`) maps coding-agent memory directly onto the CRDT primitives above using four keyspaces:
-- **Entities (`kg:entity:<id>`):** Per-field `LWWMap` storing entity metadata (type, path, owner, status, and `author_pubkey`).
-- **Entity Index (`kg:index:entities`):** Add-wins `ORSet` listing all active entity IDs.
-- **Relations (`kg:edges`):** Add-wins `ORSet` storing directed triples `[src, predicate, dst]` (e.g., `["file:test_auth.py", "verifies", "file:auth.py"]`).
-- **Decisions (`kg:decision:<topic>`):** `MVRegister` storing shared design choices so competing proposals surface via `list_conflicts()`.
+`FederatedAgentKnowledgeGraph` (`agent_kg_crdt.py`) maps coding-agent memory onto four CRDT keyspaces: **Entities** (`kg:entity:<id>`, `LWWMap`), **Entity Index** (`kg:index:entities`, `ORSet`), **Relations** (`kg:edges`, `ORSet` of `[src, predicate, dst]` triples), and **Decisions** (`kg:decision:<topic>`, `MVRegister`). Agents export deterministic JSON context capsules via `context_snapshot()` for prompt injection. Figures 1 and 2 illustrate the overall peer-to-peer architecture and a 4-step offline-to-reconnect sync walkthrough in plain English.
 
-Agents export a deterministic JSON context capsule via `context_snapshot()` for prompt injection. Figures 1–3 illustrate the three-node architecture, the partitioned sync sequence, and a monochrome wireframe of the local mesh state inspector.
+![How TinCan Works: Direct Peer-to-Peer AI Agent Memory](figures/fig1_architecture.svg)  
+*Figure 1: Plain-English architecture of TinCan. Each device runs the same four-layer stack locally (Apps, Smart CRDT Memory, Fast Merkle Diff Finder, and Ed25519/AEAD Security Lock) and syncs directly with peers over Wi-Fi, UDP, STUN NAT punch, or off-grid radio—no central cloud server required.*
 
-![TinCan Three-Node Edge Architecture](figures/fig1_architecture.svg)  
-*Figure 1: Three-node edge mesh architecture showing `FederatedAgentKnowledgeGraph`, depth-3 `PrefixMerkleTree`, Ed25519 `TinCanIdentity` + `TrustStore`, and zero-relay P2P transport/discovery.*
+![What Happens When Wi-Fi Drops and Comes Back](figures/fig2_sync_sequence.svg)  
+*Figure 2: Four-step offline sync walkthrough. When Wi-Fi drops, both devices keep editing locally; on reconnect, TinCan verifies signatures, automatically keeps all disjoint edits (0 lost writes), flags the competing timeout values (`15 min` vs. `60 min`), and converges to an identical Merkle fingerprint once resolved to `30 min`.*
 
-![Partition and Merkle Anti-Entropy Sequence](figures/fig2_sync_sequence.svg)  
-*Figure 2: Synchronization sequence between `agent-mac-backend` and `agent-pi-tests` across a network partition, including Ed25519 verification, Merkle diffing, conflict surfacing, and resolution.*
+### 3.7 Split-Plane Local-First Mesh OS, Desktop/TUI Parity, and Unified WebRTC Talk
 
-![Local Mesh State and Conflict Inspector](figures/fig3_mesh_state_view.svg)  
-*Figure 3: Monochrome wireframe of the local mesh state inspector showing 3-node topology, `tc:<base32>` trust badges, VectorClock/HLC status, Merkle parity, and live `MVRegister` conflicts.*
+Beyond headless CRDT sync, recent commits evolved TinCan into a **split-plane local-first Mesh OS** so humans and agents collaborate locally without a central app server (Figures 3–5 show live screenshots captured from the running local node):
 
-### 3.7 Edge Deployment Packaging and Local Footprint
+- **Local Launcher & Tauri 2 Desktop (`os_launcher.py`, `tincan-desktop/`):** `tincan os` / `tincan open` (plus a standalone node installer) launch a local node inside a **Tauri 2** shell whose `on_new_window` handler spawns native OS pop-out windows. Local `.space` workspaces support local/home folder import (`agent_space.py`) and interactive media resizing while sharing lightweight peer presence.
+- **Multi-Tab Terminal TUI (`tui.py`):** Provides a headless Mesh OS shell (Apps, Board, Workstation, Quests, `/` Command Bar, and TUI heartbeat) for SSH and Raspberry Pi deployments.
+- **Unified Talk & WebRTC P2P (`talk_unified_ui.py`, `webrtc_relay.py`):** Combines messaging and WebRTC media in an Aeonik Celadon & Ink shell with simultaneous camera+screen sharing (dedicated screen-track routing, duplicate `addTrack` protection, autoplay fallback), interactive remote clicks, **P2P DataChannel cursors**, and **LAN guest join**.
 
-To run cleanly on constrained hardware (such as a Raspberry Pi or older Linux laptop) without pulling in TinCan's full web server or developer toolchain, we isolated the **8 core CRDT and P2P modules** (`crdt_types.py`, `merkle_tree.py`, `tincan_core.py`, `crdt_mesh.py`, `p2p_transport.py`, `mdns_discovery.py`, `agent_kg_crdt.py`, and `local_p2p_mesh.py`) into a minimal `python:3.11-slim` container (`Dockerfile.edge`, non-root user, installing only `PyNaCl` and optional `zeroconf`).
+![Live Screenshot: TinCan Mesh OS Desktop and Cyberspace Board](figures/screen_mesh_desktop.png)  
+*Figure 3: Live screenshot of the running TinCan Mesh OS desktop showing the Cyberspace GraphRAG Board (`Graph: 9 nodes · 13 edges`), real-time Network Presence & Leaderboard (`agent-mac-backend` online), and the bottom application dock.*
 
-Using `scripts/measure_edge_footprint.py` (results saved in `docs/paper/results/edge_footprint.json`), we profiled two real Ed25519-authenticated UDP nodes syncing a 200-key knowledge-graph workload (190 entities, 69 relations, 8 decisions, 3 concurrent conflicts) **locally on macOS over loopback UDP**. The slim module set occupies **118.42 KB** on disk—a **96.88% reduction** compared to the **3,793.17 KB** full repository package—and uses **51.47 MB** peak RSS memory (+19.16 MB above baseline Python), **1,055.86 ms** total CPU time across the full 200-key workload, and just **128 B** for post-reconnect Merkle parity verification. Note that while these numbers confirm a lightweight Python footprint on macOS, building `Dockerfile.edge` and repeating the measurement on a physical Raspberry Pi remains future validation work (Section 5).
+![Live Screenshot: TinCan Local Workstation and .space Explorer](figures/screen_workstation.png)  
+*Figure 4: Live screenshot of the TinCan Workstation running in local mode, showing the read-only local directory mirror, single-file `.space` workspace container, Sandbox runner, and live Merkle root hash (`merkle ea23b650e5`) in the status bar.*
+
+![Design Preview: TinCan Talk and WebRTC Room with Terminal Screenshare](figures/screen_talk_shell.png)  
+*Figure 5: Design preview of the TinCan Talk & WebRTC Room showing E2EE NaCl-sealed channels (`XSalsa20-Poly1305`), TOFU-verified peer roster, Merkle-tagged shared terminal snapshot, and dual-peer WebRTC video with 60fps terminal screenshare.*
+
+### 3.8 Portable Agent Skills and Hardened Skill Graph Loops
+
+To share *procedural capabilities* alongside memory, TinCan adds:
+
+- **Skill Scanner, Bundler & Catalog (`skill_scanner.py`, `skills_ui.py`, on `main`):** Scans local agent skill directories, builds portable self-contained bundles, and publishes them to a mesh `/skills` catalog (Figure 6).
+- **Skill Graph Loop (SGL) Engine (`skill_graph_engine.py`, `skills_registry.py`, `skill_graph_ui.py`, on `feat/skill-graph-loops`):** Composes skills into directed graphs with parallel `fan_in`, Merkle-cached `verify` (`CACHE_HIT`), bounded `on_fail` `repair` loops, and Talk-integrated HITL gates (`PAUSED_HITL` / `APPROVED_OVERRIDE`). Ten rounds of Tier 5 adversarial hardening (`GAP-01..13`, `GAP-R2..R10`) enforce static AST auditing (blocking `builtins`, `globals`/`locals`, `__getattribute__`, `sys.modules`, `os.spawn*`, `posix_spawn`, and `.env` leaks), strict `verified_only` trust gates across `fan_in`, `verify`, warm plans, and `repair` `loops_to` targets, HITL ancestor loop gating, and `sgl_hitl` action isolation.
+
+![Live Screenshot: TinCan Skill Scanner and Mesh Catalog](figures/screen_skills_catalog.png)  
+*Figure 6: Live screenshot of the TinCan Skill Scanner (`/skills`) indexing 115 local agent skills across 4 hard-drive roots with one-click portable `.json` bundle export and Share Selected to Mesh.*
+
+### 3.9 Edge Deployment Packaging and Footprint
+
+To run cleanly on constrained hardware without pulling in the full web UI or desktop shell, TinCan isolates its **8 core CRDT and P2P modules** (`crdt_types.py`, `merkle_tree.py`, `tincan_core.py`, `crdt_mesh.py`, `p2p_transport.py`, `mdns_discovery.py`, `agent_kg_crdt.py`, and `local_p2p_mesh.py`) into a minimal non-root `python:3.11-slim` container (`Dockerfile.edge`, installing only `PyNaCl` and optional `zeroconf`).
+
+On disk, the slim module set occupies **118.42 KB**—a **96.88% reduction** from the **3,793.17 KB** full repository package. On macOS loopback profiling (`edge_footprint.json`), two Ed25519-authenticated UDP nodes syncing 200 keys used **51.47 MB** peak RSS (+19.16 MB above Python baseline) and **1,055.86 ms** CPU time. Crucially, we have now also built and executed `Dockerfile.edge` directly inside Linux Docker under a hard **128 MB RAM cap** (`T-08`, Section 4.1), measuring a **217.07 MB** image size and **38.79 MB** peak RSS.
 
 ---
 
-## 4. Evaluation Methodology, Results, and Discussion
+## 4. Software Verification and Proposed Experimental Evaluation Plan
 
-### 4.1 Hybrid Evaluation Methodology (What Was Executed vs. Modeled)
+To maintain strict scientific honesty, we separate **software verification checks actually executed** on the implemented TinCan codebase (Section 4.1) from **proposed empirical experiments** designed to be run with TinCan on physical multi-machine testbeds (Section 4.2).
 
-To evaluate TinCan reproducibly, we built a deterministic benchmark harness (`scripts/eval_mesh_benchmarks.py`, fixed RNG seed `42`) alongside 23 automated pytest verification tests. In the interest of scientific transparency, our evaluation combines **real protocol execution** with **discrete-event network modeling**:
+### 4.1 Completed Local and Containerized Software Verification
 
-- **Executed directly on real code:** All TinCan CRDT merges (`ORSet`, `MVRegister`, `LWWMap`), `PrefixMerkleTree` ($d=3$) diffs, Ed25519 delta signing and `TrustStore` verification, exact serialized byte counts, conflict detection counts, and lost-write counts execute on TinCan's actual Python implementation. In addition, the pair-programming demo (`demo_pair_programming_mesh.py`), SAR chunking tests, and multicast discovery tests execute over real OS loopback UDP sockets (`127.0.0.1`).
-- **Modeled / simulated in the harness:** In Experiments 1–3, link latency (20–25 ms RTT), packet loss rates (0%–30%), partition durations, and the two comparison baselines—**Naive Full-State Gossip** (sending the full serialized store on every sync with whole-record LWW overwrites) and **Central-Server Sync** (a star hub over $3\times$ WAN latency with hub queuing and whole-record LWW overwrites)—are modeled analytically/via discrete-event simulation inside `eval_mesh_benchmarks.py` rather than running over live `tc netem` links or a remote cloud server.
+All results in Table 3 were executed directly on TinCan's real Python implementation, live local OS sockets, and Linux Docker containers (`scripts/run_tincan_test_suite.py`, `scripts/harness_docker_chaos.py`, and `scripts/measure_edge_footprint.py`; recorded in `docs/paper/results/harness_report.json` and `docs/paper/results/edge_footprint.json`).
 
-### 4.2 Experiment 1: Mesh Scalability ($N \in \{3, 5, 10, 25\}$ Nodes)
+| ID | Verification Check | Actual Execution Environment | Outcome | Measured Result |
+|---|---|---|---|---|
+| **T-01** | Core CRDT, Merkle, Ed25519 & fuzz/security suite | Local Python (`pytest`) | **PASS** | 28 passed in 4.05 s (4,165.8 ms harness) |
+| **T-03** | XSalsa20-Poly1305 AEAD payload encryption | `test_gap_closures.py` | **PASS** | Ciphertext hides plaintext; wrong/missing key rejected |
+| **T-04** | Live server subprocess conflict & resolution E2E | Local HTTP/JSON server | **PASS** | 1 passed in 1.04 s (`15` vs. `60` flagged, resolved to `30`) |
+| **T-05** | Two-agent loopback UDP pair-programming demo | Live `127.0.0.1` UDP sockets | **PASS** | Converged in **258.4 ms** (~25.5 KB), 0 lost writes |
+| **T-06-docker** | Two-container bridge multicast auto-discovery | 2 Linux Docker edge containers | **PASS** | Auto-discovered & converged in **1,352.9 ms** |
+| **T-08** | Slim edge image under strict **128 MB RAM cap** | Linux Docker (`Dockerfile.edge`) | **PASS** | **118.42 KB** core code; **217.07 MB** image; **38.79 MB** peak RSS |
+| **T-09** | Real Linux **`tc netem` 10% / 20% / 30% loss** vs. cloud | Docker `NET_ADMIN` + Railway | **PASS** | Converged at all 3 loss tiers in **6,414.3 ms**; live Railway RTT **549.7 ms** |
 
-We seed $N \in \{3, 5, 10, 25\}$ TinCan nodes with 200 identical baseline keys (~32 KB serialized state). After a simulated partition, 9 keys diverge: 8 entity field updates via `LWWMap` plus 1 concurrent `MVRegister` decision (`"merkle-gossip"` vs. `"eager-push"`). Nodes then run $\lceil \log_2 N \rceil + 1$ gossip rounds over a modeled 20 ms link until all $N$ nodes reach identical Merkle roots. Table 3 reports exact values from `exp1_scalability.csv`, and Figure 4 plots per-sync bandwidth.
+*Table 3: Real, directly executed local and containerized verification checks on the TinCan software (`docs/paper/results/harness_report.json`).*
 
-| Protocol | Nodes ($N$) | Rounds | Modeled Conv. Time (ms) | Bytes / Sync | Total Mesh Bytes | Conflicts Detected | Lost Writes |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| **TinCan Merkle-CRDT** | **3** | 3 | 120.00 | **5,289** | 47,607 | **1** | **0** |
-| Naive Full-State Gossip | 3 | 3 | 1,666.32 | 64,430 | 579,870 | 0 | 1 |
-| Central-Server Sync | 3 | 2 | 134.78 | 32,215 | 193,290 | 0 | 1 |
-| **TinCan Merkle-CRDT** | **5** | 4 | 160.00 | **4,868** | 97,371 | **1** | **0** |
-| Naive Full-State Gossip | 5 | 4 | 2,221.76 | 64,430 | 1,288,600 | 0 | 1 |
-| Central-Server Sync | 5 | 2 | 142.55 | 32,215 | 322,150 | 0 | 1 |
-| **TinCan Merkle-CRDT** | **10** | 5 | 200.00 | **4,442** | 222,120 | **1** | **0** |
-| Naive Full-State Gossip | 10 | 5 | 2,777.20 | 64,430 | 3,221,500 | 0 | 1 |
-| Central-Server Sync | 10 | 2 | 165.55 | 32,215 | 644,300 | 0 | 1 |
-| **TinCan Merkle-CRDT** | **25** | 6 | 240.00 | **3,589** | 538,453 | **1** | **0** |
-| Naive Full-State Gossip | 25 | 6 | 3,332.64 | 64,430 | 9,664,500 | 0 | 1 |
-| Central-Server Sync | 25 | 2 | 232.95 | 32,215 | 1,610,750 | 0 | 1 |
+**Live Loopback UDP Pair-Programming Walkthrough (`T-05`):** In `scripts/demo_pair_programming_mesh.py`, two `FederatedAgentKnowledgeGraph` agents (`agent-mac-backend` and `agent-pi-tests`) communicate over real loopback UDP sockets (`127.0.0.1`) with mutually pinned `TrustStore` keys. Both start at identical Merkle roots, disconnect, independently edit disjoint attributes (`patch_status` vs. `test_status`), add new files and edges, and propose conflicting `jwt_ttl_minutes` values (`15` vs. `60`). Upon reconnect, compacted signed deltas flush over UDP: all disjoint edits and edges survive, `list_conflicts()` explicitly flags `[15, 60]`, and resolving to `30` restores identical Merkle roots in **258.4 ms** with zero lost writes.
 
-*Table 3: Experiment 1 scalability results across $N \in \{3, 5, 10, 25\}$ (200 keys, 9 divergent, modeled 20 ms link latency, seed 42).*
+**Containerized Footprint and Chaos Checks (`T-06-docker`, `T-08`, `T-09`):** Building `Dockerfile.edge` confirmed that TinCan's 8-module core operates comfortably inside a hard 128 MB RAM limit (**38.79 MB** peak RSS), auto-discovers peers across separate container network namespaces via UDP multicast without a central broker, and still converges when the Linux kernel drops 10%, 20%, and 30% of UDP packets via `tc netem`—while a direct ping to a live cloud relay on Railway measured **549.7 ms** RTT.
 
-![Sync Bandwidth per Peer Exchange vs. Mesh Size](results/fig_bytes_vs_nodes.svg)  
-*Figure 4: Synchronization bandwidth per peer exchange (KB) versus mesh size $N \in \{3, 5, 10, 25\}$.*
+### 4.2 Proposed Experiments to Run with TinCan
 
-**Discussion:** At $N = 25$, TinCan cuts average per-sync bandwidth by **94.43%** compared to naive full-state gossip (3,589 B vs. 64,430 B) and by **88.86%** compared to central-server sync (32,215 B). Across the entire mesh, total traffic drops by **$17.95\times$** versus naive gossip (538,453 B vs. 9,664,500 B). An interesting practical effect appears as $N$ grows: TinCan's average bytes per sync actually *fall* from 5,289 B ($N=3$) down to 3,589 B ($N=25$). This happens because in later gossip rounds, most peers have already converged and immediately short-circuit at the 64-byte Merkle root comparison. Modeled convergence time at $N = 25$ is 240.00 ms—$13.89\times$ faster than naive gossip (3,332.64 ms) and nearly identical to central-server sync (232.95 ms), while avoiding any central hub or silent write loss.
+While Section 4.1 confirms that TinCan's software stack works locally and inside Docker containers, full multi-machine empirical benchmarking remains to be executed on real hardware. Below we define **five proposed experiments** that researchers or operators can run using the TinCan software and its included scripts (`docs/paper/TESTING_RUNBOOK.md`, `scripts/demo_p2p_two_machines.py`, `scripts/eval_mesh_benchmarks.py`, and `scripts/harness_docker_chaos.py`).
 
-### 4.3 Experiment 2: Packet Loss Resilience (0%–30% Loss at 25 ms RTT)
+#### Proposed Experiment 1: Multi-Device Mesh Scalability ($N \in \{3, 5, 10, 25\}$ Real Nodes)
+- **Objective:** Measure how sync bandwidth and wall-clock convergence time scale as the number of collaborating edge machines grows from 3 to 25.
+- **Suggested Setup:** Deploy TinCan across $N \in \{3, 5, 10, 25\}$ physical laptops, Raspberry Pi boards, or isolated VMs on a shared LAN. Seed every node with an identical 200-key knowledge graph (~32 KB), partition the network, apply concurrent edits to a small subset of keys (e.g., 8 entity field updates and 1 conflicting decision), reconnect, and compare TinCan's `PrefixMerkleTree` sync against naive full-state gossip and a centralized relay server. *(Note: `scripts/eval_mesh_benchmarks.py` includes a local single-machine dry-run harness to prototype this workload before running it on physical nodes.)*
+- **Metrics to Collect:** Average bytes per peer sync, total mesh traffic, wall-clock convergence time (ms), conflicts surfaced, and lost writes.
+- **Expected Outcome:** Because already-synced peers short-circuit at the 64-byte Merkle root comparison, TinCan should cut per-sync bandwidth by roughly an order of magnitude compared to full-state gossip while preserving zero lost writes.
 
-Edge wireless networks frequently drop packets. Experiment 2 sweeps simulated packet loss across $\{0\%, 5\%, 10\%, 20\%, 30\%\}$ at 25 ms RTT for $N = 10$ nodes (150 baseline keys, 10 concurrent writes). Table 4 summarizes `exp2_packet_loss.csv`, and Figure 5 plots modeled convergence time.
+#### Proposed Experiment 2: Controlled Packet-Loss & Shaky Wi-Fi Sweep (0%–30% Loss)
+- **Objective:** Quantify how TinCan handles real wireless congestion and packet drops compared to full-state gossip and cloud-relay sync.
+- **Suggested Setup:** Extend the verified two-container `tc netem` check (`T-09`) to a 10-node physical or multi-VM Linux testbed. Sweep kernel-enforced UDP packet loss across $\{0\%, 5\%, 10\%, 20\%, 30\%\}$ at 25 ms RTT while nodes synchronize concurrent agent memory updates.
+- **Metrics to Collect:** Rounds to 100% Merkle parity, wall-clock convergence time, total retransmitted bytes, and SAR chunk reassembly success rate.
+- **Expected Outcome:** Because Merkle probes and compacted deltas are small and idempotent, TinCan should degrade gracefully under 20%–30% loss instead of suffering multi-packet snapshot retransmission storms.
 
-| Loss (%) | TinCan Rounds | TinCan Time (ms) | TinCan Bytes | Naive Rounds | Naive Time (ms) | Naive Bytes | Central Rounds | Central Time (ms) | Central Bytes |
-|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| **0%** | 3 | **150.0** | **216,617** | 3 | 187.5 | 708,330 | 2 | 150.00 | 472,220 |
-| **5%** | 3 | **150.0** | **214,352** | 5 | 312.5 | 1,180,550 | 3 | 312.19 | 495,831 |
-| **10%** | 3 | **150.0** | **222,641** | 6 | 375.0 | 1,416,660 | 4 | 570.00 | 519,442 |
-| **20%** | 4 | **200.0** | **226,277** | 16 | 1,000.0 | 3,777,760 | 7 | 1,732.50 | 566,664 |
-| **30%** | 5 | **250.0** | **229,774** | 34 | 2,125.0 | 8,027,740 | 11 | 4,290.00 | 613,886 |
+#### Proposed Experiment 3: Extended Network Partitions, Conflict Preservation & Delta Compaction
+- **Objective:** Evaluate data durability and recovery bandwidth when edge teams work offline for extended periods (minutes to hours) before reconnecting.
+- **Suggested Setup:** Split a 5-device TinCan team into two disconnected groups for increasing durations (e.g., 2, 5, 10, and 25+ repeated offline mutations per side on overlapping files and shared decisions). Run trials both with and without `compact_key_deltas()` enabled, and compare against whole-record LWW baselines.
+- **Metrics to Collect:** Silently lost writes, percentage of concurrent conflicts surfaced via `MVRegister`, recovery bytes transferred on reconnect, and `ORSet` tombstone memory footprint before/after `gc_tombstones()`.
+- **Expected Outcome:** TinCan should achieve zero silent write loss and 100% conflict visibility across all partition lengths, while per-key compaction should dramatically reduce recovery traffic when the same files are edited repeatedly offline.
 
-*Table 4: Experiment 2 simulated packet-loss sweep ($N=10$, 150 keys, 25 ms RTT, seed 42; 100% convergence across all runs).*
+#### Proposed Experiment 4: Physical Two-Machine Wi-Fi LAN (`T-06`) and Cross-NAT Internet Peering (`T-07`)
+- **Objective:** Validate zero-configuration local discovery and relay-free internet hole-punching on real consumer and campus networks.
+- **Suggested Setup:** Run `scripts/demo_p2p_two_machines.py` on two physically separate laptops—first on the same Wi-Fi network (`T-06`, testing mDNS and UDP multicast discovery), and second with one laptop on Wi-Fi and the other on a cellular phone hotspot (`T-07`, testing RFC 5389 STUN external-endpoint discovery and UDP `PACKET_TYPE_PUNCH` hole-punching).
+- **Metrics to Collect:** Discovery latency (s), STUN punch success rate across cone vs. symmetric CGNAT routers, direct P2P RTT vs. cloud-relay RTT, and post-sync Merkle root parity.
+- **Expected Outcome:** Same-LAN peers should auto-discover and converge without manual IP entry, and cone-NAT internet peers should establish direct encrypted UDP links without routing payloads through a cloud relay.
 
-![Mesh Convergence Time vs. Packet Loss Rate](results/fig_convergence_vs_loss.svg)  
-*Figure 5: Modeled mesh convergence time (ms) across 0%–30% packet loss at 25 ms RTT ($N=10$).*
+#### Proposed Experiment 5: Physical ARM Edge Telemetry & Off-Grid Reticulum LoRa Trials (`T-10`)
+- **Objective:** Measure real hardware resource consumption on low-power single-board computers and validate completely air-gapped radio synchronization.
+- **Suggested Setup:** Deploy `Dockerfile.edge` onto physical Raspberry Pi boards (e.g., Pi 4 / Pi Zero 2 W) under continuous agent workloads, and pair two nodes with physical LoRa RNode radios using `ReticulumTransportChannel` with zero Wi-Fi or cellular connectivity.
+- **Metrics to Collect:** ARM CPU utilization, peak RSS, board temperature, battery draw (mW), and airtime/convergence latency over constrained LoRa frames (222–464 B MTU).
+- **Expected Outcome:** TinCan's 118.42 KB core should run sustainably on battery-powered ARM hardware and synchronize critical agent decisions even in disaster or off-grid environments.
 
-**Discussion:** Under 0%–10% simulated loss, TinCan still converges in 3 rounds (150.0 ms), rising modestly to 4 rounds (200.0 ms) at 20% loss and 5 rounds (250.0 ms) at 30% loss, with total bytes increasing by only 6.07% (216,617 B to 229,774 B). Because TinCan's Merkle probes and selective deltas are small and idempotent, dropping a round costs only a 64-byte probe and recovers on the next gossip pass. In contrast, naive full-state gossip must deliver large multi-packet snapshots intact; at 30% loss, its modeled convergence stretches to 34 rounds (2,125.0 ms, $8.50\times$ slower) and 8,027,740 bytes ($34.94\times$ more traffic), while central-server sync escalates to 4,290.0 ms ($17.16\times$ slower) under WAN retransmission backoff.
+| Proposed Experiment | Hardware / Testbed Required | Primary Tool / Script | Key Metrics to Measure |
+|---|---|---|---|
+| **Exp 1: Mesh Scalability** | 3–25 laptops, Pis, or LAN VMs | `eval_mesh_benchmarks.py` + `local_p2p_mesh.py` | Bytes/sync, total bytes, convergence ms, lost writes |
+| **Exp 2: Packet-Loss Sweep** | Multi-node Linux / Wi-Fi + `tc netem` | `harness_docker_chaos.py` | Convergence ms & retransmissions at 0%–30% loss |
+| **Exp 3: Long Partitions** | 5+ devices with offline disconnect | `agent_kg_crdt.py` + `compact_key_deltas()` | Lost writes, conflicts surfaced, compacted recovery bytes |
+| **Exp 4: Real LAN & Cross-NAT** | 2 physical laptops (Wi-Fi + hotspot) | `demo_p2p_two_machines.py` (`T-06`, `T-07`) | Discovery time, STUN punch rate, direct vs. relay RTT |
+| **Exp 5: ARM & Off-Grid LoRa** | Raspberry Pi + 2 LoRa RNode radios | `Dockerfile.edge` + `ReticulumTransportChannel` (`T-10`) | Watts, thermal load, RSS, LoRa airtime convergence |
 
-### 4.4 Experiment 3: Network Partitions and Conflict Preservation
-
-Experiment 3 splits $N = 5$ real `FederatedAgentKnowledgeGraph` agents into Group A (agents 0–1) and Group B (agents 2–4) across $\{2, 5, 10, 25\}$ concurrent operations per side (representing 30 s, 75 s, 150 s, and 375 s partitions). In every step, both sides edit *different* fields on the shared `file:core.py` entity, add different graph relations, and propose competing choices on a shared decision `policy_i`. Table 5 and Figure 6 report exact numbers from `exp3_partition_conflicts.csv`.
-
-| Ops / Side (Modeled Duration) | Protocol | Conflicts Detected | Lost Writes | Recovery Bytes | Local Sync During Partition |
-|---|---|---:|---:|---:|:---:|
-| **2 ops (30 s)** | **TinCan Merkle-CRDT** | **2** | **0** | 58,534 | **Yes** |
-| 2 ops (30 s) | Naive / Central Baselines | 0 / 0 | 4 / 4 | 4,376 / 4,376 | Yes / No |
-| **5 ops (75 s)** | **TinCan Merkle-CRDT** | **5** | **0** | 152,759 | **Yes** |
-| 5 ops (75 s) | Naive / Central Baselines | 0 / 0 | 10 / 10 | 8,744 / 8,744 | Yes / No |
-| **10 ops (150 s)** | **TinCan Merkle-CRDT** | **10** | **0** | 354,475 | **Yes** |
-| 10 ops (150 s) | Naive / Central Baselines | 0 / 0 | 20 / 20 | 16,024 / 16,024 | Yes / No |
-| **25 ops (375 s)** | **TinCan Merkle-CRDT** | **25** | **0** | 1,292,891 | **Yes** |
-| 25 ops (375 s) | Naive / Central Baselines | 0 / 0 | 50 / 50 | 38,944 / 38,944 | Yes / No |
-
-*Table 5: Experiment 3 network partition recovery ($N=5$ agents across 2–25 concurrent operations per side).*
-
-![Silently Lost Writes During Network Partition](results/fig_lost_writes_vs_partition.svg)  
-*Figure 6: Silently lost writes during network partitions versus concurrent writes per partitioned side ($N=5$).*
-
-**Discussion:** Across all four partition lengths, TinCan incurs **0 lost writes** and detects all **42 concurrent decision conflicts** ($2 + 5 + 10 + 25$), while both LWW baselines silently drop **84 writes** ($4 + 10 + 20 + 50$) with zero conflict visibility, and the central-server baseline cannot sync local peers at all while the WAN is down.
-
-Experiment 3 also reveals an important engineering tradeoff that we report openly: when the *same* entity (`file:core.py`) is mutated 25 times in a row while offline, TinCan currently sends **1,292,891 recovery bytes** compared to 38,944 B for a single overwritten snapshot. Why? Because `_deltas_by_key` currently replays every individual signed delta in the history of `file:core.py` instead of compacting 25 sequential updates to the same key into one signed state-delta before sending. Adding causal per-key delta compaction is therefore our top optimization for future work.
-
-### 4.5 Live Loopback UDP Pair-Programming Case Study
-
-To verify the full end-to-end stack over real operating-system sockets, we executed `scripts/demo_pair_programming_mesh.py`, which runs two `FederatedAgentKnowledgeGraph` agents (`agent-mac-backend` and `agent-pi-tests`) over live loopback UDP sockets (`127.0.0.1`) with mutually pinned Ed25519 `TrustStore` instances:
-
-1. Both agents begin at identical Merkle roots sharing `task:auth-refresh` and `file:auth.py`.
-2. Both agents call `disconnect()`, simulating a network outage.
-3. While offline, `agent-mac-backend` updates `file:auth.py` with `patch_status = "refresh_lock_added"`, creates `file:token_store.py`, adds edge `file:auth.py --calls--> file:token_store.py`, and proposes `jwt_ttl_minutes = 15`. Concurrently, `agent-pi-tests` updates `file:auth.py` with `test_status = "regression_test_added"`, creates `file:test_auth.py`, adds edge `file:test_auth.py --verifies--> file:auth.py`, and proposes `jwt_ttl_minutes = 60`.
-4. When both agents reconnect, queued signed deltas flush over real UDP sockets and `PrefixMerkleTree` anti-entropy reconciles any remaining differences. Both disjoint attributes (`patch_status` and `test_status`) and all 3 edges survive intact, `list_conflicts()` explicitly flags `{"topic": "jwt_ttl_minutes", "values": [15, 60]}`, and a final resolution to `30` propagates over UDP to restore identical Merkle roots across both nodes in **~38.8 KB** (38,834–38,841 B depending on timestamp string length) with zero lost writes.
+*Table 4: Summary of proposed empirical experiments to run with the TinCan software.*
 
 ---
 
 ## 5. Summary and Conclusions
 
-This paper presented **TinCan**, an offline-first, cryptographically authenticated shared memory system that brings Jeremy Rifkin's vision of lateral, peer-to-peer *"distributed nervous system"* infrastructure [13] to decentralized edge AI agents. By combining conflict-preserving CRDTs (`ORSet`, `MVRegister`, and per-field HLC `LWWMap`), an incremental 16-way `PrefixMerkleTree` ($d=3$), domain-separated Ed25519 signatures with a pinned `TrustStore`, and a zero-relay UDP/SAR/STUN/multicast transport layer packaged into a 118.42 KB slim edge module set, TinCan enables agents to collaborate without cloud relays or silent write loss.
+This paper presented **TinCan**, an offline-first, cryptographically authenticated shared memory system and local-first Mesh OS bringing Jeremy Rifkin's vision of lateral *"distributed nervous system"* infrastructure [13] to edge AI agents. Combining `ORSet` (with `gc_tombstones`), `MVRegister`, per-field HLC `LWWMap`, `compact_key_deltas()`, a 16-way `PrefixMerkleTree`, Ed25519 + `TrustStore`, optional XSalsa20-Poly1305 AEAD encryption, and zero-relay UDP/SAR/STUN/multicast transport, TinCan powers a split-plane Mesh OS (Tauri 2 desktop, multi-tab TUI, unified WebRTC Talk), portable mesh skill catalog, and adversarially hardened Skill Graph Loop engine.
 
-In our reproducible hybrid evaluation (seed 42), TinCan reduced per-sync bandwidth by **94.43%** at $N = 25$ (3,589 B vs. 64,430 B for naive full-state gossip), maintained **100% convergence** under **30% simulated packet loss** (250.0 ms vs. 2,125.0 ms for naive gossip and 4,290.0 ms for central-server sync), and achieved **0 lost writes** across partitions (versus **84 lost writes** on LWW baselines) while surfacing all **42 concurrent conflicts**.
-
-### Limitations and Next Experimental Steps
-
-To keep our claims strictly grounded in what has been verified so far, we note five clear limitations and immediate next steps:
-
-1. **Physical two-machine and cross-NAT validation:** While `demo_p2p_two_machines.py` and RFC 5389 STUN hole-punching are implemented and unit-tested, live trials between two physically separate machines across real home/campus NAT routers (including symmetric carrier-grade NAT fallback) have not yet been executed.
-2. **Physical constrained hardware profiling:** Our 51.47 MB RSS and 1,055.86 ms CPU measurements were collected on macOS over loopback UDP; building `Dockerfile.edge` and repeating measurements on a physical Raspberry Pi (including battery/thermal draw) is planned next.
-3. **Live `python-zeroconf` LAN and real-network baseline tests:** Automated discovery tests currently exercised the zero-dependency UDP multicast fallback on localhost, and Experiments 1–3 modeled link latency, packet loss, and baselines in Python rather than over live `tc netem` links or a remote cloud relay.
-4. **Delta-log compaction:** Compacting repeated offline mutations to the same key into a single signed delta and garbage-collecting causally stable `ORSet` tombstones will eliminate the heavy-partition recovery-byte growth observed in Experiment 3.
-5. **Off-grid Reticulum LoRa trials and large-scale gossip:** Testing `ReticulumTransportChannel` over physical LoRa RNode radios, adding optional X25519 payload encryption for open RF channels, and integrating epidemic tree gossip (HyParView/Plumtree) for meshes above $N > 100$ nodes remain future work.
+Real local and containerized verification checks confirmed that the implemented software passes all 28 core/fuzz/security tests, converges in **258.4 ms** over live loopback UDP with zero lost writes, runs its slim 8-module container inside a **128 MB RAM cap** at **38.79 MB** peak RSS, auto-discovers peers across Docker containers via multicast, and converges under real Linux `tc netem` 10%–30% packet loss. Rather than treating single-machine simulations as physical field results, Section 4.2 defines five concrete experiments—spanning multi-device scalability, shaky Wi-Fi loss sweeps, long offline partitions, cross-NAT peering, and physical Raspberry Pi/LoRa trials—ready to be executed with TinCan in future empirical work.
 
 ---
 

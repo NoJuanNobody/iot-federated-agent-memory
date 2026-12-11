@@ -314,3 +314,26 @@ global.fetch = async (url) => {
     assert "ZERO-BURN FREE" in out["savingsA"] and "0.018000" in out["savingsA"] and "#107a47" in out["savingsACls"]
     assert "CLOUD BILLED" in out["savingsB"] and "#8a1c1c" in out["savingsBCls"]
     assert "AD-SUPPORTED CREDITS: ZERO-BURN SAVED 100% VS CLOUD" in out["proTitle"]
+
+
+def test_standalone_arena_preserved_while_workstation_tab_removed():
+    from iot_federated_agent_memory.workstation_ui import MODE_DEFS, render_workstation_window_html
+
+    assert 'id="win-arena"' in MESH_OS_HTML_UI
+    assert 'id="win-quests"' in MESH_OS_HTML_UI
+    assert 'id="arenaWinBattleBox"' in MESH_OS_HTML_UI
+    assert 'id="arenaBattleBox"' in MESH_OS_HTML_UI
+
+    ws_html = render_workstation_window_html()
+    assert [m[0] for m in MODE_DEFS] == ["atlas", "3d", "audit"]
+    for removed in (
+        "wsStage-arena",
+        "wsModeBtn-arena",
+        "wsArenaModelA",
+        "wsArenaModelB",
+        "wsArenaRunBtn",
+        "Arena Benchmark",
+    ):
+        assert removed not in ws_html
+    assert 'id="wsInlineArenaThread"' in ws_html
+    assert "Tip: tag @model @model in any prompt to run an Arena match." in ws_html

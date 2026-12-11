@@ -1295,6 +1295,13 @@ def render_talk_unified_styles() -> str:
       gap: 6px;
       flex-shrink: 0;
     }
+    #win-comms .tc-talk-composer-tip {
+      margin-top: 4px;
+      font-family: var(--tc-mono, "JetBrains Mono", monospace);
+      font-size: 10px;
+      color: var(--tc-talk-faint);
+      line-height: 1.35;
+    }
     #win-comms .tc-talk-send-btn {
       height: 32px;
       padding: 0 16px;
@@ -1343,6 +1350,194 @@ def render_talk_unified_styles() -> str:
     #win-comms .tc-talk-palette-item.is-selected {
       background: var(--tc-talk-ink);
       color: var(--tc-talk-bg);
+    }
+    #win-comms .tc-talk-palette-badge {
+      font-family: var(--tc-mono, "JetBrains Mono", monospace);
+      font-size: 9px;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 9999px;
+      border: 1px solid currentColor;
+      flex-shrink: 0;
+    }
+    #win-comms .tc-talk-mention-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      margin-bottom: 4px;
+    }
+    #win-comms .tc-talk-mention-chips.hidden { display: none !important; }
+    #win-comms .tc-talk-mention-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 9999px;
+      background: var(--tc-talk-card);
+      border: 1px solid var(--tc-talk-green);
+      color: var(--tc-talk-ink);
+      font-family: var(--tc-mono, "JetBrains Mono", monospace);
+      font-size: 10px;
+      font-weight: 600;
+    }
+    #win-comms .tc-talk-mention-chip-rm {
+      border: none;
+      background: transparent;
+      color: var(--tc-talk-ink);
+      cursor: pointer;
+      padding: 0 2px;
+      font-size: 11px;
+      line-height: 1;
+    }
+    #win-comms .tc-talk-mention-val {
+      margin-bottom: 4px;
+      padding: 6px 8px;
+      border-radius: 10px;
+      border: 1px solid var(--tc-talk-red);
+      background: rgba(220, 38, 38, 0.06);
+      color: var(--tc-talk-ink);
+      font-family: var(--tc-mono, "JetBrains Mono", monospace);
+      font-size: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    #win-comms .tc-talk-mention-val.hidden { display: none !important; }
+    #win-comms .tc-talk-mention-val.is-warning {
+      border-color: var(--tc-talk-ink);
+      background: var(--tc-talk-card);
+    }
+    #win-comms .tc-talk-bad-tok {
+      text-decoration: underline wavy var(--tc-talk-red);
+      color: var(--tc-talk-red);
+      font-weight: 700;
+    }
+    #win-comms .tc-talk-cand-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      align-items: center;
+    }
+    #win-comms .tc-talk-cand-btn {
+      padding: 2px 8px;
+      border-radius: 9999px;
+      border: 1px solid var(--tc-talk-ink);
+      background: var(--tc-talk-paper);
+      color: var(--tc-talk-ink);
+      font-family: var(--tc-mono, "JetBrains Mono", monospace);
+      font-size: 10px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    #win-comms .tc-talk-cand-btn:hover {
+      background: var(--tc-talk-green);
+      border-color: var(--tc-talk-green);
+      color: #ffffff;
+    }
+    #win-comms .tc-talk-arena-card {
+      margin: 8px 0;
+      padding: 10px;
+      border-radius: 14px;
+      border: 1px solid var(--tc-talk-ink);
+      background: var(--tc-talk-paper);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    #win-comms .tc-talk-arena-hdr {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid rgba(17, 17, 17, 0.12);
+      font-family: var(--tc-mono, "JetBrains Mono", monospace);
+      font-size: 10px;
+    }
+    #win-comms .tc-talk-arena-grid {
+      display: grid;
+      grid-template-columns: repeat(var(--tc-talk-arena-cols, 2), minmax(0, 1fr));
+      gap: 8px;
+    }
+    @media (max-width: 680px) {
+      #win-comms .tc-talk-arena-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+    #win-comms .tc-talk-arena-col {
+      background: var(--tc-talk-card);
+      border: 1px solid rgba(17, 17, 17, 0.25);
+      border-radius: 10px;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 0;
+    }
+    #win-comms .tc-talk-arena-col.is-winner {
+      border: 2px solid var(--tc-talk-green);
+      background: rgba(22, 163, 74, 0.08);
+    }
+    #win-comms .tc-talk-arena-col-hdr {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      font-family: var(--tc-mono, "JetBrains Mono", monospace);
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--tc-talk-ink);
+    }
+    #win-comms .tc-talk-arena-col-body {
+      font-size: 12px;
+      line-height: 1.45;
+      color: var(--tc-talk-ink);
+      white-space: pre-wrap;
+      word-break: break-word;
+      min-height: 44px;
+    }
+    #win-comms .tc-talk-arena-col-body.is-error {
+      color: var(--tc-talk-red);
+    }
+    #win-comms .tc-talk-arena-col-foot {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      padding-top: 6px;
+      border-top: 1px solid rgba(17, 17, 17, 0.1);
+      font-family: var(--tc-mono, "JetBrains Mono", monospace);
+      font-size: 10px;
+      color: var(--tc-talk-muted);
+    }
+    #win-comms .tc-talk-arena-refund {
+      padding: 1px 6px;
+      border-radius: 9999px;
+      border: 1px solid var(--tc-talk-red);
+      color: var(--tc-talk-red);
+      font-size: 9px;
+      font-weight: 700;
+    }
+    #win-comms .tc-talk-arena-errbar {
+      padding: 6px 8px;
+      border-radius: 8px;
+      border: 1px solid var(--tc-talk-red);
+      background: rgba(220, 38, 38, 0.08);
+      color: var(--tc-talk-red);
+      font-family: var(--tc-mono, "JetBrains Mono", monospace);
+      font-size: 10px;
+    }
+    #win-comms .tc-talk-arena-swap {
+      max-width: 145px;
+      font-family: var(--tc-mono, "JetBrains Mono", monospace);
+      font-size: 10px;
+      padding: 2px 6px;
+      border-radius: 9999px;
+      border: 1px solid rgba(17, 17, 17, 0.28);
+      background: var(--tc-talk-paper);
+      color: var(--tc-talk-ink);
     }
 
     /* Right Collapsible Huddle Thread Drawer */
@@ -1616,6 +1811,56 @@ def render_talk_unified_styles() -> str:
       background: #ffffff !important;
       color: #000000 !important;
     }
+    html[data-theme="dark"] #win-comms .tc-talk-arena-card,
+    body.tc-dark #win-comms .tc-talk-arena-card,
+    html[data-theme="dark"] #win-comms .tc-talk-mention-val,
+    body.tc-dark #win-comms .tc-talk-mention-val,
+    html[data-theme="dark"] #win-comms .tc-talk-arena-errbar,
+    body.tc-dark #win-comms .tc-talk-arena-errbar {
+      background: #151515 !important;
+      color: #f5f5f5 !important;
+      border-color: #2e2e2e !important;
+    }
+    html[data-theme="dark"] #win-comms .tc-talk-mention-chip,
+    body.tc-dark #win-comms .tc-talk-mention-chip,
+    html[data-theme="dark"] #win-comms .tc-talk-cand-btn,
+    body.tc-dark #win-comms .tc-talk-cand-btn,
+    html[data-theme="dark"] #win-comms .tc-talk-arena-col,
+    body.tc-dark #win-comms .tc-talk-arena-col,
+    html[data-theme="dark"] #win-comms .tc-talk-arena-swap,
+    body.tc-dark #win-comms .tc-talk-arena-swap {
+      background: #1a1a1a !important;
+      color: #f5f5f5 !important;
+      border-color: #2e2e2e !important;
+    }
+    html[data-theme="dark"] #win-comms .tc-talk-arena-col.is-winner,
+    body.tc-dark #win-comms .tc-talk-arena-col.is-winner {
+      border-color: #ffffff !important;
+      background: rgba(255, 255, 255, 0.08) !important;
+    }
+    html[data-theme="dark"] #win-comms .tc-talk-cand-btn:hover,
+    body.tc-dark #win-comms .tc-talk-cand-btn:hover {
+      background: #ffffff !important;
+      color: #000000 !important;
+      border-color: #ffffff !important;
+    }
+    html[data-theme="dark"] #win-comms .tc-talk-mention-chip-rm,
+    body.tc-dark #win-comms .tc-talk-mention-chip-rm,
+    html[data-theme="dark"] #win-comms .tc-talk-arena-col-hdr,
+    body.tc-dark #win-comms .tc-talk-arena-col-hdr,
+    html[data-theme="dark"] #win-comms .tc-talk-arena-col-body,
+    body.tc-dark #win-comms .tc-talk-arena-col-body {
+      color: #f5f5f5 !important;
+    }
+    html[data-theme="dark"] #win-comms .tc-talk-bad-tok,
+    body.tc-dark #win-comms .tc-talk-bad-tok {
+      color: #f5f5f5 !important;
+      text-decoration-color: #ffffff !important;
+    }
+    html[data-theme="dark"] #win-comms .tc-talk-composer-tip,
+    body.tc-dark #win-comms .tc-talk-composer-tip {
+      color: #a3a3a3 !important;
+    }
     """
 
 
@@ -1850,14 +2095,17 @@ def render_talk_unified_html() -> str:
               <span id="talkReplyText" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></span>
               <button type="button" onclick="clearTalkReply()" class="tc-talk-icon-circle">&#x2715;</button>
             </div>
+            <div id="talkMentionChips" class="tc-talk-mention-chips hidden" aria-label="Bound model chips"></div>
+            <div id="talkMentionValidation" class="tc-talk-mention-val hidden" aria-live="polite"></div>
             <div class="tc-talk-composer-row">
-              <textarea id="chatInput" rows="1" placeholder="Message #main · type / for commands, @ to mention..." oninput="onTalkComposerInput(this)" onkeydown="onTalkComposerKeydown(event)"></textarea>
+              <textarea id="chatInput" rows="1" aria-autocomplete="list" aria-expanded="false" aria-controls="talkMentionPalette" placeholder="Message #main · type / for commands, @ to mention..." oninput="onTalkComposerInput(this)" onkeydown="onTalkComposerKeydown(event)"></textarea>
               <div class="tc-talk-composer-actions">
                 <button type="button" onclick="toggleTalkSlashPalette()" class="tc-talk-pill-btn tc-talk-pill-btn--sm" title="Slash commands">/cmd</button>
                 <button type="button" id="talkTtsToggleBtn" onclick="toggleTalkTts()" class="tc-talk-pill-btn tc-talk-pill-btn--sm" title="Speak outgoing messages via TTS">TTS</button>
-                <button type="button" onclick="sendChatMessage()" class="tc-talk-send-btn"><span>Send</span><span>&#x21B5;</span></button>
+                <button type="button" id="talkSendBtn" onclick="sendChatMessage()" class="tc-talk-send-btn"><span>Send</span><span>&#x21B5;</span></button>
               </div>
             </div>
+            <div id="talkComposerTip" class="tc-talk-composer-tip">Tip: tag @model @model in any prompt to run an Arena match.</div>
           </div>
         </section>
 
@@ -1922,6 +2170,20 @@ def render_talk_unified_script() -> str:
     let talkMentionIdx = 0;
     let talkSlashMatches = [];
     let talkMentionMatches = [];
+    let talkArenaModels = [];
+    let talkMentionBindings = Object.create(null);
+    const talkArenaCardsById = new Map();
+    const TALK_ARENA_SIDES = ['A', 'B', 'C', 'D'];
+    const TALK_FALLBACK_MODELS = [
+      { id: 'gemini-brain', name: 'Gemini 2.5 Flash (Configured)', model: 'google/gemini-2.5-flash', kind: 'configured' },
+      { id: 'claude-brain', name: 'Claude 3.7 Sonnet (Configured)', model: 'anthropic/claude-3.7-sonnet', kind: 'configured' },
+      { id: 'openai-brain', name: 'GPT-4o (Configured)', model: 'openai/gpt-4o', kind: 'configured' },
+      { id: 'anthropic/claude-3.7-sonnet', name: 'Anthropic Claude 3.7 Sonnet', gateway: 'openrouter' },
+      { id: 'openai/gpt-4o', name: 'OpenAI GPT-4o', gateway: 'openrouter' },
+      { id: 'deepseek/deepseek-r1', name: 'DeepSeek R1', gateway: 'openrouter' },
+      { id: 'nanogpt/pqhaz/DeepSeek-V4.1-Flash-1017-heretic', name: 'DeepSeek V4.1 Flash Heretic', gateway: 'heretic', uncensored: true },
+      { id: 'nanogpt/TEE/deepseek-v4.1-flash', name: 'DeepSeek V4.1 Flash TEE', gateway: 'tee', tee: true },
+    ];
 
     const talkAudioState = {
       ctx: null,
@@ -1936,6 +2198,8 @@ def render_talk_unified_script() -> str:
       { cmd: '/say', desc: 'Send & speak message via TTS' },
       { cmd: '/ask', desc: 'Query Gemini Brain directly into chat' },
       { cmd: '/hand', desc: 'Raise hand for Mentor review' },
+      { cmd: '/skill', desc: 'Inspect or run a SKILL.md bundle (/skill <name> [prompt])' },
+      { cmd: '/loop', desc: 'Plan or run Skill Graph Loop (/loop plan|run <graph_id> --budget N --hitl #ch)' },
     ];
 
     function _talkEsc(str) {
@@ -2006,13 +2270,50 @@ def render_talk_unified_script() -> str:
       } else if (act === 'slash-cmd') {
         applyTalkSlashCmd(_talkDataAttr(el, 'data-slash-cmd'));
       } else if (act === 'mention') {
-        applyTalkMention(_talkDataAttr(el, 'data-handle'));
+        applyTalkMention(_talkDataAttr(el, 'data-handle'), _talkDataAttr(el, 'data-model-id'));
+      } else if (act === 'rm-chip') {
+        _talkRemoveMentionChip(_talkDataAttr(el, 'data-short-low'));
+      } else if (act === 'pick-cand') {
+        _talkReplaceMentionToken(_talkDataAttr(el, 'data-raw-handle'), _talkDataAttr(el, 'data-model-id'), _talkDataAttr(el, 'data-short-name'));
+      } else if (act === 'arena-blind') {
+        const card = talkArenaCardsById.get(_talkDataAttr(el, 'data-card-id'));
+        if (card) { card.blind = !card.blind; _renderActiveChatStream(); }
+      } else if (act === 'arena-rerun') {
+        const card = talkArenaCardsById.get(_talkDataAttr(el, 'data-card-id'));
+        if (card && !card.running) {
+          _talkRunInlineArena(card.models, card.prompt, card.targetKey, card.overflow || [], card.cardId);
+        }
+      } else if (act === 'arena-vote') {
+        _talkVoteArenaCard(_talkDataAttr(el, 'data-card-id'), _talkDataAttr(el, 'data-side'));
+      } else if (act === 'arena-swap') {
+        const card = talkArenaCardsById.get(_talkDataAttr(el, 'data-card-id'));
+        const idx = Number(_talkDataAttr(el, 'data-side-idx'));
+        const nextId = el && el.value ? String(el.value) : '';
+        if (card && nextId && Number.isFinite(idx) && !card.running) {
+          if (card.models.some((m, i) => i !== idx && m.id === nextId)) {
+            _renderActiveChatStream();
+            return false;
+          }
+          const chosen = _talkGetArenaModels().find((m) => m.id === nextId);
+          if (chosen) {
+            const nextModels = card.models.slice();
+            nextModels[idx] = chosen;
+            _talkRunInlineArena(nextModels, card.prompt, card.targetKey, card.overflow || [], card.cardId);
+          }
+        }
       } else if (act === 'hitl') {
         const seqRaw = _talkDataAttr(el, 'data-hitl-seq');
         const idRaw = _talkDataAttr(el, 'data-hitl-id');
         const hitlAct = _talkDataAttr(el, 'data-hitl-action');
         const target = (seqRaw !== '' && Number.isFinite(Number(seqRaw))) ? Number(seqRaw) : idRaw;
         actOnTalkHitl(target, hitlAct);
+      } else if (act === 'sgl-hitl') {
+        const runId = _talkDataAttr(el, 'data-sgl-run-id');
+        const decision = _talkDataAttr(el, 'data-sgl-decision') || 'approve';
+        const seqRaw = _talkDataAttr(el, 'data-hitl-seq');
+        const idRaw = _talkDataAttr(el, 'data-hitl-id');
+        const target = (seqRaw !== '' && Number.isFinite(Number(seqRaw))) ? Number(seqRaw) : idRaw;
+        actOnTalkSglHitl(runId, decision, target);
       }
       return false;
     }
@@ -2147,6 +2448,24 @@ def render_talk_unified_script() -> str:
       return `<div class="tc-talk-reactions-row">${pills.join('')}</div>`;
     }
 
+    function _talkIsSglHitlAction(a) {
+      if (!a) return false;
+      if (a.action_type === 'sgl_hitl') return true;
+      if (String(a.sender || '').startsWith('sgl:')) return true;
+      if (String(a.sender_alias || '').startsWith('sgl:')) return true;
+      return /^SGL\s+HITL\s+\[/i.test(String(a.command || ''));
+    }
+
+    function _talkExtractSglRunId(a) {
+      if (!a) return '';
+      if (a.sgl_run_id) return String(a.sgl_run_id).trim();
+      const alias = String(a.sender_alias || '').trim();
+      if (alias.startsWith('sgl:')) return alias.slice(4).trim();
+      const cmdMatch = String(a.command || '').match(/^SGL\s+HITL\s+\[([^\]]+)\]/i);
+      if (cmdMatch && cmdMatch[1]) return cmdMatch[1].trim();
+      return '';
+    }
+
     function _talkHitlCardsHtml() {
       const pending = (talkHitlActions || []).filter((a) => !a.status || a.status === 'pending_approval');
       if (!pending.length) return '';
@@ -2159,6 +2478,24 @@ def render_talk_unified_script() -> str:
         const hitlId = a.id != null ? String(a.id) : String(seq);
         const seqAttr = _talkEsc(String(seq));
         const idAttr = _talkEsc(hitlId);
+        if (_talkIsSglHitlAction(a)) {
+          const runId = _talkExtractSglRunId(a);
+          if (runId) {
+            const runIdAttr = _talkEsc(runId);
+            return `
+              <div class="tc-talk-hitl-card" data-hitl-seq="${seqAttr}" data-hitl-id="${idAttr}" data-sgl-run-id="${runIdAttr}">
+                <div style="display:flex;align-items:center;gap:10px;min-width:0;flex:1;">
+                  <span class="tc-talk-hitl-badge">HITL GATE</span>
+                  <span style="font-size:12px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${who} &mdash; ${cmd}</span>
+                </div>
+                <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+                  <button type="button" data-talk-action="sgl-hitl" data-sgl-decision="approve" data-sgl-run-id="${runIdAttr}" data-hitl-seq="${seqAttr}" data-hitl-id="${idAttr}" onclick="return _talkElAction(this, event);" class="tc-talk-pill-btn tc-talk-pill-btn--sm tc-talk-pill-btn--ink">Approve &amp; Resume</button>
+                  <button type="button" data-talk-action="sgl-hitl" data-sgl-decision="abort" data-sgl-run-id="${runIdAttr}" data-hitl-seq="${seqAttr}" data-hitl-id="${idAttr}" onclick="return _talkElAction(this, event);" class="tc-talk-pill-btn tc-talk-pill-btn--sm">Abort</button>
+                </div>
+              </div>
+            `;
+          }
+        }
         return `
           <div class="tc-talk-hitl-card" data-hitl-seq="${seqAttr}" data-hitl-id="${idAttr}">
             <div style="display:flex;align-items:center;gap:10px;min-width:0;flex:1;">
@@ -2204,6 +2541,12 @@ def render_talk_unified_script() -> str:
       let prevTs = 0;
 
       for (const m of rows) {
+        if (m && m.kind === 'arena_card') {
+          const card = talkArenaCardsById.get(m.cardId);
+          if (card) parts.push(_talkRenderInlineArenaCardHtml(card));
+          prevSender = null;
+          continue;
+        }
         const ts = _talkNormalizeTs(m.timestamp);
         if (firstUnreadId && m.msg_id === firstUnreadId) {
           parts.push('<div class="tc-talk-date-divider tc-talk-date-divider--unread">TODAY &middot; NEW MESSAGES</div>');
@@ -2659,6 +3002,581 @@ def render_talk_unified_script() -> str:
       }
     }
 
+    function _talkShortModelName(modelOrId) {
+      if (typeof window !== 'undefined' && window.TinCanMentions && typeof window.TinCanMentions.shortModelName === 'function') {
+        return window.TinCanMentions.shortModelName(modelOrId);
+      }
+      const raw = (modelOrId && typeof modelOrId === 'object') ? (modelOrId.id || modelOrId.model || '') : (modelOrId || '');
+      const clean = String(raw).trim().replace(/^@+/, '').replace(/\/+$/, '');
+      const idx = clean.lastIndexOf('/');
+      return idx >= 0 ? clean.slice(idx + 1) : clean;
+    }
+
+    function _talkModelGatewayBadge(m) {
+      if (!m || typeof m !== 'object') return 'POOLED';
+      const mid = String(m.id || m.model || '').toLowerCase();
+      const gw = String(m.gateway || '').toLowerCase();
+      if (m.tee === true || gw === 'tee' || mid.indexOf('/tee/') !== -1) return 'ATTESTED';
+      if (m.uncensored === true || gw === 'heretic' || mid.indexOf('heretic') !== -1) return 'UNCENSORED';
+      if (m.kind === 'configured' || gw === 'configured') return 'CONFIGURED';
+      return 'POOLED';
+    }
+
+    function _talkGetArenaModels() {
+      const shared = (typeof window !== 'undefined' && Array.isArray(window.TinCanArenaModels)) ? window.TinCanArenaModels : [];
+      if (typeof window !== 'undefined' && window.TinCanMentions && typeof window.TinCanMentions.mergeArenaModels === 'function') {
+        return window.TinCanMentions.mergeArenaModels(talkArenaModels, shared, TALK_FALLBACK_MODELS);
+      }
+      const out = [];
+      const seen = Object.create(null);
+      [talkArenaModels, shared, TALK_FALLBACK_MODELS].forEach((arr) => {
+        (arr || []).forEach((m) => {
+          if (m && m.id && !seen[String(m.id).toLowerCase()]) {
+            seen[String(m.id).toLowerCase()] = true;
+            out.push(m);
+          }
+        });
+      });
+      return out;
+    }
+
+    async function _talkHydrateArenaModels() {
+      if (typeof fetch !== 'function') return _talkGetArenaModels();
+      try {
+        const res = await fetch('/api/mesh/arena/models');
+        if (res && res.ok) {
+          const data = await res.json();
+          const list = Array.isArray(data && data.models) ? data.models : [];
+          if (list.length) {
+            talkArenaModels = list;
+            const merged = _talkGetArenaModels();
+            if (typeof window !== 'undefined') window.TinCanArenaModels = merged;
+            return merged;
+          }
+        }
+      } catch (e) {}
+      return _talkGetArenaModels();
+    }
+
+    function _talkKnownPeerHandles() {
+      const out = ['skills', 'sgl', 'gemini-brain'];
+      const seen = Object.create(null);
+      out.forEach((h) => { seen[h] = true; });
+      (talkLatestRoster || []).forEach((p) => {
+        if (!p) return;
+        [p.peer_id, p.label].forEach((raw) => {
+          const clean = String(raw || '').trim().replace(/^@+/, '');
+          const low = clean.toLowerCase();
+          if (clean && !seen[low]) {
+            seen[low] = true;
+            out.push(clean);
+          }
+        });
+      });
+      return out;
+    }
+
+    function _talkMentionsApi() {
+      if (typeof window !== 'undefined' && window.TinCanMentions && typeof window.TinCanMentions.resolvePromptMentions === 'function') {
+        return window.TinCanMentions;
+      }
+      return {
+        MAX_ARENA_MODELS: 4,
+        shortModelName: _talkShortModelName,
+        parseMentions(text) {
+          const src = String(text || '');
+          const re = /(?:^|(?<=[\s(\[{"'`,;]))@([\w.\-\/:]+)/g;
+          const mentions = [];
+          const tokens = [];
+          const seen = Object.create(null);
+          let m;
+          while ((m = re.exec(src)) !== null) {
+            const raw = m[1].replace(/[.:,;!?]+$/, '');
+            if (!raw) continue;
+            tokens.push({ raw, start: m.index, end: m.index + 1 + raw.length });
+            const low = raw.toLowerCase();
+            if (!seen[low]) { seen[low] = true; mentions.push(raw); }
+          }
+          return { mentions, tokens, prompt: src.replace(re, ' ').replace(/[ \t]{2,}/g, ' ').trim() };
+        },
+        resolvePromptMentions(text, models, opts) {
+          const parsed = this.parseMentions(text);
+          const list = Array.isArray(models) ? models : [];
+          const peerSet = Object.create(null);
+          ((opts && opts.knownPeerHandles) || []).forEach((h) => {
+            peerSet[String(h || '').trim().replace(/^@+/, '').toLowerCase()] = true;
+          });
+          const bindings = (opts && opts.bindings) || {};
+          const resolved = [];
+          const overflow = [];
+          const ambiguous = [];
+          const unknown = [];
+          const peer_mentions = [];
+          const seenIds = Object.create(null);
+          let cleaned = String(text || '');
+          parsed.mentions.forEach((raw) => {
+            const low = raw.toLowerCase();
+            let chosen = null;
+            if (bindings[low]) {
+              chosen = list.find((m) => String(m.id || '').toLowerCase() === String(bindings[low]).toLowerCase()) || null;
+            }
+            if (!chosen) {
+              const exact = list.filter((m) => String(m.id || '').toLowerCase() === low || String(m.model || '').toLowerCase() === low);
+              const prefix = exact.length ? [] : list.filter((m) => _talkShortModelName(m).toLowerCase().indexOf(low) === 0);
+              const sub = (exact.length || prefix.length) ? [] : list.filter((m) => _talkShortModelName(m).toLowerCase().indexOf(low) !== -1);
+              const matches = exact.length ? exact : (prefix.length ? prefix : sub);
+              if (matches.length === 1) chosen = matches[0];
+              else if (matches.length > 1) { ambiguous.push({ raw, candidates: matches }); return; }
+            }
+            if (chosen) {
+              const cid = String(chosen.id || '').toLowerCase();
+              if (!seenIds[cid]) {
+                seenIds[cid] = true;
+                if (resolved.length < 4) resolved.push(chosen);
+                else overflow.push(chosen);
+              }
+              cleaned = cleaned.replace(new RegExp('@' + raw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'ig'), '');
+            } else if (peerSet[low]) {
+              peer_mentions.push(raw);
+            } else {
+              unknown.push({ raw });
+            }
+          });
+          return {
+            prompt: cleaned.replace(/[ \t]{2,}/g, ' ').trim(),
+            mentions: parsed.mentions,
+            resolved,
+            model_ids: resolved.map((m) => String(m.id || '')),
+            overflow,
+            ambiguous,
+            unknown,
+            peer_mentions,
+            has_unresolved: Boolean(ambiguous.length || unknown.length),
+          };
+        },
+      };
+    }
+
+    function _talkRenderMentionChips() {
+      const strip = document.getElementById('talkMentionChips');
+      if (!strip) return;
+      const keys = Object.keys(talkMentionBindings);
+      if (!keys.length) {
+        strip.classList.add('hidden');
+        strip.innerHTML = '';
+        return;
+      }
+      strip.innerHTML = keys.map((k) => {
+        const fullId = talkMentionBindings[k];
+        return `<span class="tc-talk-mention-chip" data-model-id="${_talkEsc(fullId)}"><span>@${_talkEsc(k)}</span><button type="button" class="tc-talk-mention-chip-rm" data-talk-action="rm-chip" data-short-low="${_talkEsc(k)}" onclick="return _talkElAction(this, event);" aria-label="Remove @${_talkEsc(k)}">&times;</button></span>`;
+      }).join('');
+      strip.classList.remove('hidden');
+    }
+
+    function _talkRemoveMentionChip(shortLow) {
+      if (!shortLow) return;
+      delete talkMentionBindings[shortLow];
+      const inp = document.getElementById('chatInput');
+      if (inp) {
+        const escRe = shortLow.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        inp.value = String(inp.value || '').replace(new RegExp('(^|[\\s(\\[{"\'`,;])@' + escRe + '(?=$|[\\s.,;:!?\\])}"\'])', 'gi'), '$1').replace(/[ \t]{2,}/g, ' ').replace(/^\s+/, '');
+      }
+      _talkRenderMentionChips();
+      _talkValidateMentions();
+    }
+
+    function _talkSyncMentionBindingsFromText() {
+      const inp = document.getElementById('chatInput');
+      if (!inp) return;
+      const parsed = _talkMentionsApi().parseMentions(inp.value || '');
+      const present = Object.create(null);
+      (parsed.mentions || []).forEach((m) => { present[String(m).toLowerCase()] = true; });
+      Object.keys(talkMentionBindings).forEach((k) => {
+        if (!present[k]) delete talkMentionBindings[k];
+      });
+      _talkRenderMentionChips();
+    }
+
+    function _talkReplaceMentionToken(rawHandle, modelId, shortName) {
+      const inp = document.getElementById('chatInput');
+      if (!inp || !rawHandle || !modelId) return;
+      const sn = shortName || _talkShortModelName(modelId);
+      const escRe = String(rawHandle).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      inp.value = String(inp.value || '').replace(new RegExp('(^|[\\s(\\[{"\'`,;])@' + escRe + '(?=$|[\\s.,;:!?\\])}"\'])', 'i'), '$1@' + sn);
+      talkMentionBindings[sn.toLowerCase()] = modelId;
+      _talkRenderMentionChips();
+      _talkValidateMentions();
+      if (typeof inp.focus === 'function') inp.focus();
+    }
+
+    function _talkValidateMentions() {
+      const inp = document.getElementById('chatInput');
+      const box = document.getElementById('talkMentionValidation');
+      const sendBtn = document.getElementById('talkSendBtn');
+      const raw = String((inp && inp.value) || '');
+      if (!raw || raw.trim().startsWith('/') || raw.indexOf('@') === -1) {
+        if (box) { box.classList.add('hidden'); box.innerHTML = ''; }
+        if (sendBtn) {
+          sendBtn.disabled = false;
+          if (typeof sendBtn.setAttribute === 'function') sendBtn.setAttribute('aria-disabled', 'false');
+        }
+        return null;
+      }
+      const res = _talkMentionsApi().resolvePromptMentions(raw, _talkGetArenaModels(), {
+        knownPeerHandles: _talkKnownPeerHandles(),
+        bindings: talkMentionBindings,
+      });
+      const hasAmbiguous = Boolean(res && res.ambiguous && res.ambiguous.length);
+      if (sendBtn) {
+        sendBtn.disabled = hasAmbiguous;
+        if (typeof sendBtn.setAttribute === 'function') sendBtn.setAttribute('aria-disabled', hasAmbiguous ? 'true' : 'false');
+      }
+      if (!box) return res;
+      if (!hasAmbiguous && (!res.overflow || !res.overflow.length)) {
+        box.classList.add('hidden');
+        box.innerHTML = '';
+        return res;
+      }
+      const lines = [];
+      (res.ambiguous || []).forEach((item) => {
+        const pills = (item.candidates || []).slice(0, 4).map((c) => {
+          const sn = _talkShortModelName(c);
+          return `<button type="button" class="tc-talk-cand-btn" data-talk-action="pick-cand" data-raw-handle="${_talkEsc(item.raw)}" data-model-id="${_talkEsc(c.id)}" data-short-name="${_talkEsc(sn)}" onclick="return _talkElAction(this, event);">@${_talkEsc(sn)} (${_talkEsc(c.id)})</button>`;
+        }).join('');
+        lines.push(`<div><span class="tc-talk-bad-tok">@${_talkEsc(item.raw)}</span> is ambiguous. Did you mean:</div><div class="tc-talk-cand-row">${pills}</div>`);
+      });
+      if (!hasAmbiguous && res.overflow && res.overflow.length) {
+        const ignored = res.overflow.map((m) => '@' + _talkShortModelName(m)).join(', ');
+        lines.push(`<div>Arena capped at 4 models — extra mentions ignored: ${_talkEsc(ignored)}</div>`);
+      }
+      box.className = 'tc-talk-mention-val' + (hasAmbiguous ? '' : ' is-warning');
+      box.innerHTML = lines.join('');
+      box.classList.remove('hidden');
+      return res;
+    }
+
+    function _talkComputeCardTotals(card) {
+      let totalCost = 0;
+      let totalToks = 0;
+      (card.sides || []).forEach((s) => {
+        const col = card.columns[s];
+        if (col && col.status === 'done') {
+          totalCost += Number(col.costUsd || 0);
+          totalToks += Number(col.tokens || 0);
+        }
+      });
+      return { totalCost, totalToks };
+    }
+
+    function _talkRenderInlineArenaCardHtml(card) {
+      if (!card) return '';
+      const totals = _talkComputeCardTotals(card);
+      const colsCount = card.sides.length;
+      const revealNames = !card.blind || Boolean(card.votedSide);
+      const allSettled = card.sides.every((s) => {
+        const c = card.columns[s];
+        return c && (c.status === 'done' || c.status === 'error');
+      });
+      const doneCount = card.sides.filter((s) => {
+        const c = card.columns[s];
+        return c && c.status === 'done';
+      }).length;
+      const merged = _talkGetArenaModels();
+      const errHtml = card.matchError
+        ? `<div class="tc-talk-arena-errbar">${_talkEsc(card.matchError)}</div>`
+        : '';
+      const colsHtml = card.sides.map((side, idx) => {
+        const m = card.models[idx];
+        const col = card.columns[side] || { status: 'running', text: 'Running…', tokens: 0, elapsedMs: 0, costUsd: 0 };
+        const title = revealNames ? (m.id || _talkShortModelName(m)) : `Blind: Model ${side}`;
+        const isWin = card.votedSide === side;
+        const swapOpts = revealNames ? merged.map((cand) =>
+          `<option value="${_talkEsc(cand.id)}"${cand.id === m.id ? ' selected' : ''}>${_talkEsc(_talkShortModelName(cand) + ' · ' + cand.id)}</option>`
+        ).join('') : '';
+        const swapHtml = revealNames
+          ? `<div><select class="tc-talk-arena-swap" aria-label="Swap model for side ${_talkEsc(side)}" data-talk-action="arena-swap" data-card-id="${_talkEsc(card.cardId)}" data-side-idx="${idx}" onchange="return _talkElAction(this, event);"${card.running ? ' disabled' : ''}>${swapOpts}</select></div>`
+          : '<div><select class="tc-talk-arena-swap" aria-label="Swap model hidden during Blind Mode" disabled><option value="" selected>Blind — vote to reveal</option></select></div>';
+        const badgeHtml = col.refunded
+          ? '<span class="tc-talk-arena-refund">Refunded</span>'
+          : (col.status === 'running'
+              ? `<span>Running… ${Number(col.elapsedMs || 0)} ms</span>`
+              : `<span>${_talkEsc(revealNames ? _talkModelGatewayBadge(m) : 'BLIND')}</span>`);
+        const voteDisabled = Boolean(card.votedSide) || Boolean(card.matchError) || col.status !== 'done' || !allSettled || doneCount < 2;
+        const voteLbl = isWin ? `Voted ${side} · +150 XP` : `Vote ${side} (+150 XP)`;
+        return `
+          <div class="tc-talk-arena-col${isWin ? ' is-winner' : ''}">
+            <div class="tc-talk-arena-col-hdr">
+              <span>${_talkEsc(side + ' · ' + title)}</span>
+              ${badgeHtml}
+            </div>
+            ${swapHtml}
+            <div class="tc-talk-arena-col-body${col.status === 'error' ? ' is-error' : ''}">${_talkEsc(col.text || (col.status === 'running' ? 'Dispatching…' : ''))}</div>
+            <div class="tc-talk-arena-col-foot">
+              <span>${Number(col.tokens || 0)} tok · ${Number(col.elapsedMs || 0)} ms · $${Number(col.costUsd || 0).toFixed(5)}</span>
+              <button type="button" data-talk-action="arena-vote" data-card-id="${_talkEsc(card.cardId)}" data-side="${_talkEsc(side)}" onclick="return _talkElAction(this, event);" class="tc-talk-pill-btn tc-talk-pill-btn--sm${isWin ? ' tc-talk-pill-btn--ink' : ''}"${voteDisabled ? ' disabled aria-disabled="true"' : ''}>${_talkEsc(voteLbl)}</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+      return `
+        <div class="tc-talk-arena-card" data-talk-card-id="${_talkEsc(card.cardId)}">
+          <div class="tc-talk-arena-hdr">
+            <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;">
+              <strong>${colsCount}-Way Arena</strong>
+              <span>Total: $${totals.totalCost.toFixed(5)} · ${totals.totalToks} tok</span>
+              <span style="opacity:0.75;">${_talkEsc(String(card.prompt || '').slice(0, 60))}</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;">
+              <button type="button" data-talk-action="arena-blind" data-card-id="${_talkEsc(card.cardId)}" onclick="return _talkElAction(this, event);" class="tc-talk-pill-btn tc-talk-pill-btn--sm${card.blind ? ' tc-talk-pill-btn--ink' : ''}">${card.blind ? 'Blind: ON' : 'Blind Mode'}</button>
+              <button type="button" data-talk-action="arena-rerun" data-card-id="${_talkEsc(card.cardId)}" onclick="return _talkElAction(this, event);" class="tc-talk-pill-btn tc-talk-pill-btn--sm"${card.running ? ' disabled' : ''}>Re-run</button>
+            </div>
+          </div>
+          ${errHtml}
+          <div class="tc-talk-arena-grid" style="--tc-talk-arena-cols:${colsCount};">
+            ${colsHtml}
+          </div>
+        </div>
+      `;
+    }
+
+    async function _talkPostChat(body, onChunk) {
+      const res = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      const ct = (res.headers && typeof res.headers.get === 'function') ? String(res.headers.get('content-type') || '').toLowerCase() : '';
+      if (res.ok && ct.indexOf('text/event-stream') !== -1 && res.body && typeof res.body.getReader === 'function') {
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buf = '';
+        let accText = '';
+        let lastMeta = {};
+        while (true) {
+          const step = await reader.read();
+          if (step.done) break;
+          buf += decoder.decode(step.value, { stream: true });
+          const lines = buf.split('\n');
+          buf = lines.pop() || '';
+          for (let i = 0; i < lines.length; i++) {
+            const ln = lines[i].trim();
+            if (!ln.startsWith('data:')) continue;
+            const payload = ln.slice(5).trim();
+            if (!payload || payload === '[DONE]') continue;
+            try {
+              const obj = JSON.parse(payload);
+              const delta = (obj.choices && obj.choices[0] && obj.choices[0].delta && obj.choices[0].delta.content) || obj.delta || '';
+              if (delta) { accText += delta; if (typeof onChunk === 'function') onChunk(accText); }
+              if (obj.usage || obj.billing || obj.cost_usd !== undefined) lastMeta = obj;
+            } catch (e) {}
+          }
+        }
+        const toks = (lastMeta.usage && lastMeta.usage.total_tokens) || (lastMeta.billing && (lastMeta.billing.tokens_billed || lastMeta.billing.total_tokens)) || 0;
+        const costUsd = Number((lastMeta.billing && lastMeta.billing.cost_usd != null ? lastMeta.billing.cost_usd : lastMeta.cost_usd) ?? 0);
+        return { text: accText || '(empty response)', tokens: toks, costUsd };
+      }
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const err = new Error((data && (data.error || data.message)) || ('HTTP ' + res.status));
+        err.status = res.status;
+        err.data = data;
+        throw err;
+      }
+      const text = (data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) ||
+        data.content || data.reply || data.response || data.text || '(empty response)';
+      const toks = (data.usage && data.usage.total_tokens) || (data.billing && (data.billing.tokens_billed || data.billing.total_tokens)) || 0;
+      const costUsd = Number((data.billing && data.billing.cost_usd != null ? data.billing.cost_usd : data.cost_usd) ?? 0);
+      return { text, tokens: toks, costUsd };
+    }
+
+    async function _talkRunInlineArena(models, cleanedPrompt, targetKey, overflow, replaceCardId) {
+      const modelList = (models || []).slice(0, 4);
+      if (modelList.length < 2) return;
+      const sides = TALK_ARENA_SIDES.slice(0, modelList.length);
+      const prompt = String(cleanedPrompt || '').trim() || 'Evaluate architectural trade-offs.';
+      let card = replaceCardId ? talkArenaCardsById.get(replaceCardId) : null;
+      if (!card) {
+        const cardId = 'talk-arena-' + _talkUuid();
+        card = {
+          cardId,
+          targetKey,
+          prompt,
+          models: modelList,
+          sides,
+          overflow: overflow || [],
+          blind: false,
+          votedSide: '',
+          matchId: '',
+          matchError: '',
+          running: true,
+          columns: Object.create(null),
+        };
+        talkArenaCardsById.set(cardId, card);
+        if (!chatStreamsByTarget.has(targetKey)) chatStreamsByTarget.set(targetKey, []);
+        chatStreamsByTarget.get(targetKey).push({
+          msg_id: cardId,
+          kind: 'arena_card',
+          cardId,
+          sender: 'Brain Arena',
+          text: prompt,
+          timestamp: Date.now(),
+        });
+      } else {
+        card.prompt = prompt;
+        card.models = modelList;
+        card.sides = sides;
+        card.overflow = overflow || [];
+        card.votedSide = '';
+        card.matchId = '';
+        card.matchError = '';
+        card.running = true;
+        card.columns = Object.create(null);
+      }
+      sides.forEach((s) => {
+        card.columns[s] = { status: 'running', text: 'Dispatching…', tokens: 0, elapsedMs: 0, costUsd: 0, refunded: false };
+      });
+      if (targetKey === _activeChatKey()) _renderActiveChatStream();
+
+      const modelIds = modelList.map((m) => m.id);
+      const matchBody = { models: modelIds, prompt, max_tokens: 512 };
+      if (modelIds.length === 2) {
+        matchBody.model_a = modelIds[0];
+        matchBody.model_b = modelIds[1];
+      }
+      try {
+        const mRes = await fetch('/api/mesh/arena/match', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(matchBody),
+        });
+        const mData = await mRes.json().catch(() => ({}));
+        if (!mRes.ok) {
+          const msg = (mData && (mData.error || mData.message)) || ('Match error HTTP ' + mRes.status);
+          card.matchError = msg;
+          card.running = false;
+          sides.forEach((s) => {
+            card.columns[s] = { status: 'error', text: msg, tokens: 0, elapsedMs: 0, costUsd: 0, refunded: false };
+          });
+          if (targetKey === _activeChatKey()) _renderActiveChatStream();
+          return;
+        }
+        card.matchId = (mData.match && mData.match.match_id) || mData.match_id || '';
+      } catch (err) {
+        const msg = (err && err.message) || 'Arena match failed';
+        card.matchError = msg;
+        card.running = false;
+        sides.forEach((s) => {
+          card.columns[s] = { status: 'error', text: msg, tokens: 0, elapsedMs: 0, costUsd: 0, refunded: false };
+        });
+        if (targetKey === _activeChatKey()) _renderActiveChatStream();
+        return;
+      }
+
+      await Promise.allSettled(sides.map(async (side, idx) => {
+        const m = modelList[idx];
+        const t0 = Date.now();
+        let timer = setInterval(() => {
+          if (!card.columns[side] || card.columns[side].status !== 'running') return;
+          card.columns[side].elapsedMs = Math.max(1, Date.now() - t0);
+        }, 100);
+        try {
+          const chatRes = await _talkPostChat({
+            peer_id: _talkSelfId(),
+            model: m.id,
+            prompt,
+            arena: true,
+            match_id: card.matchId,
+            arena_side: side,
+          }, (partial) => {
+            card.columns[side].text = partial;
+            card.columns[side].elapsedMs = Math.max(1, Date.now() - t0);
+            if (targetKey === _activeChatKey()) _renderActiveChatStream();
+          });
+          card.columns[side] = {
+            status: 'done',
+            text: chatRes.text,
+            tokens: chatRes.tokens,
+            elapsedMs: Math.max(1, Date.now() - t0),
+            costUsd: chatRes.costUsd,
+            refunded: false,
+          };
+        } catch (sideErr) {
+          const errData = (sideErr && sideErr.data) || {};
+          const isRefunded = Boolean(errData.refunded || sideErr.status === 502);
+          card.columns[side] = {
+            status: 'error',
+            text: 'Error: ' + ((sideErr && sideErr.message) || 'Provider failed'),
+            tokens: 0,
+            elapsedMs: Math.max(1, Date.now() - t0),
+            costUsd: 0,
+            refunded: isRefunded,
+          };
+        } finally {
+          if (timer) { clearInterval(timer); timer = null; }
+          if (targetKey === _activeChatKey()) _renderActiveChatStream();
+        }
+      }));
+
+      card.running = false;
+      if (targetKey === _activeChatKey()) _renderActiveChatStream();
+    }
+
+    async function _talkVoteArenaCard(cardId, winnerSide) {
+      const card = talkArenaCardsById.get(cardId);
+      if (!card || card.votedSide || !winnerSide) return;
+      const idx = card.sides.indexOf(winnerSide);
+      if (idx < 0) return;
+      const modelIds = card.models.map((m) => m.id);
+      const body = {
+        peer_id: _talkSelfId(),
+        winner_side: winnerSide,
+        winner_alias: modelIds[idx],
+        models: modelIds,
+        model_a: modelIds[0],
+        model_b: modelIds[1],
+        prompt_preview: String(card.prompt || '').slice(0, 40),
+        display_name: _talkSenderName(),
+      };
+      if (card.matchId) body.match_id = card.matchId;
+      try {
+        const res = await fetch('/api/mesh/arena/vote', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        });
+        if (!res.ok) return;
+        card.votedSide = winnerSide;
+        if (card.targetKey === _activeChatKey()) _renderActiveChatStream();
+        if (typeof window !== 'undefined' && typeof window.playXpChime === 'function') {
+          try { window.playXpChime(); } catch (e) {}
+        }
+        if (typeof window !== 'undefined' && typeof window.pollMeshState === 'function') {
+          try { window.pollMeshState(); } catch (e) {}
+        }
+      } catch (e) {}
+    }
+
+    async function _talkSingleModelChat(model, cleanedPrompt, targetKey) {
+      try {
+        const res = await _talkPostChat({
+          peer_id: _talkSelfId(),
+          model: model.id,
+          prompt: cleanedPrompt || 'Hello!',
+        });
+        if (res && res.text) {
+          appendChatMessage('@' + _talkShortModelName(model), res.text, false, Date.now(), targetKey, {
+            msg_id: _talkUuid(),
+            status: 'delivered',
+          });
+        }
+      } catch (err) {
+        appendChatMessage('@' + _talkShortModelName(model), 'Error: ' + (err && err.message ? err.message : 'Chat failed'), false, Date.now(), targetKey, {
+          msg_id: _talkUuid(),
+          status: 'delivered',
+        });
+      }
+    }
+
     async function sendChatMessage() {
       if (typeof requireVerifiedIdentity === 'function' && !requireVerifiedIdentity('send messages in the room chat')) return;
       const input = document.getElementById('chatInput');
@@ -2738,8 +3656,26 @@ def render_talk_unified_script() -> str:
           sendTalkReaction('', '✋', true);
           return;
         }
+        if (cmd === '/skill') {
+          input.value = '';
+          _talkAutosize(input);
+          hideTalkPalettes();
+          await _talkRunSkillCommand(rest);
+          return;
+        }
+        if (cmd === '/loop') {
+          input.value = '';
+          _talkAutosize(input);
+          hideTalkPalettes();
+          await _talkRunLoopCommand(rest);
+          return;
+        }
       }
 
+      const mRes = rawText.indexOf('@') !== -1 ? _talkValidateMentions() : null;
+      if (mRes && mRes.ambiguous && mRes.ambiguous.length) {
+        return;
+      }
       if (_talkHasUnresolvedDirectPeer()) {
         await _sendPlainChat(rawText);
         return;
@@ -2747,8 +3683,17 @@ def render_talk_unified_script() -> str:
       input.value = '';
       _talkAutosize(input);
       hideTalkPalettes();
+      talkMentionBindings = Object.create(null);
+      _talkRenderMentionChips();
+      _talkValidateMentions();
       if (talkTtsEnabled) talkSpeakText(rawText);
       await _sendPlainChat(rawText);
+      const tKey = _activeChatKey();
+      if (mRes && mRes.resolved && mRes.resolved.length === 1) {
+        await _talkSingleModelChat(mRes.resolved[0], mRes.prompt, tKey);
+      } else if (mRes && mRes.resolved && mRes.resolved.length >= 2) {
+        await _talkRunInlineArena(mRes.resolved, mRes.prompt, tKey, mRes.overflow || []);
+      }
     }
     if (typeof window !== 'undefined') window.sendChatMessage = sendChatMessage;
 
@@ -2833,6 +3778,200 @@ def render_talk_unified_script() -> str:
           }
         }
       } catch (e) {}
+    }
+
+    async function _talkRunSkillCommand(rest) {
+      const targetKey = _activeChatKey();
+      const trimmed = String(rest || '').trim();
+      if (!trimmed) {
+        let extra = '';
+        try {
+          const listRes = await fetch('/api/skills').catch(() => null);
+          if (listRes && listRes.ok) {
+            const listData = await listRes.json().catch(() => null);
+            const items = Array.isArray(listData && listData.skills) ? listData.skills : [];
+            if (items.length) {
+              extra = ' Available: ' + items.map((s) => s.name).filter(Boolean).slice(0, 12).join(', ');
+            }
+          }
+        } catch (e) {}
+        appendChatMessage(
+          '@skills',
+          'Usage: /skill <name> [prompt] — inspect or run a SKILL.md bundle.' + extra,
+          false,
+          Date.now(),
+          targetKey,
+          { msg_id: _talkUuid(), status: 'delivered' }
+        );
+        return;
+      }
+      const spIdx = trimmed.search(/\s+/);
+      const skillName = spIdx === -1 ? trimmed : trimmed.slice(0, spIdx);
+      const skillPrompt = spIdx === -1 ? '' : trimmed.slice(spIdx).trim();
+      try {
+        const res = await fetch('/api/skills/' + encodeURIComponent(skillName)).catch(() => null);
+        const data = res ? await res.json().catch(() => null) : null;
+        if (!res || !res.ok || (data && data.ok === false)) {
+          const errMsg = (data && data.error) || (res ? ('HTTP ' + res.status) : 'network error');
+          appendChatMessage(
+            '@skills',
+            `Skill "${skillName}" not found: ${errMsg}`,
+            false,
+            Date.now(),
+            targetKey,
+            { msg_id: _talkUuid(), status: 'delivered' }
+          );
+          return;
+        }
+        const skill = (data && data.skill) || data || {};
+        const meta = skill.meta || skill;
+        const nameOut = meta.name || skillName;
+        const risk = meta.risk || 'SAFE';
+        const trust = meta.trust || 'UNVERIFIED';
+        const desc = meta.description || '';
+        const sha = meta.sha256 ? String(meta.sha256).slice(0, 12) : '';
+        const summary = `Skill ${nameOut} [${risk} · ${trust}]${sha ? ' sha256:' + sha : ''}${desc ? ' — ' + desc : ''}`;
+        appendChatMessage('@skills', summary, false, Date.now(), targetKey, { msg_id: _talkUuid(), status: 'delivered' });
+
+        if (skillPrompt) {
+          const chatRes = await fetch('/api/chat', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              peer_id: _talkSelfId(),
+              model: 'gemini-brain',
+              prompt: `[Skill ${nameOut}]\n${skill.body || ''}\n\nRequest: ${skillPrompt}`,
+            }),
+          }).catch(() => null);
+          if (chatRes && chatRes.ok) {
+            const chatData = await chatRes.json().catch(() => null);
+            const reply = (chatData && chatData.choices && chatData.choices[0] && chatData.choices[0].message && chatData.choices[0].message.content)
+              || (chatData && (chatData.content || chatData.reply || chatData.response || chatData.text)) || '';
+            if (reply) {
+              appendChatMessage('@gemini-brain', reply, false, Date.now(), targetKey, { msg_id: _talkUuid(), status: 'delivered' });
+            }
+          }
+        }
+      } catch (e) {
+        appendChatMessage('@skills', `Skill "${skillName}" error: ${e && e.message ? e.message : e}`, false, Date.now(), targetKey, { msg_id: _talkUuid(), status: 'delivered' });
+      }
+    }
+
+    async function _talkRunLoopCommand(rest) {
+      const targetKey = _activeChatKey();
+      const trimmed = String(rest || '').trim();
+      if (!trimmed) {
+        appendChatMessage(
+          '@sgl',
+          'Usage: /loop <plan|run> <graph_id> [--budget N] [--hitl #channel]',
+          false,
+          Date.now(),
+          targetKey,
+          { msg_id: _talkUuid(), status: 'delivered' }
+        );
+        return;
+      }
+      const tokens = trimmed.split(/\s+/);
+      let subcmd = 'run';
+      if (tokens[0] && (tokens[0].toLowerCase() === 'plan' || tokens[0].toLowerCase() === 'run')) {
+        subcmd = tokens.shift().toLowerCase();
+      }
+      let budgetCap = null;
+      let hitlChannel = '#architecture';
+      const positional = [];
+      for (let i = 0; i < tokens.length; i++) {
+        const tok = tokens[i];
+        if (tok === '--budget') {
+          if (i + 1 >= tokens.length) {
+            appendChatMessage('@sgl', 'Invalid --budget value: missing number', false, Date.now(), targetKey, { msg_id: _talkUuid(), status: 'delivered' });
+            return;
+          }
+          const rawB = tokens[++i];
+          const n = Number(rawB);
+          if (!Number.isFinite(n) || n < 0) {
+            appendChatMessage('@sgl', `Invalid --budget value: "${rawB}"`, false, Date.now(), targetKey, { msg_id: _talkUuid(), status: 'delivered' });
+            return;
+          }
+          budgetCap = n;
+        } else if (tok.startsWith('--budget=')) {
+          const rawB = tok.slice('--budget='.length);
+          const n = Number(rawB);
+          if (rawB === '' || !Number.isFinite(n) || n < 0) {
+            appendChatMessage('@sgl', `Invalid --budget value: "${rawB}"`, false, Date.now(), targetKey, { msg_id: _talkUuid(), status: 'delivered' });
+            return;
+          }
+          budgetCap = n;
+        } else if (tok === '--hitl') {
+          if (i + 1 < tokens.length) hitlChannel = tokens[++i];
+        } else if (tok.startsWith('--hitl=')) {
+          hitlChannel = tok.slice('--hitl='.length) || '#architecture';
+        } else {
+          positional.push(tok);
+        }
+      }
+      const graphId = positional[0] || 'loop:talk-feature-ship';
+
+      try {
+        if (subcmd === 'plan') {
+          const bodyObj = { graph_id: graphId, mutated_ids: [] };
+          if (budgetCap !== null) bodyObj.budget_cap = budgetCap;
+          const res = await fetch('/api/sgl/plan', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(bodyObj),
+          }).catch(() => null);
+          const data = res ? await res.json().catch(() => null) : null;
+          if (!res || !res.ok || (data && data.ok === false)) {
+            const errMsg = (data && data.error) || (res ? ('HTTP ' + res.status) : 'network error');
+            appendChatMessage('@sgl', `SGL plan error: ${errMsg}`, false, Date.now(), targetKey, { msg_id: _talkUuid(), status: 'delivered' });
+            return;
+          }
+          const plan = (data && data.plan) || data || {};
+          const dirtyCount = Array.isArray(plan.dirty_nodes) ? plan.dirty_nodes.length : 0;
+          const hitCount = Array.isArray(plan.cache_hits) ? plan.cache_hits.length : 0;
+          const mr = String(plan.merkle_root || '').slice(0, 12);
+          appendChatMessage(
+            '@sgl',
+            `SGL Plan ${plan.graph_id || graphId}${mr ? ' merkle:' + mr : ''} · dirty:${dirtyCount} · cached:${hitCount} · est $${Number(plan.est_spend_tincan || 0).toFixed(2)}${plan.requires_hitl ? ' · HITL required' : ''}`,
+            false,
+            Date.now(),
+            targetKey,
+            { msg_id: _talkUuid(), status: 'delivered' }
+          );
+          return;
+        }
+
+        const runBody = {
+          graph_id: graphId,
+          budget_cap: budgetCap !== null ? budgetCap : 25,
+          channel: hitlChannel,
+        };
+        const res = await fetch('/api/sgl/run', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(runBody),
+        }).catch(() => null);
+        const data = res ? await res.json().catch(() => null) : null;
+        if (!res || !res.ok || (data && data.ok === false)) {
+          const errMsg = (data && data.error) || (res ? ('HTTP ' + res.status) : 'network error');
+          appendChatMessage('@sgl', `SGL error: ${errMsg}`, false, Date.now(), targetKey, { msg_id: _talkUuid(), status: 'delivered' });
+          return;
+        }
+        const run = (data && data.run) || data || {};
+        appendChatMessage(
+          '@sgl',
+          `Run ${run.run_id || ''} (${run.graph_id || graphId}): ${run.status || 'OK'}${run.paused_at_node ? ' @ ' + run.paused_at_node : ''} · spend $${Number(run.total_spend_tincan || 0).toFixed(2)}`,
+          false,
+          Date.now(),
+          targetKey,
+          { msg_id: _talkUuid(), status: 'delivered' }
+        );
+        if (run.status === 'PAUSED_HITL') {
+          await refreshTalkHitlActions();
+        }
+      } catch (e) {
+        appendChatMessage('@sgl', `SGL error: ${e && e.message ? e.message : e}`, false, Date.now(), targetKey, { msg_id: _talkUuid(), status: 'delivered' });
+      }
     }
 
     function retryTalkMessage(msgId) {
@@ -3008,8 +4147,13 @@ def render_talk_unified_script() -> str:
     function hideTalkPalettes() {
       const sp = document.getElementById('talkSlashPalette');
       const mp = document.getElementById('talkMentionPalette');
+      const inp = document.getElementById('chatInput');
       if (sp) sp.classList.add('hidden');
       if (mp) mp.classList.add('hidden');
+      if (inp && typeof inp.setAttribute === 'function') {
+        inp.setAttribute('aria-expanded', 'false');
+        inp.setAttribute('aria-activedescendant', '');
+      }
       talkSlashIdx = 0;
       talkMentionIdx = 0;
     }
@@ -3050,34 +4194,86 @@ def render_talk_unified_script() -> str:
     }
     function _renderMentionPalette(query) {
       const mp = document.getElementById('talkMentionPalette');
+      const inp = document.getElementById('chatInput');
       if (!mp) return;
       const q = String(query || '').toLowerCase();
-      const matches = talkLatestRoster.filter((p) =>
+      // Human peers in talkLatestRoster rank FIRST ahead of AI models
+      const peerItems = talkLatestRoster.filter((p) =>
         String(p.label || p.peer_id).toLowerCase().includes(q)
-      ).slice(0, 6);
+      ).slice(0, 6).map((p) => {
+        const handle = String(p.label || p.peer_id).replace(/^@+/, '');
+        return { kind: 'peer', handle, label: handle, role: p.role || 'Peer', modelId: '', badge: 'PEER', fullId: '' };
+      });
+      const models = _talkGetArenaModels();
+      const modelScored = [];
+      for (let i = 0; i < models.length; i++) {
+        const m = models[i];
+        const sn = _talkShortModelName(m);
+        const snLow = sn.toLowerCase();
+        const idLow = String(m.id || '').toLowerCase();
+        const nameLow = String(m.name || '').toLowerCase();
+        const aliases = Array.isArray(m.aliases) ? m.aliases.map((a) => String(a).toLowerCase()) : [];
+        let score = q ? -1 : 10;
+        if (q) {
+          if (snLow === q || idLow === q || aliases.indexOf(q) !== -1) score = 100;
+          else if (snLow.indexOf(q) === 0 || aliases.some((a) => a.indexOf(q) === 0)) score = 80;
+          else if (snLow.indexOf(q) !== -1 || idLow.indexOf(q) !== -1 || nameLow.indexOf(q) !== -1 || aliases.some((a) => a.indexOf(q) !== -1)) score = 40;
+        }
+        if (score > 0) {
+          modelScored.push({
+            score,
+            idx: i,
+            item: { kind: 'model', handle: sn, label: sn, role: _talkModelGatewayBadge(m), modelId: m.id, badge: _talkModelGatewayBadge(m), fullId: m.id },
+          });
+        }
+      }
+      modelScored.sort((a, b) => (b.score - a.score) || (a.idx - b.idx));
+      const matches = peerItems.concat(modelScored.slice(0, Math.max(2, 8 - peerItems.length)).map((x) => x.item)).slice(0, 8);
       talkMentionMatches = matches;
       if (!matches.length) {
         mp.classList.add('hidden');
+        if (inp && typeof inp.setAttribute === 'function') {
+          inp.setAttribute('aria-expanded', 'false');
+          inp.setAttribute('aria-activedescendant', '');
+        }
         return;
       }
       talkMentionIdx = Math.max(0, Math.min(talkMentionIdx, matches.length - 1));
-      mp.innerHTML = matches.map((p, i) => {
-        const handle = String(p.label || p.peer_id).replace(/^@+/, '');
-        const handleEsc = _talkEsc(handle);
+      mp.innerHTML = matches.map((item, i) => {
+        const handleEsc = _talkEsc(item.handle);
+        const modelIdEsc = _talkEsc(item.modelId || '');
+        const optId = 'talkMentionOpt-' + i;
+        const subHtml = item.fullId && item.fullId !== item.handle
+          ? `<span style="font-family:var(--tc-mono);font-size:10px;opacity:0.72;">${_talkEsc(item.fullId)}</span>`
+          : '';
         return `
-          <button type="button" data-talk-action="mention" data-handle="${handleEsc}" onclick="return _talkElAction(this, event);" class="tc-talk-palette-item${i === talkMentionIdx ? ' is-selected' : ''}">
-            <strong>@${handleEsc}</strong>
-            <span style="font-family:var(--tc-mono);font-size:10px;opacity:0.75;">${_talkEsc(p.role || 'Peer')}</span>
+          <button type="button" id="${optId}" role="option" aria-selected="${i === talkMentionIdx ? 'true' : 'false'}" data-talk-action="mention" data-handle="${handleEsc}" data-model-id="${modelIdEsc}" onclick="return _talkElAction(this, event);" class="tc-talk-palette-item${i === talkMentionIdx ? ' is-selected' : ''}">
+            <span style="display:flex;flex-direction:column;min-width:0;">
+              <strong>@${handleEsc}</strong>
+              ${subHtml}
+            </span>
+            <span class="tc-talk-palette-badge">${_talkEsc(item.badge || item.role || 'PEER')}</span>
           </button>
         `;
       }).join('');
       mp.classList.remove('hidden');
+      if (inp && typeof inp.setAttribute === 'function') {
+        inp.setAttribute('aria-expanded', 'true');
+        inp.setAttribute('aria-controls', 'talkMentionPalette');
+        inp.setAttribute('aria-activedescendant', 'talkMentionOpt-' + talkMentionIdx);
+      }
     }
-    function applyTalkMention(handle) {
+    function applyTalkMention(handle, modelId) {
       const inp = document.getElementById('chatInput');
       if (!inp) return;
-      inp.value = inp.value.replace(/@([^\s]*)$/, '@' + handle + ' ');
+      const cleanHandle = String(handle || '').replace(/^@+/, '');
+      inp.value = inp.value.replace(/@([^\s]*)$/, '@' + cleanHandle + ' ');
+      if (modelId) {
+        talkMentionBindings[cleanHandle.toLowerCase()] = String(modelId);
+        _talkRenderMentionChips();
+      }
       hideTalkPalettes();
+      _talkValidateMentions();
       if (typeof inp.focus === 'function') inp.focus();
     }
     function _emitTalkTyping() {
@@ -3102,19 +4298,25 @@ def render_talk_unified_script() -> str:
     function onTalkComposerInput(el) {
       _talkAutosize(el);
       const val = String(el && el.value ? el.value : '');
+      _talkSyncMentionBindingsFromText();
       if (val.startsWith('/') && !val.includes(' ')) {
         _renderSlashPalette(val);
       } else {
         const sp = document.getElementById('talkSlashPalette');
         if (sp) sp.classList.add('hidden');
       }
-      const mMatch = val.match(/(?:^|\s)@([^\s]*)$/);
+      const mMatch = val.match(/(?:^|[\s(\[{\"'`,;])@([^\s]*)$/);
       if (mMatch) {
         _renderMentionPalette(mMatch[1]);
       } else {
         const mp = document.getElementById('talkMentionPalette');
         if (mp) mp.classList.add('hidden');
+        if (el && typeof el.setAttribute === 'function') {
+          el.setAttribute('aria-expanded', 'false');
+          el.setAttribute('aria-activedescendant', '');
+        }
       }
+      _talkValidateMentions();
       if (val.trim()) _emitTalkTyping();
     }
     function onTalkComposerKeydown(e) {
@@ -3144,7 +4346,7 @@ def render_talk_unified_script() -> str:
           talkMentionIdx = (talkMentionIdx + step + talkMentionMatches.length) % talkMentionMatches.length;
           const inp = document.getElementById('chatInput');
           const val = inp && inp.value ? String(inp.value) : '';
-          const m = val.match(/(?:^|\s)@([^\s]*)$/);
+          const m = val.match(/(?:^|[\s(\[{\"'`,;])@([^\s]*)$/);
           _renderMentionPalette(m ? m[1] : '');
           return;
         }
@@ -3161,8 +4363,8 @@ def render_talk_unified_script() -> str:
           if (typeof e.preventDefault === 'function') e.preventDefault();
           const sel = talkMentionMatches[Math.max(0, Math.min(talkMentionIdx, talkMentionMatches.length - 1))];
           if (sel) {
-            const handle = String(sel.label || sel.peer_id).replace(/^@+/, '');
-            applyTalkMention(handle);
+            const handle = String(sel.handle || sel.label || sel.peer_id || '').replace(/^@+/, '');
+            applyTalkMention(handle, sel.modelId || '');
           }
           return;
         }
@@ -3173,8 +4375,8 @@ def render_talk_unified_script() -> str:
         if (mentionOpen) {
           const sel = talkMentionMatches[Math.max(0, Math.min(talkMentionIdx, talkMentionMatches.length - 1))];
           if (sel) {
-            const handle = String(sel.label || sel.peer_id).replace(/^@+/, '');
-            applyTalkMention(handle);
+            const handle = String(sel.handle || sel.label || sel.peer_id || '').replace(/^@+/, '');
+            applyTalkMention(handle, sel.modelId || '');
             return;
           }
         }
@@ -3348,9 +4550,57 @@ def render_talk_unified_script() -> str:
         await refreshTalkHitlActions();
       } catch (e) {}
     }
+
+    async function actOnTalkSglHitl(runId, decision, seqOrId) {
+      if (!runId) return;
+      const dec = String(decision || '').toLowerCase() === 'abort' ? 'abort' : 'approve';
+      try {
+        const res = await fetch('/api/sgl/runs/' + encodeURIComponent(runId) + '/resume', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ decision: dec }),
+        }).catch(() => null);
+        const data = res ? await res.json().catch(() => null) : null;
+        if (res && res.ok && (!data || data.ok !== false)) {
+          talkHitlActions = (talkHitlActions || []).filter((a) => {
+            const rid = _talkExtractSglRunId(a);
+            if (rid && rid === String(runId)) return false;
+            if (seqOrId !== undefined && seqOrId !== null && seqOrId !== '') {
+              const aSeq = a.seq !== undefined && a.seq !== null ? String(a.seq) : '';
+              if (aSeq && aSeq === String(seqOrId)) return false;
+              if (String(a.id || '') === String(seqOrId)) return false;
+            }
+            return true;
+          });
+          const run = (data && data.run) || data || {};
+          const status = run.status || (dec === 'abort' ? 'ABORTED' : 'COMPLETED');
+          appendChatMessage(
+            '@sgl',
+            `SGL run ${runId} -> ${status}`,
+            false,
+            Date.now(),
+            _activeChatKey(),
+            { msg_id: _talkUuid(), status: 'delivered' }
+          );
+          _renderActiveChatStream();
+          await refreshTalkHitlActions();
+        } else {
+          const errMsg = (data && data.error) || (res ? ('HTTP ' + res.status) : 'network error');
+          appendChatMessage(
+            '@sgl',
+            `SGL resume failed (${runId}): ${errMsg}`,
+            false,
+            Date.now(),
+            _activeChatKey(),
+            { msg_id: _talkUuid(), status: 'delivered' }
+          );
+        }
+      } catch (e) {}
+    }
     if (typeof window !== 'undefined') {
       window.refreshTalkHitlActions = refreshTalkHitlActions;
       window.actOnTalkHitl = actOnTalkHitl;
+      window.actOnTalkSglHitl = actOnTalkSglHitl;
     }
 
     // TOFU 4-Emoji Fingerprint Popover
@@ -3699,13 +4949,19 @@ def render_talk_unified_script() -> str:
         return;
       }
       const rect = canvas.getBoundingClientRect ? canvas.getBoundingClientRect() : { width: 640, height: 360 };
-      const w = Math.max(1, Math.round(rect.width || canvas.width || 640));
-      const h = Math.max(1, Math.round(rect.height || canvas.height || 360));
-      if (canvas.width !== w || canvas.height !== h) {
-        canvas.width = w;
-        canvas.height = h;
+      const w = Math.max(1, Math.round(rect.width || canvas.clientWidth || 640));
+      const h = Math.max(1, Math.round(rect.height || canvas.clientHeight || 360));
+      const dpr = Math.min((typeof window !== 'undefined' && window.devicePixelRatio) || 1, 2);
+      const targetW = Math.round(w * dpr);
+      const targetH = Math.round(h * dpr);
+      if (canvas.width !== targetW || canvas.height !== targetH) {
+        canvas.width = targetW;
+        canvas.height = targetH;
       }
       const ctx = canvas.getContext('2d');
+      if (typeof ctx.setTransform === 'function') {
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
       ctx.clearRect(0, 0, w, h);
       const now = Date.now();
       talkInkStrokes = talkInkStrokes.filter((s) => (now - s.createdAt) < (s.ttl || 3500));
@@ -4130,6 +5386,7 @@ def render_talk_unified_script() -> str:
       setTimeout(() => {
         hydrateTalkHistory('main');
         refreshTalkHitlActions();
+        _talkHydrateArenaModels();
         syncTalkCallUi();
         if (typeof window.minimizeWindow === 'function' && !window.minimizeWindow._tcTalkWrapped) {
           const origMinimize = window.minimizeWindow;

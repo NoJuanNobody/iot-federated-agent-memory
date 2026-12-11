@@ -52,6 +52,7 @@ class PeerAccountRegistry:
     DEFAULT_INITIAL_TOKENS = 10
     DEFAULT_INITIAL_CREDIT_USD = 0.10
     SESSION_TTL_SECONDS = 30 * 24 * 3600
+    SIDES = ("A", "B", "C", "D")
 
     def __init__(self, db_path: Optional[str] = None):
         if db_path is None:
@@ -146,6 +147,9 @@ class PeerAccountRegistry:
                 "CREATE INDEX IF NOT EXISTS idx_peer_links_account ON account_peer_links(account_peer_id)"
             )
 
+            # Desktop window layout per browser peer and viewport (wide / narrow).
+            # Lives in the account DB so a redeploy restores it with the rest of
+            # the SQLite snapshot, independent of the container's local disk.
             cursor.execute(
                 """
                 CREATE TABLE IF NOT EXISTS desktop_states (
@@ -238,8 +242,13 @@ class PeerAccountRegistry:
                 if col not in ledger_cols:
                     cursor.execute(ddl)
             match_cols = {r[1] for r in cursor.execute("PRAGMA table_info(arena_matches)").fetchall()}
-            if "vote_feedback" not in match_cols:
-                cursor.execute("ALTER TABLE arena_matches ADD COLUMN vote_feedback TEXT NOT NULL DEFAULT ''")
+            for col, ddl in (
+                ("vote_feedback", "ALTER TABLE arena_matches ADD COLUMN vote_feedback TEXT NOT NULL DEFAULT ''"),
+                ("models_json", "ALTER TABLE arena_matches ADD COLUMN models_json TEXT NOT NULL DEFAULT '[]'"),
+                ("sides_json", "ALTER TABLE arena_matches ADD COLUMN sides_json TEXT NOT NULL DEFAULT '{}'"),
+            ):
+                if col not in match_cols:
+                    cursor.execute(ddl)
             cursor.execute("CREATE INDEX IF NOT EXISTS idx_token_ledger_match ON token_ledger(match_id)")
             conn.commit()
 
@@ -770,26 +779,271 @@ class PeerAccountRegistry:
         prompt_tokens = (len(prompt or "") + 3) // 4 + 8  # + chat-template overhead
         return int(prompt_tokens + max(0, int(max_tokens)))
 
-    def create_arena_match(self, account_peer_id: str, model_a: str, model_b: str, prompt_preview: str = "") -> Dict:
+    @classmethod
+    def _compute_arena_match_status(cls, sides: Dict[str, Dict]) -> str:
+        active = [s for s in cls.SIDES if s in sides]
+        if not active:
+            return "open"
+        settled_statuses = ("billed", "failed", "refunded")
+        if all((sides[s].get("status") in settled_statuses) for s in active):
+            succeeded = sum(1 for s in active if sides[s].get("status") == "billed")
+            return "complete" if succeeded >= 2 else "failed"
+        return "open"
+
+    @classmethod
+    def _parse_models_and_sides(cls, row) -> tuple:
+        d = dict(row)
+        raw_models = d.get("models_json")
+        models: List[str] = []
+        if isinstance(raw_models, str) and raw_models.strip():
+            try:
+                parsed = json.loads(raw_models)
+                if isinstance(parsed, list):
+                    models = [str(m) for m in parsed if m]
+            except Exception:
+                models = []
+        if not models:
+            models = [m for m in (d.get("model_a"), d.get("model_b")) if m]
+
+        raw_sides = d.get("sides_json")
+        sides: Dict[str, Dict] = {}
+        if isinstance(raw_sides, str) and raw_sides.strip():
+            try:
+                parsed = json.loads(raw_sides)
+                if isinstance(parsed, dict):
+                    sides = parsed
+            except Exception:
+                sides = {}
+        if not sides:
+            for idx, side_key in enumerate(cls.SIDES[:len(models)]):
+                col = side_key.lower()
+                tok = d.get(f"tokens_{col}") if side_key in ("A", "B") else None
+                cost = d.get(f"cost_{col}_usd") if side_key in ("A", "B") else None
+                sides[side_key] = {
+                    "model": models[idx],
+                    "tokens": tok,
+                    "cost_usd": round(float(cost or 0.0), 6) if tok is not None else 0.0,
+                    "status": "billed" if tok is not None else "pending",
+                }
+        return d, models, sides
+
+    @classmethod
+    def _hydrate_arena_match(cls, row, token_balance: Optional[int] = None) -> Dict:
+        d, models, sides = cls._parse_models_and_sides(row)
+        ordered_sides = [s for s in cls.SIDES if s in sides]
+        d["models"] = models
+        d["sides"] = {s: sides[s] for s in ordered_sides}
+        d["cost_breakdown"] = [
+            {
+                "side": s,
+                "model": sides[s].get("model", ""),
+                "tokens": sides[s].get("tokens"),
+                "cost_usd": round(float(sides[s].get("cost_usd") or 0.0), 6),
+                "status": sides[s].get("status", "pending"),
+            }
+            for s in ordered_sides
+        ]
+        if token_balance is not None:
+            d["token_balance"] = int(token_balance)
+        return d
+
+    def create_arena_match(
+        self,
+        account_peer_id: str,
+        model_a: Optional[str] = None,
+        model_b: Optional[str] = None,
+        prompt_preview: str = "",
+        *,
+        models: Optional[List[str]] = None,
+        max_tokens: Optional[int] = None,
+        estimated_tokens_per_side: Optional[int] = None,
+        side_token_costs: Optional[Dict[str, int]] = None,
+        side_usd_costs: Optional[Dict[str, float]] = None,
+        precharge: bool = False,
+    ) -> Dict:
+        if models is not None:
+            if not isinstance(models, (list, tuple)):
+                raise ArenaBillingError("invalid_models", "models must be a list of 2 to 4 model IDs.", 400)
+            resolved_models: List[str] = []
+            for m in models:
+                if not isinstance(m, str) or not m.strip():
+                    raise ArenaBillingError("invalid_models", "Each model ID must be a non-empty string.", 400)
+                resolved_models.append(m.strip())
+            if not (2 <= len(resolved_models) <= 4):
+                raise ArenaBillingError("invalid_models", "Arena matches require between 2 and 4 models.", 400)
+            if len({m.lower() for m in resolved_models}) != len(resolved_models):
+                raise ArenaBillingError("invalid_models", "Arena match models must be unique (duplicates not allowed).", 400)
+        else:
+            if not isinstance(model_a, str) or not model_a.strip() or not isinstance(model_b, str) or not model_b.strip():
+                raise ArenaBillingError("invalid_models", "At least 2 non-empty models are required.", 400)
+            resolved_models = [model_a.strip(), model_b.strip()]
+            if resolved_models[0].lower() == resolved_models[1].lower():
+                raise ArenaBillingError("invalid_models", "Arena match models must be unique (duplicates not allowed).", 400)
+
         account_peer_id = self.resolve_account_peer_id(account_peer_id)
         account = self.get_account_by_peer(account_peer_id)
         if not account:
             raise ArenaBillingError("sign_in_required", "Sign in to start a Brain Arena duel.", 401)
-        if int(account.get("token_balance") or 0) <= 0:
-            raise ArenaBillingError(
-                "insufficient_tokens", "Insufficient tokens: balance is 0. Top up to duel.", 402,
-                token_balance=0,
-            )
+
+        active_sides = list(self.SIDES[:len(resolved_models)])
+        if side_token_costs is not None:
+            side_req = {s: max(0, int(side_token_costs.get(s, 0))) for s in active_sides}
+        elif estimated_tokens_per_side is not None:
+            est = max(1, int(estimated_tokens_per_side))
+            side_req = {s: est for s in active_sides}
+        elif max_tokens is not None or models is not None:
+            mt = 512 if max_tokens is None else max(0, int(max_tokens))
+            est = self.estimate_side_tokens(prompt_preview, mt)
+            side_req = {s: est for s in active_sides}
+        else:
+            side_req = {s: 1 for s in active_sides}
+        total_required = sum(side_req.values())
+
         match_id = "arena_" + uuid.uuid4().hex
         now = time.time()
-        with self._connect() as conn:
-            conn.execute(
-                "INSERT INTO arena_matches (match_id, account_peer_id, model_a, model_b, prompt_preview, created_at) "
-                "VALUES (?, ?, ?, ?, ?, ?)",
-                (match_id, account_peer_id, model_a, model_b, (prompt_preview or "")[:80], now),
-            )
-            conn.commit()
-        return self.get_arena_match(match_id)
+        clean_prompt = (prompt_preview or "")[:80]
+        with self._connect(isolation_level=None) as conn:
+            conn.row_factory = sqlite3.Row
+            conn.execute("BEGIN IMMEDIATE")
+            try:
+                acct = conn.execute("SELECT * FROM accounts WHERE peer_id = ?", (account_peer_id,)).fetchone()
+                if not acct:
+                    raise ArenaBillingError("sign_in_required", "Sign in to start a Brain Arena duel.", 401)
+                balance = int(acct["token_balance"] or 0)
+                open_reserved = 0
+                stale_cutoff = now - 300.0
+                open_rows = conn.execute(
+                    "SELECT match_id, created_at, sides_json FROM arena_matches WHERE account_peer_id = ? AND status = 'open'",
+                    (account_peer_id,),
+                ).fetchall()
+                for open_row in open_rows:
+                    raw_s = open_row["sides_json"]
+                    created_at = float(open_row["created_at"] or 0.0)
+                    if isinstance(raw_s, str) and raw_s.strip():
+                        try:
+                            s_map = json.loads(raw_s)
+                            if isinstance(s_map, dict):
+                                has_in_flight = any(
+                                    isinstance(sv, dict) and sv.get("status") == "in_flight"
+                                    for sv in s_map.values()
+                                )
+                                if created_at < stale_cutoff and not has_in_flight:
+                                    for sv in s_map.values():
+                                        if isinstance(sv, dict) and sv.get("status") == "pending":
+                                            sv["status"] = "failed"
+                                            sv["reserved_tokens"] = 0
+                                            sv["in_flight_tokens"] = 0
+                                            sv["error"] = "expired"
+                                    expired_status = self._compute_arena_match_status(s_map)
+                                    conn.execute(
+                                        "UPDATE arena_matches SET sides_json = ?, status = ? WHERE match_id = ?",
+                                        (json.dumps(s_map), expired_status, open_row["match_id"]),
+                                    )
+                                    continue
+                                for sv in s_map.values():
+                                    if isinstance(sv, dict) and sv.get("status") in ("pending", "in_flight"):
+                                        open_reserved += max(0, int(sv.get("reserved_tokens") or 0))
+                        except Exception:
+                            pass
+                available = balance - open_reserved
+                if balance <= 0 or available < total_required:
+                    raise ArenaBillingError(
+                        "insufficient_tokens",
+                        f"Insufficient tokens: needs at least {total_required} across {len(active_sides)} sides, "
+                        f"available is {max(0, available)} (balance {balance}, reserved {open_reserved}).",
+                        402,
+                        required_tokens=total_required,
+                        token_balance=balance,
+                        available_tokens=max(0, available),
+                        side_count=len(active_sides),
+                    )
+                sides_map: Dict[str, Dict] = {}
+                if precharge:
+                    total_usd = 0.0
+                    for idx, s in enumerate(active_sides):
+                        m = resolved_models[idx]
+                        tok = side_req[s]
+                        usd = round(max(0.0, float((side_usd_costs or {}).get(s, 0.0))), 6)
+                        total_usd = round(total_usd + usd, 6)
+                        sides_map[s] = {
+                            "model": m,
+                            "tokens": tok,
+                            "cost_usd": usd,
+                            "status": "billed",
+                            "reserved_tokens": 0,
+                            "in_flight_tokens": 0,
+                        }
+                    new_balance = max(0, balance - total_required)
+                    new_credit = max(0.0, round(float(acct["credit_balance_usd"] or 0.0) - total_usd, 6))
+                    new_used = int(acct["total_tokens_used"] or 0) + total_required
+                    new_billed = round(float(acct["total_billed_usd"] or 0.0) + total_usd, 6)
+                    conn.execute(
+                        "UPDATE accounts SET token_balance = ?, credit_balance_usd = ?, total_tokens_used = ?, "
+                        "total_billed_usd = ? WHERE peer_id = ?",
+                        (new_balance, new_credit, new_used, new_billed, account_peer_id),
+                    )
+                    for idx, s in enumerate(active_sides):
+                        m = resolved_models[idx]
+                        tok = sides_map[s]["tokens"]
+                        usd = sides_map[s]["cost_usd"]
+                        note_obj = {
+                            "arena_match": match_id,
+                            "side": s,
+                            "model_a": resolved_models[0],
+                            "model_b": resolved_models[1],
+                        }
+                        if len(resolved_models) > 2:
+                            note_obj["models"] = resolved_models
+                        conn.execute(
+                            "INSERT INTO token_ledger (peer_id, prompt_tokens, completion_tokens, total_tokens, cost_usd, "
+                            "model, timestamp, note, kind, match_id, arena_side) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'arena', ?, ?)",
+                            (account_peer_id, 0, tok, tok, usd, m, now, json.dumps(note_obj, separators=(",", ":")), match_id, s),
+                        )
+                    tokens_a = sides_map["A"]["tokens"]
+                    cost_a_usd = sides_map["A"]["cost_usd"]
+                    tokens_b = sides_map["B"]["tokens"]
+                    cost_b_usd = sides_map["B"]["cost_usd"]
+                    total_tokens = total_required
+                    total_cost_usd = total_usd
+                    match_status = self._compute_arena_match_status(sides_map)
+                else:
+                    for idx, s in enumerate(active_sides):
+                        sides_map[s] = {
+                            "model": resolved_models[idx],
+                            "tokens": None,
+                            "cost_usd": 0.0,
+                            "status": "pending",
+                            "reserved_tokens": int(side_req[s]),
+                            "in_flight_tokens": 0,
+                        }
+                    tokens_a = None
+                    cost_a_usd = None
+                    tokens_b = None
+                    cost_b_usd = None
+                    total_tokens = 0
+                    total_cost_usd = 0.0
+                    match_status = "open"
+                    new_balance = balance
+
+                conn.execute(
+                    "INSERT INTO arena_matches (match_id, account_peer_id, model_a, model_b, prompt_preview, created_at, "
+                    "status, tokens_a, cost_a_usd, tokens_b, cost_b_usd, total_tokens, total_cost_usd, models_json, sides_json) "
+                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    (
+                        match_id, account_peer_id, resolved_models[0], resolved_models[1], clean_prompt, now,
+                        match_status, tokens_a, cost_a_usd, tokens_b, cost_b_usd, total_tokens, total_cost_usd,
+                        json.dumps(resolved_models), json.dumps(sides_map),
+                    ),
+                )
+                conn.execute("COMMIT")
+            except Exception:
+                conn.execute("ROLLBACK")
+                raise
+
+        match = self.get_arena_match(match_id)
+        if match is not None:
+            match["token_balance"] = new_balance
+        return match
 
     def get_arena_match(self, match_id: str) -> Optional[Dict]:
         if not match_id:
@@ -797,35 +1051,101 @@ class PeerAccountRegistry:
         with self._connect() as conn:
             conn.row_factory = sqlite3.Row
             row = conn.execute("SELECT * FROM arena_matches WHERE match_id = ?", (match_id,)).fetchone()
-            return dict(row) if row else None
+            if not row:
+                return None
+            acct = conn.execute(
+                "SELECT token_balance FROM accounts WHERE peer_id = ?", (row["account_peer_id"],)
+            ).fetchone()
+            bal = int(acct["token_balance"]) if acct else None
+            return self._hydrate_arena_match(row, token_balance=bal)
 
     def authorize_arena_side(self, account_peer_id: str, match_id: str, side: str, model: str,
                              required_tokens: int) -> Dict:
         """Check, before any model is called, that this side of this match may
-        be dispatched and that the account can cover its worst-case cost."""
+        be dispatched and that the account can cover its worst-case cost, and
+        atomically mark the side in_flight so concurrent calls cannot double-spend."""
         account_peer_id = self.resolve_account_peer_id(account_peer_id)
         side = (side or "").upper()
-        if side not in ("A", "B"):
-            raise ArenaBillingError("bad_side", "arena_side must be 'A' or 'B'.", 400)
-        match = self.get_arena_match(match_id)
-        if not match:
-            raise ArenaBillingError("match_not_found", "Unknown arena match.", 404)
-        if match["account_peer_id"] != account_peer_id:
-            raise ArenaBillingError("match_forbidden", "This arena match belongs to another account.", 403)
-        expected = match["model_a"] if side == "A" else match["model_b"]
-        if model != expected:
-            raise ArenaBillingError("model_mismatch", f"Side {side} of this match is {expected}, not {model}.", 400)
-        if match[f"tokens_{side.lower()}"] is not None:
-            raise ArenaBillingError("side_already_billed", f"Side {side} of this match already ran.", 409)
-        account = self.get_account_by_peer(account_peer_id) or {}
-        balance = int(account.get("token_balance") or 0)
-        if balance < int(required_tokens):
-            raise ArenaBillingError(
-                "insufficient_tokens",
-                f"Insufficient tokens for side {side}: needs up to {int(required_tokens)}, balance is {balance}.",
-                402, side=side, required_tokens=int(required_tokens), token_balance=balance,
-            )
-        return match
+        if side not in self.SIDES:
+            raise ArenaBillingError("bad_side", f"arena_side must be one of {self.SIDES}.", 400)
+        req_tok = max(0, int(required_tokens))
+        with self._connect(isolation_level=None) as conn:
+            conn.row_factory = sqlite3.Row
+            conn.execute("BEGIN IMMEDIATE")
+            committed = False
+            try:
+                row = conn.execute("SELECT * FROM arena_matches WHERE match_id = ?", (match_id,)).fetchone()
+                if not row:
+                    raise ArenaBillingError("match_not_found", "Unknown arena match.", 404)
+                if row["account_peer_id"] != account_peer_id:
+                    raise ArenaBillingError("match_forbidden", "This arena match belongs to another account.", 403)
+                _, _models, sides = self._parse_models_and_sides(row)
+                if side not in sides:
+                    raise ArenaBillingError("bad_side", f"Side {side} is not active in this match.", 400)
+                expected = sides[side]["model"]
+                if model != expected:
+                    raise ArenaBillingError("model_mismatch", f"Side {side} of this match is {expected}, not {model}.", 400)
+                side_status = sides[side].get("status", "pending")
+                if side_status != "pending":
+                    raise ArenaBillingError(
+                        "side_already_billed",
+                        f"Side {side} of this match already ran or is in flight ({side_status}).",
+                        409,
+                    )
+                acct = conn.execute("SELECT * FROM accounts WHERE peer_id = ?", (account_peer_id,)).fetchone()
+                balance = int(acct["token_balance"] or 0) if acct else 0
+                other_in_flight = 0
+                open_rows = conn.execute(
+                    "SELECT sides_json FROM arena_matches WHERE account_peer_id = ? AND status = 'open'",
+                    (account_peer_id,),
+                ).fetchall()
+                for open_row in open_rows:
+                    raw_s = open_row["sides_json"]
+                    if isinstance(raw_s, str) and raw_s.strip():
+                        try:
+                            s_map = json.loads(raw_s)
+                            if isinstance(s_map, dict):
+                                for sv in s_map.values():
+                                    if isinstance(sv, dict) and sv.get("status") == "in_flight":
+                                        other_in_flight += max(0, int(sv.get("in_flight_tokens") or 0))
+                        except Exception:
+                            pass
+                available = balance - other_in_flight
+                if available < req_tok:
+                    sides[side]["status"] = "failed"
+                    sides[side]["reserved_tokens"] = 0
+                    sides[side]["in_flight_tokens"] = 0
+                    sides[side]["error"] = "insufficient_tokens"
+                    new_status = self._compute_arena_match_status(sides)
+                    conn.execute(
+                        "UPDATE arena_matches SET sides_json = ?, status = ? WHERE match_id = ?",
+                        (json.dumps(sides), new_status, match_id),
+                    )
+                    conn.execute("COMMIT")
+                    committed = True
+                    raise ArenaBillingError(
+                        "insufficient_tokens",
+                        f"Insufficient tokens for side {side}: needs up to {req_tok}, balance is {balance} "
+                        f"(in-flight {other_in_flight}, available {max(0, available)}).",
+                        402,
+                        side=side,
+                        required_tokens=req_tok,
+                        token_balance=balance,
+                        available_tokens=max(0, available),
+                    )
+                sides[side]["status"] = "in_flight"
+                sides[side]["in_flight_tokens"] = req_tok
+                conn.execute(
+                    "UPDATE arena_matches SET sides_json = ? WHERE match_id = ?",
+                    (json.dumps(sides), match_id),
+                )
+                conn.execute("COMMIT")
+                committed = True
+            except Exception:
+                if not committed:
+                    conn.execute("ROLLBACK")
+                raise
+        return self.get_arena_match(match_id)
 
     def bill_arena_side(self, account_peer_id: str, match_id: str, side: str, model: str,
                         prompt_tokens: int, completion_tokens: int, total_tokens: int,
@@ -833,11 +1153,10 @@ class PeerAccountRegistry:
         """Charge one duel side to the signed-in account, tag the ledger row as
         an arena match, and store the side's cost on the match. One transaction."""
         account_peer_id = self.resolve_account_peer_id(account_peer_id)
-        side = side.upper()
-        col = side.lower()
+        side = (side or "").upper()
         now = time.time()
         total_tokens = max(0, int(total_tokens))
-        cost_usd = max(0.0, float(cost_usd or 0.0))
+        cost_usd = round(max(0.0, float(cost_usd or 0.0)), 6)
         with self._connect(isolation_level=None) as conn:
             conn.row_factory = sqlite3.Row
             conn.execute("BEGIN IMMEDIATE")
@@ -845,7 +1164,10 @@ class PeerAccountRegistry:
                 match = conn.execute("SELECT * FROM arena_matches WHERE match_id = ?", (match_id,)).fetchone()
                 if not match or match["account_peer_id"] != account_peer_id:
                     raise ArenaBillingError("match_not_found", "Unknown arena match.", 404)
-                if match[f"tokens_{col}"] is not None:
+                _, models, sides = self._parse_models_and_sides(match)
+                if side not in sides:
+                    raise ArenaBillingError("bad_side", f"Side {side} is not active in this match.", 400)
+                if sides[side].get("status") not in ("pending", "in_flight"):
                     raise ArenaBillingError("side_already_billed", f"Side {side} of this match already ran.", 409)
                 acct = conn.execute("SELECT * FROM accounts WHERE peer_id = ?", (account_peer_id,)).fetchone()
                 if not acct:
@@ -859,24 +1181,50 @@ class PeerAccountRegistry:
                     "total_billed_usd = ? WHERE peer_id = ?",
                     (new_balance, new_credit, new_used, new_billed, account_peer_id),
                 )
-                note = json.dumps({
-                    "arena_match": match_id, "side": side,
-                    "model_a": match["model_a"], "model_b": match["model_b"],
-                }, separators=(",", ":"))
+                note_obj = {
+                    "arena_match": match_id,
+                    "side": side,
+                    "model_a": match["model_a"],
+                    "model_b": match["model_b"],
+                }
+                if len(models) > 2:
+                    note_obj["models"] = models
+                note = json.dumps(note_obj, separators=(",", ":"))
                 conn.execute(
                     "INSERT INTO token_ledger (peer_id, prompt_tokens, completion_tokens, total_tokens, cost_usd, "
                     "model, timestamp, note, kind, match_id, arena_side) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'arena', ?, ?)",
                     (account_peer_id, int(prompt_tokens), int(completion_tokens), total_tokens, cost_usd,
                      model, now, note, match_id, side),
                 )
-                other = "b" if col == "a" else "a"
-                done = match[f"tokens_{other}"] is not None
-                conn.execute(
-                    f"UPDATE arena_matches SET tokens_{col} = ?, cost_{col}_usd = ?, "
-                    "total_tokens = total_tokens + ?, total_cost_usd = round(total_cost_usd + ?, 6), status = ? "
-                    "WHERE match_id = ?",
-                    (total_tokens, cost_usd, total_tokens, cost_usd, "complete" if done else "open", match_id),
-                )
+                sides[side] = {
+                    "model": sides[side].get("model") or model,
+                    "tokens": total_tokens,
+                    "cost_usd": cost_usd,
+                    "status": "billed",
+                    "reserved_tokens": 0,
+                    "in_flight_tokens": 0,
+                }
+                match_total_tokens = sum(int(s.get("tokens") or 0) for s in sides.values() if s.get("status") == "billed")
+                match_total_cost = round(sum(float(s.get("cost_usd") or 0.0) for s in sides.values() if s.get("status") == "billed"), 6)
+                new_status = self._compute_arena_match_status(sides)
+                if side == "A":
+                    conn.execute(
+                        "UPDATE arena_matches SET tokens_a = ?, cost_a_usd = ?, sides_json = ?, "
+                        "total_tokens = ?, total_cost_usd = ?, status = ? WHERE match_id = ?",
+                        (total_tokens, cost_usd, json.dumps(sides), match_total_tokens, match_total_cost, new_status, match_id),
+                    )
+                elif side == "B":
+                    conn.execute(
+                        "UPDATE arena_matches SET tokens_b = ?, cost_b_usd = ?, sides_json = ?, "
+                        "total_tokens = ?, total_cost_usd = ?, status = ? WHERE match_id = ?",
+                        (total_tokens, cost_usd, json.dumps(sides), match_total_tokens, match_total_cost, new_status, match_id),
+                    )
+                else:
+                    conn.execute(
+                        "UPDATE arena_matches SET sides_json = ?, total_tokens = ?, total_cost_usd = ?, status = ? "
+                        "WHERE match_id = ?",
+                        (json.dumps(sides), match_total_tokens, match_total_cost, new_status, match_id),
+                    )
                 conn.execute("COMMIT")
             except Exception:
                 conn.execute("ROLLBACK")
@@ -898,29 +1246,173 @@ class PeerAccountRegistry:
             "total_billed_usd": new_billed,
             "match_total_tokens": updated["total_tokens"],
             "match_total_cost_usd": updated["total_cost_usd"],
+            "cost_breakdown": updated["cost_breakdown"],
+        }
+
+    def refund_arena_side(self, account_peer_id: str, match_id: str, side: str, reason: str = "") -> Dict:
+        """Atomically and idempotently fail/refund a single Arena side without touching other sides.
+
+        - 'pending' -> 'failed' (0 tokens, $0.00 charged)
+        - 'billed' -> 'refunded' (credits exact side tokens & USD back + writes kind='arena_refund' ledger row)
+        - already 'failed'/'refunded' -> idempotent no-op
+        """
+        account_peer_id = self.resolve_account_peer_id(account_peer_id)
+        side = (side or "").upper()
+        now = time.time()
+        clean_reason = str(reason or "")[:200]
+        refunded_tokens = 0
+        refunded_cost_usd = 0.0
+        already_settled = False
+        new_balance = 0
+
+        with self._connect(isolation_level=None) as conn:
+            conn.row_factory = sqlite3.Row
+            conn.execute("BEGIN IMMEDIATE")
+            try:
+                match = conn.execute("SELECT * FROM arena_matches WHERE match_id = ?", (match_id,)).fetchone()
+                if not match:
+                    raise ArenaBillingError("match_not_found", "Unknown arena match.", 404)
+                if match["account_peer_id"] != account_peer_id:
+                    raise ArenaBillingError("match_forbidden", "This arena match belongs to another account.", 403)
+                _, _models, sides = self._parse_models_and_sides(match)
+                if side not in sides:
+                    raise ArenaBillingError("bad_side", f"Side {side} is not active in this match.", 400)
+                acct = conn.execute("SELECT * FROM accounts WHERE peer_id = ?", (account_peer_id,)).fetchone()
+                if not acct:
+                    raise ArenaBillingError("sign_in_required", "Account not found.", 401)
+
+                side_info = sides[side]
+                cur_status = side_info.get("status", "pending")
+                if cur_status in ("failed", "refunded"):
+                    already_settled = True
+                    new_balance = int(acct["token_balance"] or 0)
+                elif cur_status in ("pending", "in_flight"):
+                    sides[side] = {
+                        "model": side_info.get("model", ""),
+                        "tokens": 0,
+                        "cost_usd": 0.0,
+                        "status": "failed",
+                        "reserved_tokens": 0,
+                        "in_flight_tokens": 0,
+                        "reason": clean_reason,
+                    }
+                    new_balance = int(acct["token_balance"] or 0)
+                elif cur_status == "billed":
+                    refunded_tokens = max(0, int(side_info.get("tokens") or 0))
+                    refunded_cost_usd = round(max(0.0, float(side_info.get("cost_usd") or 0.0)), 6)
+                    new_balance = int(acct["token_balance"] or 0) + refunded_tokens
+                    new_credit = round(float(acct["credit_balance_usd"] or 0.0) + refunded_cost_usd, 6)
+                    new_used = max(0, int(acct["total_tokens_used"] or 0) - refunded_tokens)
+                    new_billed = max(0.0, round(float(acct["total_billed_usd"] or 0.0) - refunded_cost_usd, 6))
+                    conn.execute(
+                        "UPDATE accounts SET token_balance = ?, credit_balance_usd = ?, total_tokens_used = ?, "
+                        "total_billed_usd = ? WHERE peer_id = ?",
+                        (new_balance, new_credit, new_used, new_billed, account_peer_id),
+                    )
+                    note = json.dumps({
+                        "arena_match": match_id,
+                        "side": side,
+                        "reason": clean_reason,
+                        "refund_tokens": refunded_tokens,
+                        "refund_cost_usd": refunded_cost_usd,
+                    }, separators=(",", ":"))
+                    conn.execute(
+                        "INSERT INTO token_ledger (peer_id, prompt_tokens, completion_tokens, total_tokens, cost_usd, "
+                        "model, timestamp, note, kind, match_id, arena_side) VALUES (?, 0, 0, ?, ?, ?, ?, ?, 'arena_refund', ?, ?)",
+                        (account_peer_id, -refunded_tokens, -refunded_cost_usd, side_info.get("model", ""),
+                         now, note, match_id, side),
+                    )
+                    sides[side] = {
+                        "model": side_info.get("model", ""),
+                        "tokens": 0,
+                        "cost_usd": 0.0,
+                        "status": "refunded",
+                        "reserved_tokens": 0,
+                        "in_flight_tokens": 0,
+                        "refunded_tokens": refunded_tokens,
+                        "refunded_cost_usd": refunded_cost_usd,
+                        "reason": clean_reason,
+                    }
+
+                if not already_settled:
+                    match_total_tokens = sum(
+                        int(s.get("tokens") or 0) for s in sides.values() if s.get("status") == "billed"
+                    )
+                    match_total_cost = round(
+                        sum(float(s.get("cost_usd") or 0.0) for s in sides.values() if s.get("status") == "billed"), 6
+                    )
+                    new_status = self._compute_arena_match_status(sides)
+                    if side == "A":
+                        conn.execute(
+                            "UPDATE arena_matches SET tokens_a = 0, cost_a_usd = 0.0, sides_json = ?, "
+                            "total_tokens = ?, total_cost_usd = ?, status = ? WHERE match_id = ?",
+                            (json.dumps(sides), match_total_tokens, match_total_cost, new_status, match_id),
+                        )
+                    elif side == "B":
+                        conn.execute(
+                            "UPDATE arena_matches SET tokens_b = 0, cost_b_usd = 0.0, sides_json = ?, "
+                            "total_tokens = ?, total_cost_usd = ?, status = ? WHERE match_id = ?",
+                            (json.dumps(sides), match_total_tokens, match_total_cost, new_status, match_id),
+                        )
+                    else:
+                        conn.execute(
+                            "UPDATE arena_matches SET sides_json = ?, total_tokens = ?, total_cost_usd = ?, status = ? "
+                            "WHERE match_id = ?",
+                            (json.dumps(sides), match_total_tokens, match_total_cost, new_status, match_id),
+                        )
+                conn.execute("COMMIT")
+            except Exception:
+                conn.execute("ROLLBACK")
+                raise
+
+        updated = self.get_arena_match(match_id)
+        return {
+            "match_id": match_id,
+            "side": side,
+            "refunded": True,
+            "already_settled": already_settled,
+            "refunded_tokens": refunded_tokens,
+            "refunded_cost_usd": refunded_cost_usd,
+            "token_balance": new_balance,
+            "match": updated,
         }
 
     def record_arena_vote(self, account_peer_id: str, match_id: str, winner_side: str, feedback: str = "") -> Dict:
         account_peer_id = self.resolve_account_peer_id(account_peer_id)
         winner_side = (winner_side or "").upper()
-        if winner_side not in ("A", "B"):
-            raise ArenaBillingError("bad_side", "winner_side must be 'A' or 'B'.", 400)
-        match = self.get_arena_match(match_id)
-        if not match:
-            raise ArenaBillingError("match_not_found", "Unknown arena match.", 404)
-        if match["account_peer_id"] != account_peer_id:
-            raise ArenaBillingError("match_forbidden", "This arena match belongs to another account.", 403)
-        if match["status"] != "complete":
-            raise ArenaBillingError("match_incomplete", "Both sides must finish before voting.", 409)
-        if match["winner_side"]:
-            raise ArenaBillingError("already_voted", "This match already has a vote.", 409)
-        winner_alias = match["model_a"] if winner_side == "A" else match["model_b"]
+        if winner_side not in self.SIDES:
+            raise ArenaBillingError("bad_side", "winner_side must be one of A, B, C, or D.", 400)
         clean_feedback = str(feedback or "").strip()[:500]
-        with self._connect() as conn:
-            conn.execute(
-                "UPDATE arena_matches SET winner_side = ?, winner_alias = ?, voted_at = ?, vote_feedback = ? WHERE match_id = ?",
-                (winner_side, winner_alias, time.time(), clean_feedback, match_id),
-            )
+        with self._connect(isolation_level=None) as conn:
+            conn.row_factory = sqlite3.Row
+            conn.execute("BEGIN IMMEDIATE")
+            try:
+                row = conn.execute("SELECT * FROM arena_matches WHERE match_id = ?", (match_id,)).fetchone()
+                if not row:
+                    raise ArenaBillingError("match_not_found", "Unknown arena match.", 404)
+                if row["account_peer_id"] != account_peer_id:
+                    raise ArenaBillingError("match_forbidden", "This arena match belongs to another account.", 403)
+                _, _models, sides = self._parse_models_and_sides(row)
+                if winner_side not in sides:
+                    raise ArenaBillingError("bad_side", f"Side {winner_side} is not active in this match.", 400)
+                if row["status"] != "complete":
+                    raise ArenaBillingError("match_incomplete", "All active sides must settle before voting.", 409)
+                if sides[winner_side].get("status") in ("failed", "refunded"):
+                    raise ArenaBillingError("side_failed", f"Cannot vote for failed or refunded side {winner_side}.", 400)
+                if row["winner_side"]:
+                    raise ArenaBillingError("already_voted", "This match already has a vote.", 409)
+                winner_alias = sides[winner_side]["model"]
+                cur = conn.execute(
+                    "UPDATE arena_matches SET winner_side = ?, winner_alias = ?, voted_at = ?, vote_feedback = ? "
+                    "WHERE match_id = ? AND (winner_side IS NULL OR winner_side = '')",
+                    (winner_side, winner_alias, time.time(), clean_feedback, match_id),
+                )
+                if cur.rowcount == 0:
+                    raise ArenaBillingError("already_voted", "This match already has a vote.", 409)
+                conn.execute("COMMIT")
+            except Exception:
+                conn.execute("ROLLBACK")
+                raise
         return self.get_arena_match(match_id)
 
     def get_billing_summary(self, peer_id: str, limit: int = 10) -> Dict:

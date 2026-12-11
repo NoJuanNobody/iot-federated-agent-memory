@@ -1312,29 +1312,240 @@ def _node_studio_css() -> str:
   .ns-msg-head-actions { display: inline-flex; align-items: center; gap: 4px; }
   .ns-msg-body { font-size: 12.5px; line-height: 1.5; color: var(--ns-ink); overflow-y: auto; flex: 1 1 auto; min-height: 0; white-space: pre-wrap; user-select: text; cursor: text; padding-right: 4px; }
 
-  /* Corner Drag-to-Resize Handle on Canvas Nodes */
+  /* 8-Direction Zoom-Invariant Resize Handles on Canvas Nodes */
   .ns-resize-handle {
     position: absolute;
-    right: 2px;
-    bottom: 2px;
-    width: 20px;
-    height: 20px;
-    cursor: nwse-resize;
     z-index: 22;
-    display: flex;
-    align-items: flex-end;
-    justify-content: flex-end;
-    padding: 3px;
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+    background: var(--ns-paper);
+    border: 1.5px solid var(--ns-ink);
     color: var(--ns-muted);
-    opacity: 0.45;
-    transition: opacity 120ms, color 120ms;
-    border-radius: 0 0 8px 0;
+    opacity: 0;
+    transition: opacity 120ms, color 120ms, background 120ms;
+    transform-origin: center center;
+    transform: scale(var(--ns-zoom, 1));
   }
-  .ns-canvas-node:hover .ns-resize-handle,
+  .ns-resize-handle--nw { top: -5px; left: -5px; cursor: nwse-resize; }
+  .ns-resize-handle--n { top: -5px; left: 50%; margin-left: -5px; cursor: ns-resize; }
+  .ns-resize-handle--ne { top: -5px; right: -5px; cursor: nesw-resize; }
+  .ns-resize-handle--e { top: 50%; right: -5px; margin-top: -5px; cursor: ew-resize; }
+  .ns-resize-handle--sw { bottom: -5px; left: -5px; cursor: nesw-resize; }
+  .ns-resize-handle--s { bottom: -5px; left: 50%; margin-left: -5px; cursor: ns-resize; }
+  .ns-resize-handle--w { top: 50%; left: -5px; margin-top: -5px; cursor: ew-resize; }
+  .ns-resize-handle--se {
+    right: -5px;
+    bottom: -5px;
+    width: 16px;
+    height: 16px;
+    cursor: nwse-resize;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 4px;
+    opacity: 0.55;
+  }
+  .ns-canvas-node:hover .ns-resize-handle--se,
   .ns-canvas-node.is-selected .ns-resize-handle,
   .ns-resize-handle:hover {
     opacity: 1;
     color: var(--ns-ink);
+  }
+  .ns-resize-handle:hover {
+    background: var(--ns-ink);
+    color: var(--ns-bg);
+  }
+  body.tc-dragging-window {
+    user-select: none !important;
+  }
+  body.tc-dragging-window iframe,
+  body.tc-dragging-window model-viewer,
+  body.tc-dragging-window .ns-splat-stage,
+  body.tc-dragging-window .ns-mesh-stage {
+    pointer-events: none !important;
+  }
+
+  .ns-audio-wave-canvas {
+    width: 100%;
+    height: 44px;
+    display: block;
+    border-radius: 6px;
+    border: var(--ns-hair-soft);
+    background: var(--ns-paper);
+  }
+
+  /* Transform Popover (#nsNodeTransformPopover) */
+  .ns-transform-popover {
+    position: absolute;
+    top: 56px;
+    right: 16px;
+    width: 316px;
+    max-width: calc(100% - 32px);
+    z-index: 66;
+    padding: 12px;
+    border-radius: 12px;
+    border: var(--ns-hair);
+    background: var(--ns-card);
+    color: var(--ns-ink);
+    box-shadow: var(--ns-shadow);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-family: var(--ns-mono);
+    font-size: 10px;
+  }
+  .ns-transform-popover.hidden { display: none; }
+  .ns-transform-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-weight: 700;
+    font-size: 11px;
+    border-bottom: var(--ns-hair-soft);
+    padding-bottom: 6px;
+  }
+  .ns-transform-meta {
+    font-size: 9px;
+    color: var(--ns-muted);
+    background: var(--ns-paper);
+    border: var(--ns-hair-soft);
+    border-radius: 6px;
+    padding: 4px 7px;
+  }
+  .ns-transform-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .ns-transform-field {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .ns-transform-field label {
+    font-size: 9px;
+    font-weight: 700;
+    color: var(--ns-faint);
+    text-transform: uppercase;
+  }
+  .ns-transform-input,
+  .ns-transform-select {
+    width: 100%;
+    height: 28px;
+    padding: 0 7px;
+    border-radius: 6px;
+    border: var(--ns-hair-soft);
+    background: var(--ns-paper);
+    color: var(--ns-ink);
+    font-family: var(--ns-mono);
+    font-size: 10px;
+    outline: none;
+  }
+  .ns-transform-input:focus,
+  .ns-transform-select:focus { border-color: var(--ns-ink); }
+  .ns-transform-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    padding-top: 4px;
+    border-top: var(--ns-hair-soft);
+  }
+  .ns-hud-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .ns-hud-btn.is-active {
+    background: var(--ns-ink);
+    color: var(--ns-bg);
+    border-color: var(--ns-ink);
+  }
+
+  /* Lightbox Interactive Crop Overlay */
+  .ns-lightbox-img-wrap {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    max-width: 100%;
+    max-height: 58vh;
+  }
+  .ns-crop-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 8;
+    cursor: crosshair;
+  }
+  .ns-crop-overlay.hidden { display: none; }
+  .ns-crop-grid-canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+  .ns-crop-box {
+    position: absolute;
+    border: 1.5px solid #ffffff;
+    box-shadow: 0 0 0 1px #111111;
+    cursor: move;
+  }
+  .ns-crop-handle {
+    position: absolute;
+    width: 10px;
+    height: 10px;
+    background: #ffffff;
+    border: 1.5px solid #111111;
+    border-radius: 2px;
+  }
+  .ns-crop-handle--nw { top: -5px; left: -5px; cursor: nwse-resize; }
+  .ns-crop-handle--ne { top: -5px; right: -5px; cursor: nesw-resize; }
+  .ns-crop-handle--sw { bottom: -5px; left: -5px; cursor: nesw-resize; }
+  .ns-crop-handle--se { bottom: -5px; right: -5px; cursor: nwse-resize; }
+  .ns-crop-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    padding: 8px 12px;
+    background: var(--ns-paper);
+    border: var(--ns-hair-soft);
+    border-radius: 8px;
+    font-family: var(--ns-mono);
+    font-size: 10px;
+  }
+  .ns-crop-toolbar.hidden { display: none; }
+  .ns-lib-play-badge {
+    position: absolute;
+    bottom: 6px;
+    right: 6px;
+    padding: 2px 6px;
+    border-radius: 4px;
+    background: rgba(17, 17, 17, 0.84);
+    color: #ffffff;
+    font-family: var(--ns-mono);
+    font-size: 9px;
+    font-weight: 700;
+  }
+
+  html[data-theme="dark"] .ns-transform-popover,
+  body.tc-dark .ns-transform-popover,
+  html[data-theme="dark"] .ns-crop-toolbar,
+  body.tc-dark .ns-crop-toolbar {
+    background: #0e0e0e !important;
+    border-color: #2e2e2e !important;
+    color: #f5f5f5 !important;
+  }
+  html[data-theme="dark"] .ns-transform-meta,
+  body.tc-dark .ns-transform-meta,
+  html[data-theme="dark"] .ns-transform-input,
+  body.tc-dark .ns-transform-input,
+  html[data-theme="dark"] .ns-transform-select,
+  body.tc-dark .ns-transform-select,
+  html[data-theme="dark"] .ns-audio-wave-canvas,
+  body.tc-dark .ns-audio-wave-canvas {
+    background: #151515 !important;
+    border-color: #2e2e2e !important;
+    color: #f5f5f5 !important;
   }
 
   /* Stage 3: Image Node & Multi-Image Collection Grid */
@@ -1968,7 +2179,20 @@ def _node_studio_css() -> str:
   .ns-hidden-input { display: none; }
 
   /* Mesh OS #win-nodes Overrides */
-  .tc-ns-host .window-body { padding: 0 !important; background: var(--ns-bg) !important; height: 700px; }
+  .tc-ns-host .window-body,
+  .tc-ns-host.maximized .window-body,
+  .tc-ns-host.popout-fullscreen .window-body {
+    padding: 0 !important;
+    background: var(--ns-bg) !important;
+    overflow: hidden !important;
+  }
+  .tc-ns-host .window-body {
+    height: min(700px, calc(100vh - 140px));
+  }
+  .tc-ns-host .ns-studio-stage {
+    height: 100% !important;
+    min-height: 0 !important;
+  }
 
   /* Artboard 07: Pure Monochrome Black & White Dark Mode Overrides */
   html[data-theme="dark"],
@@ -3430,8 +3654,16 @@ def _node_studio_js(initial_view: str) -> str:
     _suppressAutoSave: false,
     atlasRefine: false,
     libraryFilter: "all",
-    libraryQuery: ""
+    libraryQuery: "",
+    snapToGrid: false,
+    undoStack: [],
+    redoStack: [],
+    openTransformNodeId: null
   };
+
+  const MAX_UNDO_HISTORY = 50;
+  const GRID_SNAP_PX = 24;
+  const MAX_REF_UPLOAD_DIM = 2048;
 
   function $(id) { return document.getElementById(id); }
 
@@ -3441,6 +3673,358 @@ def _node_studio_js(initial_view: str) -> str:
       .replace(/</g, "&lt;")
       .replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;");
+  }
+
+  function _setBodyDragClass(active) {
+    if (typeof document !== "undefined" && document.body && document.body.classList) {
+      document.body.classList.toggle("tc-dragging-window", !!active);
+      document.body.classList.toggle("ns-resizing", !!active);
+    }
+  }
+
+  function _parseAspectRatioValue(aspectStr) {
+    if (!aspectStr || typeof aspectStr !== "string") return 1;
+    const m = aspectStr.trim().match(/^(\d+(?:\.\d+)?)\s*[:/xX]\s*(\d+(?:\.\d+)?)$/);
+    if (!m) return 1;
+    const w = parseFloat(m[1]);
+    const h = parseFloat(m[2]);
+    if (!isFinite(w) || !isFinite(h) || w <= 0 || h <= 0) return 1;
+    return w / h;
+  }
+
+  function _isVisualMediaModality(mod) {
+    const m = String(mod || "").toLowerCase();
+    return m === "image" || m === "video" || m === "atlas" || m === "3d" || m === "mesh3d" || m === "omni";
+  }
+
+  function _defaultAspectLocked(node) {
+    if (!node) return false;
+    return _isVisualMediaModality(_getNodeModality(node));
+  }
+
+  function _fitModeToCss(fitMode) {
+    const fm = String(fitMode || "").toLowerCase();
+    if (fm === "contain" || fm === "pad") return "contain";
+    if (fm === "fill") return "fill";
+    return "cover";
+  }
+
+  function _resolveNodeAspect(node) {
+    if (!node) return 1;
+    if (typeof node.naturalWidth === "number" && node.naturalWidth > 0 &&
+        typeof node.naturalHeight === "number" && node.naturalHeight > 0) {
+      return node.naturalWidth / node.naturalHeight;
+    }
+    if (node.transform && node.transform.aspect_ratio) {
+      const r = _parseAspectRatioValue(node.transform.aspect_ratio);
+      if (r > 0) return r;
+    }
+    if (node.metadata && node.metadata.aspectRatio) {
+      const r = _parseAspectRatioValue(node.metadata.aspectRatio);
+      if (r > 0) return r;
+    }
+    const w = Number(node.width) || 256;
+    const h = Number(node.height) || 256;
+    return h > 0 ? (w / h) : 1;
+  }
+
+  function _bindDprCanvasObserver(canvasEl, redrawFn) {
+    if (!canvasEl) return;
+    canvasEl._nsRedraw = redrawFn;
+    function syncBackingSize() {
+      const rect = typeof canvasEl.getBoundingClientRect === "function"
+        ? canvasEl.getBoundingClientRect()
+        : { width: canvasEl.clientWidth || canvasEl.width || 300, height: canvasEl.clientHeight || canvasEl.height || 164 };
+      const cssW = rect && rect.width ? rect.width : (canvasEl.clientWidth || 0);
+      const cssH = rect && rect.height ? rect.height : (canvasEl.clientHeight || 0);
+      if (cssW > 0 && cssH > 0) {
+        const dpr = Math.min((typeof window !== "undefined" && window.devicePixelRatio) || 1, 2);
+        const nextW = Math.max(1, Math.round(cssW * dpr));
+        const nextH = Math.max(1, Math.round(cssH * dpr));
+        if (canvasEl.width !== nextW || canvasEl.height !== nextH) {
+          canvasEl.width = nextW;
+          canvasEl.height = nextH;
+        }
+      }
+      if (typeof canvasEl._nsRedraw === "function") {
+        canvasEl._nsRedraw();
+      }
+    }
+    if (typeof ResizeObserver === "function" && !canvasEl._nsResizeObserver) {
+      try {
+        const ro = new ResizeObserver((entries) => {
+          const entry = entries && entries[0];
+          const cr = entry && entry.contentRect;
+          if (cr && cr.width > 0 && cr.height > 0) {
+            const dpr = Math.min((typeof window !== "undefined" && window.devicePixelRatio) || 1, 2);
+            const nextW = Math.max(1, Math.round(cr.width * dpr));
+            const nextH = Math.max(1, Math.round(cr.height * dpr));
+            if (canvasEl.width !== nextW || canvasEl.height !== nextH) {
+              canvasEl.width = nextW;
+              canvasEl.height = nextH;
+            }
+          }
+          if (typeof canvasEl._nsRedraw === "function") {
+            canvasEl._nsRedraw();
+          }
+        });
+        ro.observe(canvasEl);
+        canvasEl._nsResizeObserver = ro;
+      } catch (_e) {}
+    }
+    syncBackingSize();
+  }
+
+  function _drawAudioWaveform(canvasEl, node) {
+    if (!canvasEl || typeof canvasEl.getContext !== "function") return;
+    const ctx = canvasEl.getContext("2d");
+    if (!ctx) return;
+    const w = canvasEl.width || 296;
+    const h = canvasEl.height || 44;
+    ctx.clearRect(0, 0, w, h);
+    const peaks = (node && node.content && Array.isArray(node.content.waveformPeaks) && node.content.waveformPeaks.length)
+      ? node.content.waveformPeaks
+      : (node && node.metadata && Array.isArray(node.metadata.waveformPeaks) && node.metadata.waveformPeaks.length ? node.metadata.waveformPeaks : null);
+    const barCount = peaks ? Math.min(64, peaks.length) : 40;
+    const gap = w / barCount;
+    const barW = Math.max(1.5, gap * 0.56);
+    const seedBase = _hashPromptSeed((node && (node.label || node.id)) || "audio");
+    ctx.fillStyle = "#107a47";
+    for (let i = 0; i < barCount; i++) {
+      let amp = 0.25;
+      if (peaks) {
+        const pIdx = Math.min(peaks.length - 1, Math.floor((i / barCount) * peaks.length));
+        amp = Math.max(0.08, Math.min(1.0, Number(peaks[pIdx]) || 0.1));
+      } else {
+        const hVal = Math.abs(Math.sin((i + 1) * 0.45 + (seedBase % 17))) * 0.72 + 0.16;
+        amp = Math.max(0.12, Math.min(0.95, hVal));
+      }
+      const bh = Math.max(3, Math.round(amp * (h - 8)));
+      const bx = Math.round(i * gap + (gap - barW) * 0.5);
+      const by = Math.round((h - bh) * 0.5);
+      ctx.fillRect(bx, by, barW, bh);
+    }
+  }
+
+  function mountAllAudioWaveforms() {
+    if (!document || typeof document.querySelectorAll !== "function") return;
+    const canvases = document.querySelectorAll(".ns-audio-wave-canvas");
+    if (!canvases || !canvases.forEach) return;
+    canvases.forEach((canvasEl) => {
+      const nid = canvasEl.dataset && canvasEl.dataset.audioNodeId;
+      const node = state.nodes.find((n) => n.id === nid);
+      if (!node) return;
+      _bindDprCanvasObserver(canvasEl, () => _drawAudioWaveform(canvasEl, node));
+    });
+  }
+
+  function _extractSpaceVfsPath(node) {
+    if (!node) return "";
+    const c = node.content || {};
+    const m = node.metadata || {};
+    const candidates = [c.vfsPath, m.vfsPath, c.glbPath];
+    for (let i = 0; i < candidates.length; i++) {
+      const p = String(candidates[i] || "").trim();
+      if (p.indexOf("/") === 0 && p.indexOf("Generating") === -1 && p.indexOf("Running") === -1 && p.indexOf("Synced") === -1) {
+        return p;
+      }
+    }
+    const urls = [c.imageUrl, c.videoUrl, c.audioRawUrl, c.glbRawUrl];
+    for (let i = 0; i < urls.length; i++) {
+      const u = String(urls[i] || "");
+      if (u.indexOf("/api/space/file") !== -1) {
+        const match = u.match(/[?&]path=([^&]+)/);
+        if (match && match[1]) {
+          try { return decodeURIComponent(match[1]); } catch (_e) { return match[1]; }
+        }
+      }
+    }
+    return "";
+  }
+
+  function _buildSpacePreviewUrl(node, w, h) {
+    const vfsPath = _extractSpaceVfsPath(node);
+    if (!vfsPath) return "";
+    const tgt = _resolveSpaceTarget();
+    const meta = (node && node.metadata) || {};
+    const c = (node && node.content) || {};
+    const sha = meta.sha256 || c.sha256 || "";
+    return "/api/media/preview?scope=" + encodeURIComponent(tgt.scope) +
+      "&owner_id=" + encodeURIComponent(tgt.owner_id) +
+      "&path=" + encodeURIComponent(vfsPath) +
+      "&w=" + (w || 320) +
+      "&h=" + (h || 200) +
+      "&fit=cover" +
+      (sha ? ("&v=" + encodeURIComponent(sha)) : "");
+  }
+
+  function _cloneNodeForSnapshot(n) {
+    const copy = {
+      id: n.id,
+      type: n.type,
+      morphingStatus: n.morphingStatus,
+      omniKind: n.omniKind,
+      modality: n.modality,
+      label: n.label,
+      x: n.x,
+      y: n.y,
+      width: n.width,
+      height: n.height,
+      aspectLocked: typeof n.aspectLocked === "boolean" ? n.aspectLocked : _defaultAspectLocked(n),
+      naturalWidth: (typeof n.naturalWidth === "number" && n.naturalWidth > 0) ? n.naturalWidth : null,
+      naturalHeight: (typeof n.naturalHeight === "number" && n.naturalHeight > 0) ? n.naturalHeight : null,
+      splatState: n.splatState ? Object.assign({}, n.splatState) : undefined,
+      content: JSON.parse(JSON.stringify(n.content || {})),
+      metadata: JSON.parse(JSON.stringify(n.metadata || {})),
+      filters: JSON.parse(JSON.stringify(n.filters || {})),
+      transform: JSON.parse(JSON.stringify(n.transform || {}))
+    };
+    return copy;
+  }
+
+  function _captureUndoSnapshot() {
+    return {
+      nodes: state.nodes.map(_cloneNodeForSnapshot),
+      edges: state.edges.map((e) => ({ id: e.id, source: e.source, target: e.target })),
+      selectedIds: state.selectedIds.slice(),
+      nodeSeq: state.nodeSeq
+    };
+  }
+
+  function updateUndoRedoButtons() {
+    const uBtn = $("nsUndoBtn");
+    const rBtn = $("nsRedoBtn");
+    if (uBtn) uBtn.disabled = !state.undoStack || state.undoStack.length === 0;
+    if (rBtn) rBtn.disabled = !state.redoStack || state.redoStack.length === 0;
+  }
+
+  function pushUndoSnapshot(snapshot) {
+    const snap = snapshot || _captureUndoSnapshot();
+    if (!Array.isArray(state.undoStack)) state.undoStack = [];
+    if (!Array.isArray(state.redoStack)) state.redoStack = [];
+    state.undoStack.push(snap);
+    if (state.undoStack.length > MAX_UNDO_HISTORY) {
+      state.undoStack.shift();
+    }
+    state.redoStack = [];
+    updateUndoRedoButtons();
+  }
+
+  function _restoreUndoSnapshot(snap) {
+    if (!snap) return;
+    state._suppressAutoSave = true;
+    try {
+      state.nodes.forEach(_cleanupNodeResources);
+      state.nodes = (snap.nodes || []).map((n) => Object.assign({}, JSON.parse(JSON.stringify(n)), {
+        _splatCloud: null,
+        _splatImgLoading: false,
+        _glbBlobUrl: "",
+        _glbBlobSourceB64: ""
+      }));
+      state.edges = (snap.edges || []).map((e) => ({ id: e.id, source: e.source, target: e.target }));
+      state.selectedIds = Array.isArray(snap.selectedIds) ? snap.selectedIds.slice() : [];
+      if (typeof snap.nodeSeq === "number") state.nodeSeq = snap.nodeSeq;
+      syncSelectionRefs();
+      renderNodes();
+      renderPromptIslandStatus();
+      updateUndoRedoButtons();
+    } finally {
+      state._suppressAutoSave = false;
+    }
+    if (state.nodes.length > 0) scheduleAutoSave();
+  }
+
+  function undo() {
+    if (!state.undoStack || !state.undoStack.length) return false;
+    if (!Array.isArray(state.redoStack)) state.redoStack = [];
+    state.redoStack.push(_captureUndoSnapshot());
+    if (state.redoStack.length > MAX_UNDO_HISTORY) state.redoStack.shift();
+    const prev = state.undoStack.pop();
+    _restoreUndoSnapshot(prev);
+    return true;
+  }
+
+  function redo() {
+    if (!state.redoStack || !state.redoStack.length) return false;
+    if (!Array.isArray(state.undoStack)) state.undoStack = [];
+    state.undoStack.push(_captureUndoSnapshot());
+    if (state.undoStack.length > MAX_UNDO_HISTORY) state.undoStack.shift();
+    const next = state.redoStack.pop();
+    _restoreUndoSnapshot(next);
+    return true;
+  }
+
+  function toggleSnapToGrid(forceVal) {
+    state.snapToGrid = typeof forceVal === "boolean" ? forceVal : !state.snapToGrid;
+    const btn = $("nsSnapToggle");
+    const lbl = $("nsSnapToggleState");
+    if (btn) {
+      btn.classList.toggle("is-active", !!state.snapToGrid);
+      btn.setAttribute("aria-pressed", state.snapToGrid ? "true" : "false");
+    }
+    if (lbl) lbl.textContent = state.snapToGrid ? "[On]" : "[Off]";
+  }
+
+  function _downscaleImageRefIfNeeded(refObj, maxDim) {
+    const limit = maxDim || MAX_REF_UPLOAD_DIM;
+    if (!refObj || refObj.type !== "image") return Promise.resolve(refObj);
+    const srcUrl = refObj.url || (refObj.base64 ? ("data:" + (refObj.mimeType || "image/jpeg") + ";base64," + refObj.base64) : "");
+    if (!srcUrl || typeof Image !== "function" || typeof document === "undefined" || typeof document.createElement !== "function") {
+      return Promise.resolve(refObj);
+    }
+    return new Promise((resolve) => {
+      try {
+        const img = new Image();
+        img.crossOrigin = "anonymous";
+        img.onload = function () {
+          try {
+            const nw = Number(img.naturalWidth || img.width || 0);
+            const nh = Number(img.naturalHeight || img.height || 0);
+            if (!nw || !nh) { resolve(refObj); return; }
+            refObj.naturalWidth = nw;
+            refObj.naturalHeight = nh;
+            if (nw <= limit && nh <= limit) {
+              resolve(refObj);
+              return;
+            }
+            const scale = limit / Math.max(nw, nh);
+            const tw = Math.max(1, Math.round(nw * scale));
+            const th = Math.max(1, Math.round(nh * scale));
+            const canvas = document.createElement("canvas");
+            canvas.width = tw;
+            canvas.height = th;
+            const ctx = canvas.getContext && canvas.getContext("2d");
+            if (!ctx || typeof canvas.toDataURL !== "function") {
+              resolve(refObj);
+              return;
+            }
+            ctx.drawImage(img, 0, 0, tw, th);
+            const outMime = (refObj.mimeType === "image/png" || refObj.mimeType === "image/webp") ? refObj.mimeType : "image/jpeg";
+            const outDataUrl = canvas.toDataURL(outMime, 0.92);
+            if (outDataUrl && outDataUrl.indexOf("data:") === 0) {
+              refObj.url = outDataUrl;
+              refObj.base64 = _extractDataUrlBase64(outDataUrl);
+              refObj.mimeType = outMime;
+              refObj.width = tw;
+              refObj.height = th;
+              refObj._downscaled = true;
+            }
+          } catch (_e) {}
+          resolve(refObj);
+        };
+        img.onerror = function () { resolve(refObj); };
+        img.src = srcUrl;
+      } catch (_e) {
+        resolve(refObj);
+      }
+    });
+  }
+
+  async function _preDownscaleReferences(refs) {
+    if (!Array.isArray(refs) || !refs.length) return refs;
+    if (typeof Image !== "function") return refs;
+    await Promise.all(refs.map((r) => _downscaleImageRefIfNeeded(r, MAX_REF_UPLOAD_DIM)));
+    return refs;
   }
 
   function getCaps() {
@@ -3915,8 +4499,23 @@ def _node_studio_js(initial_view: str) -> str:
   function applyCanvasTransform() {
     const world = $("nsCanvasWorld");
     const canvas = $("nsDotCanvas");
+    const stage = $("nsStudioStage");
+    const clampedZ = Math.max(0.5, Math.min(2.0, Number(state.zoom) || 1));
+    const invZoom = Number((1 / clampedZ).toFixed(4));
     if (world) {
       world.style.transform = "translate(" + state.panX + "px, " + state.panY + "px) scale(" + state.zoom + ")";
+      if (world.style && typeof world.style.setProperty === "function") {
+        world.style.setProperty("--ns-zoom", String(invZoom));
+      } else if (world.style) {
+        world.style["--ns-zoom"] = String(invZoom);
+      }
+    }
+    if (stage && stage.style) {
+      if (typeof stage.style.setProperty === "function") {
+        stage.style.setProperty("--ns-zoom", String(invZoom));
+      } else {
+        stage.style["--ns-zoom"] = String(invZoom);
+      }
     }
     if (canvas) {
       const gap = Math.max(8, 24 * state.zoom);
@@ -4134,8 +4733,9 @@ def _node_studio_js(initial_view: str) -> str:
     const playerHtml = jobStatus === "RUNNING"
       ? '<div class="ns-omni-box"><div>⟳ Generating ' + escapeHtml(audioKindLbl.toLowerCase()) + ' audio (' + elapsed + 's)...</div><div>Polling /api/nodes/audio/status every 3.5s</div></div>'
       : (audioSrc
-        ? '<audio class="ns-audio-player" controls preload="metadata" src="' + escapeHtml(audioSrc) + '" onmousedown="event.stopPropagation()"></audio>'
-        : "");
+        ? '<canvas class="ns-audio-wave-canvas" data-audio-node-id="' + nid + '" width="296" height="44"></canvas>' +
+          '<audio class="ns-audio-player" controls preload="metadata" src="' + escapeHtml(audioSrc) + '" onmousedown="event.stopPropagation()"></audio>'
+        : '<canvas class="ns-audio-wave-canvas" data-audio-node-id="' + nid + '" width="296" height="44"></canvas>');
     return (
       '<div class="ns-omni-card">' +
       '<div class="ns-omni-top-row">' +
@@ -4303,9 +4903,10 @@ def _node_studio_js(initial_view: str) -> str:
         "<div>Polling live status every 4s...</div>" +
         "</div></div>";
     } else if (isPlayable) {
+      const vidFit = _fitModeToCss(node.transform && node.transform.fit_mode);
       stageHtml =
         '<div class="ns-video-stage" onmousedown="event.stopPropagation()">' +
-        '<video class="ns-video-player" controls playsinline loop src="' + escapeHtml(vidUrl) + '"></video>' +
+        '<video class="ns-video-player" controls playsinline loop src="' + escapeHtml(vidUrl) + '" style="object-fit:' + vidFit + ';"></video>' +
         "</div>";
     } else {
       stageHtml =
@@ -4531,18 +5132,20 @@ def _node_studio_js(initial_view: str) -> str:
           inner = renderImageCollectionCardInner(node);
         } else {
           const imgUrl = (nodeImgs[0] && nodeImgs[0].imageUrl) || (node.content && node.content.imageUrl);
-          const imgStyle = "filter:" + buildFilterCss(node.filters) + ";";
+          const fitCss = _fitModeToCss(node.transform && node.transform.fit_mode);
+          const imgStyle = "filter:" + buildFilterCss(node.filters) + ";object-fit:" + fitCss + ";";
           inner =
             '<div class="ns-img-node">' +
             '<span class="ns-node-type-badge">' + escapeHtml(node.type || "GENERATED") + "</span>" +
             (imgUrl ? '<button type="button" class="ns-node-lb-btn" title="View in Lightbox" onclick="event.stopPropagation();window.TinCanNodeStudio.openImageLightbox(\'' + escapeHtml(node.id) + '\',0)">⤢</button>' : "") +
             (imgUrl ? '<button type="button" class="ns-node-dl-btn" title="Download" onclick="event.stopPropagation();window.TinCanNodeStudio.downloadNode(\'' + escapeHtml(node.id) + '\')">↓</button>' : "") +
             (imgUrl
-              ? '<img src="' + escapeHtml(imgUrl) + '" alt="' + escapeHtml(node.label) + '" style="' + imgStyle + '" draggable="false" ondblclick="event.stopPropagation();window.TinCanNodeStudio.openImageLightbox(\'' + escapeHtml(node.id) + '\',0)">'
+              ? '<img src="' + escapeHtml(imgUrl) + '" alt="' + escapeHtml(node.label) + '" style="' + imgStyle + '" draggable="false" onload="window.TinCanNodeStudio._recordNaturalDims(\'' + escapeHtml(node.id) + '\',this.naturalWidth,this.naturalHeight)" ondblclick="event.stopPropagation();window.TinCanNodeStudio.openImageLightbox(\'' + escapeHtml(node.id) + '\',0)">'
               : renderTextCardInner(node)) +
             '<div class="ns-node-meta-overlay">' +
             '<div class="ns-node-prompt-txt">' + escapeHtml((node.metadata && node.metadata.prompt) || node.label) + "</div>" +
             '<div class="ns-node-sub-txt"><span>' + escapeHtml((node.metadata && node.metadata.resolution) || "1K") +
+            (node.naturalWidth && node.naturalHeight ? (" · " + node.naturalWidth + "×" + node.naturalHeight) : "") +
             '</span><span>' + escapeHtml(getModelName((node.metadata && node.metadata.model) || "gemini-nano-banana-2.1")) + "</span></div>" +
             "</div></div>";
         }
@@ -4566,6 +5169,7 @@ def _node_studio_js(initial_view: str) -> str:
            (isVisual ? '<span class="ns-qact-sep"></span><button type="button" class="ns-qact-btn" onclick="window.TinCanNodeStudio.viewOrConvertNodeSplat(\'' + escapeHtml(node.id) + '\')">❖ 3D Splat</button>' : "") +
            '<span class="ns-qact-sep"></span>' +
            '<button type="button" class="ns-qact-btn" onclick="window.TinCanNodeStudio.editNode(\'' + escapeHtml(node.id) + '\')">Edit</button>' +
+           '<button type="button" class="ns-qact-btn" onclick="window.TinCanNodeStudio.openTransformPopover(\'' + escapeHtml(node.id) + '\')">Transform</button>' +
            (mStatus === "image" ? '<button type="button" class="ns-qact-btn" onclick="window.TinCanNodeStudio.openFilterPopover(\'' + escapeHtml(node.id) + '\')">Filter</button>' : "") +
            '<button type="button" class="ns-qact-btn" onclick="window.TinCanNodeStudio.duplicateNode(\'' + escapeHtml(node.id) + '\')">Copy</button>' +
            '<button type="button" class="ns-qact-btn" onclick="window.TinCanNodeStudio.downloadNode(\'' + escapeHtml(node.id) + '\')">Download</button>' +
@@ -4574,11 +5178,15 @@ def _node_studio_js(initial_view: str) -> str:
            "</div>")
         : "";
 
-      const resizeHandle = mStatus !== "generating"
-        ? ('<div class="ns-resize-handle" data-resize-node-id="' + escapeHtml(node.id) + '" title="Drag to resize (double-click to expand)" ' +
-           'ondblclick="event.stopPropagation();window.TinCanNodeStudio.toggleNodeExpand(\'' + escapeHtml(node.id) + '\')">' +
-           '<svg viewBox="0 0 12 12" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">' +
-           '<path d="M11 3L3 11M11 7L7 11"/></svg></div>')
+      const resizeHandles = mStatus !== "generating"
+        ? ["nw", "n", "ne", "e", "se", "s", "sw", "w"].map((dir) => {
+            const isSe = dir === "se";
+            return '<div class="ns-resize-handle ns-resize-handle--' + dir + '" data-resize-node-id="' + escapeHtml(node.id) + '" data-resize-dir="' + dir + '"' +
+              (isSe ? ' title="Drag to resize (Shift=freeform · Alt=no snap · double-click=expand)" ondblclick="event.stopPropagation();window.TinCanNodeStudio.toggleNodeExpand(\'' + escapeHtml(node.id) + '\')"' : ' title="Drag to resize (' + dir.toUpperCase() + ')"') +
+              '>' +
+              (isSe ? '<svg viewBox="0 0 12 12" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M11 3L3 11M11 7L7 11"/></svg>' : "") +
+              "</div>";
+          }).join("")
         : "";
 
       return '<div id="nsCanvasNode-' + escapeHtml(node.id) + '" class="ns-canvas-node' + (isSel ? " is-selected" : "") + '" ' +
@@ -4587,7 +5195,7 @@ def _node_studio_js(initial_view: str) -> str:
         '<div class="ns-node-handle ns-node-handle--top" data-handle="top" data-node-id="' + escapeHtml(node.id) + '"></div>' +
         '<div class="ns-node-handle ns-node-handle--bottom" data-handle="bottom" data-node-id="' + escapeHtml(node.id) + '"></div>' +
         quickBar + filterPop +
-        '<div class="ns-morph-card">' + inner + resizeHandle + "</div>" +
+        '<div class="ns-morph-card">' + inner + resizeHandles + "</div>" +
         "</div>";
     }).join("");
 
@@ -4596,6 +5204,8 @@ def _node_studio_js(initial_view: str) -> str:
     renderLibraryViewGrid();
     mountAllSplatCanvases();
     mountAllMeshPreviews();
+    mountAllAudioWaveforms();
+    updateUndoRedoButtons();
     if (!state._suppressAutoSave && state.nodes.length > 0) {
       scheduleAutoSave();
     }
@@ -4824,6 +5434,7 @@ def _node_studio_js(initial_view: str) -> str:
     let h = 348;
     let vfsPath = "Synced to /worlds/torii_3e78434c/ ✓";
     const cleanLabel = parsed.prompt || rawCmd;
+    const activeAspect = (parsed.flags && parsed.flags.aspect) || state.aspectRatio || "1:1";
     if (parsed.modality === "text") {
       mStatus = "text";
       omniKind = "text";
@@ -4833,8 +5444,9 @@ def _node_studio_js(initial_view: str) -> str:
     } else if (parsed.modality === "image") {
       mStatus = "image";
       omniKind = "image";
-      w = 256;
-      h = 256;
+      const dim = _expectedNodeDimensions("image", "image", activeAspect);
+      w = dim.w;
+      h = dim.h;
       vfsPath = "";
     } else if (parsed.modality === "audio") {
       mStatus = "audio";
@@ -4845,8 +5457,9 @@ def _node_studio_js(initial_view: str) -> str:
     } else if (parsed.modality === "video") {
       mStatus = "video";
       omniKind = "video";
-      w = 320;
-      h = 250;
+      const dim = _expectedNodeDimensions("video", "video", activeAspect);
+      w = dim.w;
+      h = dim.h;
       vfsPath = "/videos/output.mp4";
     } else if (parsed.modality === "3d") {
       mStatus = "mesh3d";
@@ -4867,6 +5480,7 @@ def _node_studio_js(initial_view: str) -> str:
       h = 368;
       vfsPath = "/worlds/torii_3e78434c/refinedSplats_2000000.spz";
     }
+    const isVis = _isVisualMediaModality(parsed.modality);
     return {
       id: "omni-" + idSuffix,
       type: parsed.modality.toUpperCase(),
@@ -4878,6 +5492,10 @@ def _node_studio_js(initial_view: str) -> str:
       y: 110 + (idSuffix % 3) * 56,
       width: w,
       height: h,
+      aspectLocked: isVis,
+      naturalWidth: null,
+      naturalHeight: null,
+      transform: (parsed.modality === "image" || parsed.modality === "video") && activeAspect ? { aspect_ratio: activeAspect } : {},
       splatState: mStatus === "omni" ? {
         mode: "rgb",
         frustums: true,
@@ -4897,6 +5515,7 @@ def _node_studio_js(initial_view: str) -> str:
         rawCommand: rawCmd,
         model: parsed.model,
         modality: parsed.modality,
+        aspectRatio: activeAspect,
         audioKind: parsed.subcommand || state.audioKind || "music",
         tier: (parsed.flags && parsed.flags.tier) || state.meshTier || "Regular",
         fps: Number((parsed.flags && parsed.flags.fps) || state.videoFps || 60),
@@ -4943,9 +5562,11 @@ def _node_studio_js(initial_view: str) -> str:
       } catch (_e) {}
     }
 
+    pushUndoSnapshot();
     state.nodeSeq += 1;
     const parentIds = state.selectedIds.slice();
     const multiRefs = collectAllImageReferences();
+    await _preDownscaleReferences(multiRefs);
     const imageRefs = multiRefs.filter((r) => r.type === "image");
     const spawned = buildOmniNodeFromParsed(parsed, rawCmd, state.nodeSeq);
     const smartPos = _computeSmartNodePosition(parentIds, spawned.width || 320, spawned.height || 256);
@@ -5898,7 +6519,7 @@ def _node_studio_js(initial_view: str) -> str:
       if (!node.splatState) {
         node.splatState = { mode: "rgb", frustums: true, yaw: 0.42, pitch: 0.24, zoom: 1.0 };
       }
-      drawSplatSceneOnCanvas(canvasEl, node, node.splatState);
+      _bindDprCanvasObserver(canvasEl, () => drawSplatSceneOnCanvas(canvasEl, node, node.splatState));
 
       if (!canvasEl._splatBound) {
         canvasEl._splatBound = true;
@@ -6105,7 +6726,11 @@ def _node_studio_js(initial_view: str) -> str:
       if (modalSplatState.rafId && typeof window.cancelAnimationFrame === "function") {
         window.cancelAnimationFrame(modalSplatState.rafId);
       }
-      renderModalSplatFrame();
+      if (fallbackCanvas) {
+        _bindDprCanvasObserver(fallbackCanvas, () => renderModalSplatFrame());
+      } else {
+        renderModalSplatFrame();
+      }
     }
   }
 
@@ -6327,7 +6952,7 @@ def _node_studio_js(initial_view: str) -> str:
         if (!node._meshViewState) {
           node._meshViewState = { yaw: 0.55, pitch: 0.34, zoom: 1.0 };
         }
-        drawMeshWireframeOnCanvas(canvasEl, node, node._meshViewState);
+        _bindDprCanvasObserver(canvasEl, () => drawMeshWireframeOnCanvas(canvasEl, node, node._meshViewState));
 
         if (!canvasEl._meshWireBound) {
           canvasEl._meshWireBound = true;
@@ -6514,19 +7139,23 @@ def _node_studio_js(initial_view: str) -> str:
   }
 
   // =========================================================================
-  // Fullscreen Image Lightbox, Node Resize/Expand & Collection Utilities
+  // Fullscreen Image Lightbox, Node Resize/Expand, Crop & Collection Utilities
   // =========================================================================
   const lightboxState = {
     nodeId: null,
     index: 0,
-    zoomed: false
+    zoomed: false,
+    cropActive: false,
+    cropAspect: "free",
+    cropNorm: { x: 0, y: 0, w: 1, h: 1 }
   };
 
   function toggleNodeExpand(id) {
     const node = state.nodes.find((n) => n.id === id);
     if (!node) return;
+    pushUndoSnapshot();
     const mod = _getNodeModality(node);
-    const compact = _expectedNodeDimensions(mod, node.morphingStatus);
+    const compact = _expectedNodeDimensions(mod, node.morphingStatus, (node.transform && node.transform.aspect_ratio) || (node.metadata && node.metadata.aspectRatio));
     const isExpanded = (node.width || compact.w) >= compact.w + 110 || (node.height || compact.h) >= compact.h + 110;
     if (isExpanded) {
       node.width = node._prevCompactW || compact.w;
@@ -6545,6 +7174,152 @@ def _node_studio_js(initial_view: str) -> str:
     }
     _ensureNodeVisible(node.x, node.y, node.width, node.height);
     renderNodes();
+  }
+
+  function _clampCropNorm(c) {
+    const x = Math.max(0, Math.min(0.95, Number(c && c.x) || 0));
+    const y = Math.max(0, Math.min(0.95, Number(c && c.y) || 0));
+    const w = Math.max(0.05, Math.min(1 - x, Number(c && c.w) || 1));
+    const h = Math.max(0.05, Math.min(1 - y, Number(c && c.h) || 1));
+    return {
+      x: Number(x.toFixed(4)),
+      y: Number(y.toFixed(4)),
+      w: Number(w.toFixed(4)),
+      h: Number(h.toFixed(4))
+    };
+  }
+
+  function _drawCropGridCanvas() {
+    const canvas = $("nsCropGridCanvas");
+    if (!canvas || typeof canvas.getContext !== "function") return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    const w = canvas.width || 1;
+    const h = canvas.height || 1;
+    ctx.clearRect(0, 0, w, h);
+    if (!lightboxState.cropActive) return;
+    const cn = _clampCropNorm(lightboxState.cropNorm);
+    const rx = cn.x * w;
+    const ry = cn.y * h;
+    const rw = cn.w * w;
+    const rh = cn.h * h;
+    ctx.fillStyle = "rgba(0, 0, 0, 0.5)";
+    ctx.fillRect(0, 0, w, ry);
+    ctx.fillRect(0, ry + rh, w, h - (ry + rh));
+    ctx.fillRect(0, ry, rx, rh);
+    ctx.fillRect(rx + rw, ry, w - (rx + rw), rh);
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.45)";
+    ctx.lineWidth = 1;
+    for (let i = 1; i <= 2; i++) {
+      const lx = rx + (rw * i) / 3;
+      const ly = ry + (rh * i) / 3;
+      ctx.beginPath(); ctx.moveTo(lx, ry); ctx.lineTo(lx, ry + rh); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(rx, ly); ctx.lineTo(rx + rw, ly); ctx.stroke();
+    }
+  }
+
+  function _renderCropOverlay() {
+    const overlay = $("nsCropOverlay");
+    const box = $("nsCropBox");
+    const toolbar = $("nsCropToolbar");
+    const cropBtn = $("nsLightboxCropBtn");
+    const info = $("nsCropRatioInfo");
+    const active = !!lightboxState.cropActive;
+    if (overlay) overlay.classList.toggle("hidden", !active);
+    if (toolbar) toolbar.classList.toggle("hidden", !active);
+    if (cropBtn) cropBtn.classList.toggle("is-active", active);
+    if (!active) return;
+
+    const cn = _clampCropNorm(lightboxState.cropNorm);
+    lightboxState.cropNorm = cn;
+    if (box && box.style) {
+      box.style.left = (cn.x * 100).toFixed(2) + "%";
+      box.style.top = (cn.y * 100).toFixed(2) + "%";
+      box.style.width = (cn.w * 100).toFixed(2) + "%";
+      box.style.height = (cn.h * 100).toFixed(2) + "%";
+    }
+    if (info) {
+      const node = state.nodes.find((n) => n.id === lightboxState.nodeId);
+      const nw = (node && node.naturalWidth) || 0;
+      const nh = (node && node.naturalHeight) || 0;
+      const pxStr = nw && nh ? (" (" + Math.round(cn.w * nw) + "×" + Math.round(cn.h * nh) + "px)") : "";
+      info.textContent = "x=" + cn.x.toFixed(2) + " y=" + cn.y.toFixed(2) + " w=" + cn.w.toFixed(2) + " h=" + cn.h.toFixed(2) + pxStr;
+    }
+    const gridCanvas = $("nsCropGridCanvas");
+    if (gridCanvas) {
+      _bindDprCanvasObserver(gridCanvas, _drawCropGridCanvas);
+    }
+  }
+
+  function toggleLightboxCrop(forceActive) {
+    if (!lightboxState.nodeId) return;
+    lightboxState.cropActive = typeof forceActive === "boolean" ? forceActive : !lightboxState.cropActive;
+    if (lightboxState.cropActive) {
+      lightboxState.zoomed = false;
+      const node = state.nodes.find((n) => n.id === lightboxState.nodeId);
+      const existing = node && node.transform && node.transform.crop_norm;
+      lightboxState.cropNorm = existing ? _clampCropNorm(existing) : { x: 0.05, y: 0.05, w: 0.9, h: 0.9 };
+    }
+    renderLightboxView();
+  }
+
+  function setCropAspect(aspect) {
+    lightboxState.cropAspect = aspect || "free";
+    if (aspect && aspect !== "free") {
+      const ratio = _parseAspectRatioValue(aspect);
+      const cn = _clampCropNorm(lightboxState.cropNorm);
+      let nw = cn.w;
+      let nh = nw / ratio;
+      if (cn.y + nh > 1) {
+        nh = 1 - cn.y;
+        nw = nh * ratio;
+      }
+      lightboxState.cropNorm = _clampCropNorm({ x: cn.x, y: cn.y, w: nw, h: nh });
+    }
+    _renderCropOverlay();
+  }
+
+  function resetLightboxCrop() {
+    lightboxState.cropNorm = { x: 0, y: 0, w: 1, h: 1 };
+    lightboxState.cropAspect = "free";
+    const sel = $("nsCropAspectSelect");
+    if (sel) sel.value = "free";
+    _renderCropOverlay();
+  }
+
+  async function applyLightboxCrop() {
+    if (!lightboxState.nodeId) return;
+    const node = state.nodes.find((n) => n.id === lightboxState.nodeId);
+    if (!node) return;
+    pushUndoSnapshot();
+    const cn = _clampCropNorm(lightboxState.cropNorm);
+    if (!node.transform || typeof node.transform !== "object") node.transform = {};
+    node.transform.crop_norm = cn;
+    if (lightboxState.cropAspect && lightboxState.cropAspect !== "free") {
+      node.transform.aspect_ratio = lightboxState.cropAspect;
+      node.transform.aspect_mode = "preset";
+    }
+    const vfsPath = _extractSpaceVfsPath(node);
+    if (vfsPath && typeof fetch === "function") {
+      const tgt = _resolveSpaceTarget();
+      try {
+        await fetch("/api/media/transform", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            scope: tgt.scope,
+            owner_id: tgt.owner_id,
+            path: vfsPath,
+            mode: "metadata_only",
+            spec: Object.assign({}, node.transform, { crop_norm: cn })
+          })
+        });
+      } catch (_e) {}
+    }
+    lightboxState.cropActive = false;
+    renderLightboxView();
+    renderNodes();
+    showToast("Saved crop_norm (" + Math.round(cn.w * 100) + "% × " + Math.round(cn.h * 100) + "%) onto node", false);
   }
 
   function renderLightboxView() {
@@ -6608,6 +7383,7 @@ def _node_studio_js(initial_view: str) -> str:
         stripEl.innerHTML = "";
       }
     }
+    _renderCropOverlay();
   }
 
   function openImageLightbox(nodeId, index) {
@@ -6617,6 +7393,7 @@ def _node_studio_js(initial_view: str) -> str:
     lightboxState.nodeId = node.id;
     lightboxState.index = typeof index === "number" ? index : 0;
     lightboxState.zoomed = false;
+    lightboxState.cropActive = false;
     const modal = $("nsImageLightboxModal");
     if (modal) modal.classList.remove("hidden");
     renderLightboxView();
@@ -6628,6 +7405,8 @@ def _node_studio_js(initial_view: str) -> str:
     lightboxState.nodeId = null;
     lightboxState.index = 0;
     lightboxState.zoomed = false;
+    lightboxState.cropActive = false;
+    _renderCropOverlay();
   }
 
   function stepLightbox(delta) {
@@ -6680,6 +7459,7 @@ def _node_studio_js(initial_view: str) -> str:
     const imgs = node ? _getNodeImages(node) : [];
     const active = imgs[lightboxState.index];
     if (!node || !active) return;
+    pushUndoSnapshot();
     state.nodeSeq += 1;
     const nid = node.id + "-pick-" + state.nodeSeq;
     const pos = _computeSmartNodePosition([node.id], 256, 256);
@@ -6693,6 +7473,10 @@ def _node_studio_js(initial_view: str) -> str:
       y: pos.y,
       width: 256,
       height: 256,
+      aspectLocked: true,
+      naturalWidth: null,
+      naturalHeight: null,
+      transform: {},
       content: {
         imageUrl: active.imageUrl,
         base64: active.base64 || _extractDataUrlBase64(active.imageUrl),
@@ -6732,6 +7516,7 @@ def _node_studio_js(initial_view: str) -> str:
     const node = state.nodes.find((n) => n.id === nodeId);
     const imgs = node ? _getNodeImages(node) : [];
     if (!node || imgs.length <= 1) return;
+    pushUndoSnapshot();
     const spawnedIds = [];
     imgs.forEach((im, idx) => {
       state.nodeSeq += 1;
@@ -6747,6 +7532,10 @@ def _node_studio_js(initial_view: str) -> str:
         y: pos.y,
         width: 256,
         height: 256,
+        aspectLocked: true,
+        naturalWidth: null,
+        naturalHeight: null,
+        transform: {},
         content: {
           imageUrl: im.imageUrl,
           base64: im.base64 || _extractDataUrlBase64(im.imageUrl),
@@ -7074,16 +7863,25 @@ def _node_studio_js(initial_view: str) -> str:
       const c = n.content || {};
       const meta = n.metadata || {};
       let preview = "";
-      if (mod === "image" && c.imageUrl) {
+      const spaceThumbUrl = _buildSpacePreviewUrl(n, 320, 200);
+      if (mod === "image" && (c.imageUrl || spaceThumbUrl)) {
         const libImgs = _getNodeImages(n);
-        preview = '<img src="' + escapeHtml(c.imageUrl) + '" alt="' + escapeHtml(n.label || n.id) + '" style="cursor:zoom-in;" onclick="event.stopPropagation();window.TinCanNodeStudio.openImageLightbox(\'' + nid + '\',0)">' +
+        const imgSrc = spaceThumbUrl || c.imageUrl;
+        const fallbackAttr = (spaceThumbUrl && c.imageUrl && spaceThumbUrl !== c.imageUrl)
+          ? (' data-fallback-src="' + escapeHtml(c.imageUrl) + '" onerror="if(this.dataset.fallbackSrc&&this.src!==this.dataset.fallbackSrc)this.src=this.dataset.fallbackSrc;"')
+          : "";
+        preview = '<img loading="lazy" src="' + escapeHtml(imgSrc) + '" alt="' + escapeHtml(n.label || n.id) + '" style="cursor:zoom-in;"' + fallbackAttr + ' onclick="event.stopPropagation();window.TinCanNodeStudio.openImageLightbox(\'' + nid + '\',0)">' +
           (libImgs.length > 1 ? '<span class="ns-collection-idx" style="top:6px;right:6px;left:auto;">' + libImgs.length + " IMGS</span>" : "");
       } else if (mod === "text") {
         preview = '<div class="ns-lib-preview-text">' + escapeHtml(String(c.text || n.label || "").slice(0, 140)) + "</div>";
       } else if (mod === "video") {
-        preview = _isPlayableVideoUrl(c.videoUrl)
-          ? '<video muted playsinline src="' + escapeHtml(c.videoUrl) + '"></video>'
-          : '<span>▶ VIDEO · ' + escapeHtml(meta.jobStatus || "MP4") + "</span>";
+        if (spaceThumbUrl) {
+          preview = '<img loading="lazy" src="' + escapeHtml(spaceThumbUrl) + '" alt="' + escapeHtml(n.label || n.id) + '"><span class="ns-lib-play-badge">▶ MP4</span>';
+        } else {
+          preview = _isPlayableVideoUrl(c.videoUrl)
+            ? '<video muted playsinline src="' + escapeHtml(c.videoUrl) + '"></video>'
+            : '<span>▶ VIDEO · ' + escapeHtml(meta.jobStatus || "MP4") + "</span>";
+        }
       } else if (mod === "audio") {
         preview = '<span>♪ AUDIO · ' + escapeHtml(String(c.kind || meta.audioKind || "WAV").toUpperCase()) + "</span>";
       } else if (mod === "3d") {
@@ -7134,15 +7932,30 @@ def _node_studio_js(initial_view: str) -> str:
     if (view === "library") renderLibraryViewGrid();
   }
 
-  function _expectedNodeDimensions(modality, morphingStatus) {
+  function _expectedNodeDimensions(modality, morphingStatus, aspectRatio) {
     const mod = String(modality || "").toLowerCase();
     const st = String(morphingStatus || "").toLowerCase();
     if (mod === "text" || st === "text" || st === "message") return { w: 340, h: 250 };
-    if (mod === "video" || st === "video") return { w: 320, h: 250 };
     if (mod === "audio" || st === "audio") return { w: 320, h: 256 };
     if (mod === "3d" || st === "mesh3d") return { w: 320, h: 326 };
     if (mod === "atlas" || st === "omni") return { w: 340, h: 348 };
-    return { w: 256, h: 256 };
+    const arStr = aspectRatio || state.aspectRatio || "1:1";
+    const ratio = _parseAspectRatioValue(arStr);
+    if (mod === "video" || st === "video") {
+      if (!aspectRatio && (!state.aspectRatio || state.aspectRatio === "1:1")) {
+        return { w: 320, h: 250 };
+      }
+      if (arStr === "1:1") return { w: 320, h: 250 };
+      const baseArea = 320 * 250;
+      const vw = Math.max(200, Math.min(480, Math.round(Math.sqrt(baseArea * ratio))));
+      const vh = Math.max(150, Math.min(480, Math.round(vw / ratio)));
+      return { w: vw, h: vh };
+    }
+    if (arStr === "1:1" || !ratio) return { w: 256, h: 256 };
+    const area = 256 * 256;
+    const iw = Math.max(160, Math.min(480, Math.round(Math.sqrt(area * ratio))));
+    const ih = Math.max(140, Math.min(480, Math.round(iw / ratio)));
+    return { w: iw, h: ih };
   }
 
   function _getNodeLayoutBox(n) {
@@ -7280,6 +8093,7 @@ def _node_studio_js(initial_view: str) -> str:
 
   function autoLayout() {
     if (!state.nodes.length) return;
+    pushUndoSnapshot();
     const nodeById = {};
     state.nodes.forEach((n) => { nodeById[n.id] = n; });
     const inDeg = {};
@@ -7445,11 +8259,14 @@ def _node_studio_js(initial_view: str) -> str:
     renderNodes();
   }
 
-  function deleteNode(id) {
+  function deleteNode(id, skipUndo) {
     const target = state.nodes.find((n) => n.id === id);
-    if (target) _cleanupNodeResources(target);
+    if (!target) return;
+    if (!skipUndo) pushUndoSnapshot();
+    _cleanupNodeResources(target);
     if (modalMeshState.activeNodeId === id) closeMeshViewer();
     if (lightboxState.nodeId === id) closeImageLightbox();
+    if (state.openTransformNodeId === id) closeTransformPopover();
     state.edges = state.edges.filter((e) => e.source !== id && e.target !== id);
     state.nodes = state.nodes.filter((n) => n.id !== id);
     state.selectedIds = state.selectedIds.filter((s) => s !== id);
@@ -7460,6 +8277,7 @@ def _node_studio_js(initial_view: str) -> str:
   function duplicateNode(id) {
     const orig = state.nodes.find((n) => n.id === id);
     if (!orig) return;
+    pushUndoSnapshot();
     state.nodeSeq += 1;
     const copy = JSON.parse(JSON.stringify(orig));
     copy.id = id + "-copy-" + state.nodeSeq;
@@ -7501,6 +8319,7 @@ def _node_studio_js(initial_view: str) -> str:
   function toggleNodeFilter(nodeId, filterId) {
     const node = state.nodes.find((n) => n.id === nodeId);
     if (!node) return;
+    pushUndoSnapshot();
     if (!node.filters) node.filters = {};
     node.filters[filterId] = !node.filters[filterId];
     renderNodes();
@@ -7712,6 +8531,7 @@ def _node_studio_js(initial_view: str) -> str:
       reader.onload = function () {
         const dataUrl = String(reader.result || "");
         const b64 = _extractDataUrlBase64(dataUrl);
+        pushUndoSnapshot();
         state.nodeSeq += 1;
         const nid = "uploaded-" + state.nodeSeq;
         state.nodes.push({
@@ -7724,6 +8544,10 @@ def _node_studio_js(initial_view: str) -> str:
           y: Math.round(flowY + (audioFiles.length + idx) * 28),
           width: 256,
           height: 256,
+          aspectLocked: true,
+          naturalWidth: null,
+          naturalHeight: null,
+          transform: {},
           content: { imageUrl: dataUrl, base64: b64, mimeType: file.type || "image/jpeg" },
           metadata: { resolution: "1024x1024", model: "Uploaded", prompt: "Uploaded: " + file.name },
           filters: {}
@@ -7742,6 +8566,7 @@ def _node_studio_js(initial_view: str) -> str:
   function spawnAssetNode(assetId) {
     const asset = ASSETS.find((a) => a.id === assetId);
     if (!asset) return;
+    pushUndoSnapshot();
     state.nodeSeq += 1;
     const nid = "asset-" + state.nodeSeq;
     const assetPos = _computeSmartNodePosition([], 280, 160);
@@ -7754,6 +8579,10 @@ def _node_studio_js(initial_view: str) -> str:
       y: assetPos.y,
       width: 280,
       height: 160,
+      aspectLocked: false,
+      naturalWidth: null,
+      naturalHeight: null,
+      transform: {},
       content: { text: asset.name + " [" + asset.tag + "] loaded from Lumina Library" },
       metadata: { prompt: asset.name, model: "Lumina 3D" },
       filters: {}
@@ -7908,6 +8737,7 @@ def _node_studio_js(initial_view: str) -> str:
     }
 
     // 5. Image, Text, and Video -> /api/nodes/generate (Nano Banana, Gemini Pro, DeepSeek, Gemma, Kling, LTX)
+    pushUndoSnapshot();
     state.activeRuns += 1;
     renderPromptIslandStatus();
     showToast("", false);
@@ -7924,10 +8754,11 @@ def _node_studio_js(initial_view: str) -> str:
       : (activeMod === "video" ? "VIDEO" : (mode === "MERGE" ? "MERGED" : (mode === "EDIT" ? "EDITED" : "GENERATED")));
 
     const allRefs = collectAllImageReferences();
+    await _preDownscaleReferences(allRefs);
     const imgCountReq = activeMod === "image" ? Math.max(1, Math.min(4, parseInt(state.imageCount, 10) || 1)) : 1;
     const finalDim = (activeMod === "image" && imgCountReq > 1)
       ? { w: 360, h: 380 }
-      : _expectedNodeDimensions(activeMod, activeMod);
+      : _expectedNodeDimensions(activeMod, activeMod, state.aspectRatio);
     const slot = _computeSmartNodePosition(parentIds, finalDim.w, finalDim.h);
     const spinX = Math.round(slot.x + (finalDim.w - 96) / 2);
     const spinY = Math.round(slot.y + (finalDim.h - 96) / 2);
@@ -7942,12 +8773,17 @@ def _node_studio_js(initial_view: str) -> str:
       y: spinY,
       width: 96,
       height: 96,
+      aspectLocked: _isVisualMediaModality(activeMod),
+      naturalWidth: null,
+      naturalHeight: null,
+      transform: (activeMod === "image" || activeMod === "video") && state.aspectRatio ? { aspect_ratio: state.aspectRatio } : {},
       _targetSlot: { x: slot.x, y: slot.y, w: finalDim.w, h: finalDim.h, spinX: spinX, spinY: spinY },
       content: {},
       metadata: {
         prompt: prompt,
         model: state.model,
         modality: activeMod,
+        aspectRatio: state.aspectRatio,
         resolution: state.resolution,
         fps: Number(state.videoFps || 60),
         conversationHistory: []
@@ -8071,7 +8907,8 @@ def _node_studio_js(initial_view: str) -> str:
 
       if (isAsyncVideo) {
         newNode.morphingStatus = "video";
-        _expandGeneratingSlot(320, 250);
+        const vDim = _expectedNodeDimensions("video", "video", state.aspectRatio);
+        _expandGeneratingSlot(vDim.w, vDim.h);
         newNode.metadata.jobId =
           data.job_id ||
           (data.result && (data.result.jobId || data.result.job_id)) ||
@@ -8095,11 +8932,13 @@ def _node_studio_js(initial_view: str) -> str:
         _expandGeneratingSlot(340, 250);
       } else if (activeMod === "video" || newNode.content.videoUrl) {
         newNode.morphingStatus = "video";
-        _expandGeneratingSlot(320, 250);
+        const vDim2 = _expectedNodeDimensions("video", "video", state.aspectRatio);
+        _expandGeneratingSlot(vDim2.w, vDim2.h);
       } else if (newNode.content.imageUrl) {
         newNode.morphingStatus = "image";
         const isColl = Array.isArray(newNode.content.images) && newNode.content.images.length > 1;
-        _expandGeneratingSlot(isColl ? 360 : 256, isColl ? 380 : 256);
+        const iDim = _expectedNodeDimensions("image", "image", (newNode.metadata && newNode.metadata.aspectRatio) || state.aspectRatio);
+        _expandGeneratingSlot(isColl ? 360 : iDim.w, isColl ? 380 : iDim.h);
       } else {
         newNode.morphingStatus = "text";
         _expandGeneratingSlot(340, 250);
@@ -8173,10 +9012,13 @@ def _node_studio_js(initial_view: str) -> str:
     renderPromptIslandStatus();
     applyCanvasTransform();
     updateApiBadges();
+    updateUndoRedoButtons();
     mountAllSplatCanvases();
     mountAllMeshPreviews();
+    mountAllAudioWaveforms();
     renderConversationView();
     renderLibraryViewGrid();
+    _bindCropDragEvents();
 
     const qGraph = params ? (params.get("graph") || params.get("file")) : null;
     (async function () {
@@ -8245,16 +9087,34 @@ def _node_studio_js(initial_view: str) -> str:
         if (resizeEl) {
           ev.preventDefault();
           ev.stopPropagation();
-          const rnid = resizeEl.dataset.resizeNodeId;
+          const rnid = resizeEl.dataset && resizeEl.dataset.resizeNodeId;
+          const rdir = (resizeEl.dataset && resizeEl.dataset.resizeDir) || "se";
           const rnode = state.nodes.find((n) => n.id === rnid);
           if (rnode) {
+            const startX = Number(rnode.x) || 0;
+            const startY = Number(rnode.y) || 0;
+            const startW = Number(rnode.width) || 320;
+            const startH = Number(rnode.height) || 240;
+            const group = (state.selectedIds.length > 1 && state.selectedIds.indexOf(rnid) !== -1)
+              ? state.selectedIds.map((sid) => {
+                  const sn = state.nodes.find((x) => x.id === sid);
+                  return sn ? { id: sn.id, x: Number(sn.x) || 0, y: Number(sn.y) || 0, w: Number(sn.width) || 256, h: Number(sn.height) || 256 } : null;
+                }).filter(Boolean)
+              : null;
             state.resizeNodeId = rnid;
             state.resizeStart = {
               x: ev.clientX,
               y: ev.clientY,
-              w: Number(rnode.width) || 320,
-              h: Number(rnode.height) || 240
+              startX: startX,
+              startY: startY,
+              w: startW,
+              h: startH,
+              dir: rdir,
+              aspect: _resolveNodeAspect(rnode),
+              group: group,
+              beforeSnapshot: _captureUndoSnapshot()
             };
+            _setBodyDragClass(true);
           }
           return;
         }
@@ -8296,7 +9156,9 @@ def _node_studio_js(initial_view: str) -> str:
           const node = state.nodes.find((n) => n.id === nid);
           if (node) {
             state.dragNodeId = nid;
+            state.dragNodeStart = { x: Number(node.x) || 0, y: Number(node.y) || 0, beforeSnapshot: _captureUndoSnapshot() };
             state.dragNodeOffset = { x: ev.clientX / state.zoom - node.x, y: ev.clientY / state.zoom - node.y };
+            _setBodyDragClass(true);
           }
           return;
         }
@@ -8387,12 +9249,108 @@ def _node_studio_js(initial_view: str) -> str:
         const node = state.nodes.find((n) => n.id === state.resizeNodeId);
         if (node) {
           const z = state.zoom || 1;
-          const nextW = Math.max(220, Math.min(1100, Math.round(state.resizeStart.w + (ev.clientX - state.resizeStart.x) / z)));
-          const nextH = Math.max(140, Math.min(1000, Math.round(state.resizeStart.h + (ev.clientY - state.resizeStart.y) / z)));
-          node.width = nextW;
-          node.height = nextH;
+          const dx = (ev.clientX - state.resizeStart.x) / z;
+          const dy = (ev.clientY - state.resizeStart.y) / z;
+          const dir = state.resizeStart.dir || "se";
+          const hasN = dir.indexOf("n") !== -1;
+          const hasS = dir.indexOf("s") !== -1;
+          const hasW = dir.indexOf("w") !== -1;
+          const hasE = dir.indexOf("e") !== -1;
+          const isCorner = (hasN || hasS) && (hasW || hasE);
+          const startX = typeof state.resizeStart.startX === "number" ? state.resizeStart.startX : (Number(node.x) || 0);
+          const startY = typeof state.resizeStart.startY === "number" ? state.resizeStart.startY : (Number(node.y) || 0);
+          const startW = state.resizeStart.w || 320;
+          const startH = state.resizeStart.h || 240;
+          const baseLocked = typeof node.aspectLocked === "boolean" ? node.aspectLocked : _defaultAspectLocked(node);
+          const lockAspect = isCorner ? (ev.shiftKey ? !baseLocked : baseLocked) : false;
+          const useSnap = !!state.snapToGrid && !ev.altKey;
+          const minW = 160, maxW = 1400, minH = 120, maxH = 1200;
+
+          let rawW = hasE ? (startW + dx) : (hasW ? (startW - dx) : startW);
+          let rawH = hasS ? (startH + dy) : (hasN ? (startH - dy) : startH);
+          if (useSnap) {
+            if (hasE || hasW) rawW = Math.round(rawW / GRID_SNAP_PX) * GRID_SNAP_PX;
+            if (hasN || hasS) rawH = Math.round(rawH / GRID_SNAP_PX) * GRID_SNAP_PX;
+          }
+          let newW = Math.max(minW, Math.min(maxW, Math.round(rawW)));
+          let newH = Math.max(minH, Math.min(maxH, Math.round(rawH)));
+
+          if (lockAspect) {
+            const ratio = state.resizeStart.aspect || (startW / Math.max(1, startH)) || 1;
+            const driveW = Math.abs(dx) / Math.max(1, startW) >= Math.abs(dy) / Math.max(1, startH);
+            if (driveW) {
+              newH = Math.max(minH, Math.min(maxH, Math.round(newW / ratio)));
+              newW = Math.max(minW, Math.min(maxW, Math.round(newH * ratio)));
+            } else {
+              newW = Math.max(minW, Math.min(maxW, Math.round(newH * ratio)));
+              newH = Math.max(minH, Math.min(maxH, Math.round(newW / ratio)));
+            }
+          }
+
+          const newX = hasW ? Math.round(startX + (startW - newW)) : startX;
+          const newY = hasN ? Math.round(startY + (startH - newH)) : startY;
+          node.x = newX;
+          node.y = newY;
+          node.width = newW;
+          node.height = newH;
+
           const el = $("nsCanvasNode-" + node.id);
-          if (el) { el.style.width = nextW + "px"; el.style.height = nextH + "px"; }
+          if (el && el.style) {
+            el.style.left = newX + "px";
+            el.style.top = newY + "px";
+            el.style.width = newW + "px";
+            el.style.height = newH + "px";
+          }
+
+          if (!isCorner) {
+            const mod = _getNodeModality(node);
+            if (mod === "image" || mod === "video") {
+              if (!node.transform || typeof node.transform !== "object") node.transform = {};
+              if (!node.transform.fit_mode) node.transform.fit_mode = "cover";
+              const fitCss = _fitModeToCss(node.transform.fit_mode);
+              if (el && typeof el.querySelectorAll === "function") {
+                el.querySelectorAll("img, video").forEach((mediaEl) => {
+                  if (mediaEl && mediaEl.style) mediaEl.style.objectFit = fitCss;
+                });
+              }
+            }
+          }
+
+          if (state.resizeStart.group && state.resizeStart.group.length > 1) {
+            const scaleX = newW / Math.max(1, startW);
+            const scaleY = newH / Math.max(1, startH);
+            const anchorX = hasW ? (startX + startW) : startX;
+            const anchorY = hasN ? (startY + startH) : startY;
+            state.resizeStart.group.forEach((gItem) => {
+              if (gItem.id === node.id) return;
+              const gn = state.nodes.find((x) => x.id === gItem.id);
+              if (!gn) return;
+              gn.x = Math.round(anchorX + (gItem.x - anchorX) * scaleX);
+              gn.y = Math.round(anchorY + (gItem.y - anchorY) * scaleY);
+              gn.width = Math.max(120, Math.min(1400, Math.round(gItem.w * scaleX)));
+              gn.height = Math.max(100, Math.min(1200, Math.round(gItem.h * scaleY)));
+              const gel = $("nsCanvasNode-" + gn.id);
+              if (gel && gel.style) {
+                gel.style.left = gn.x + "px";
+                gel.style.top = gn.y + "px";
+                gel.style.width = gn.width + "px";
+                gel.style.height = gn.height + "px";
+              }
+              if (!isCorner) {
+                const gmod = _getNodeModality(gn);
+                if (gmod === "image" || gmod === "video") {
+                  if (!gn.transform || typeof gn.transform !== "object") gn.transform = {};
+                  if (!gn.transform.fit_mode) gn.transform.fit_mode = "cover";
+                  const gfitCss = _fitModeToCss(gn.transform.fit_mode);
+                  if (gel && typeof gel.querySelectorAll === "function") {
+                    gel.querySelectorAll("img, video").forEach((mediaEl) => {
+                      if (mediaEl && mediaEl.style) mediaEl.style.objectFit = gfitCss;
+                    });
+                  }
+                }
+              }
+            });
+          }
           renderEdges();
         }
         return;
@@ -8400,10 +9358,17 @@ def _node_studio_js(initial_view: str) -> str:
       if (state.dragNodeId) {
         const node = state.nodes.find((n) => n.id === state.dragNodeId);
         if (node) {
-          node.x = Math.round(ev.clientX / state.zoom - state.dragNodeOffset.x);
-          node.y = Math.round(ev.clientY / state.zoom - state.dragNodeOffset.y);
+          const useSnap = !!state.snapToGrid && !ev.altKey;
+          let nx = Math.round(ev.clientX / state.zoom - state.dragNodeOffset.x);
+          let ny = Math.round(ev.clientY / state.zoom - state.dragNodeOffset.y);
+          if (useSnap) {
+            nx = Math.round(nx / GRID_SNAP_PX) * GRID_SNAP_PX;
+            ny = Math.round(ny / GRID_SNAP_PX) * GRID_SNAP_PX;
+          }
+          node.x = nx;
+          node.y = ny;
           const el = $("nsCanvasNode-" + node.id);
-          if (el) { el.style.left = node.x + "px"; el.style.top = node.y + "px"; }
+          if (el && el.style) { el.style.left = node.x + "px"; el.style.top = node.y + "px"; }
           renderEdges();
         }
       } else if (state.isPanning) {
@@ -8424,6 +9389,7 @@ def _node_studio_js(initial_view: str) -> str:
       if (state.connectFromId) {
         const targetHandle = ev.target && ev.target.closest ? ev.target.closest("[data-node-id]") : null;
         if (targetHandle && targetHandle.dataset.nodeId !== state.connectFromId) {
+          pushUndoSnapshot();
           state.edges.push({
             id: "e-" + state.connectFromId + "-" + targetHandle.dataset.nodeId,
             source: state.connectFromId,
@@ -8434,8 +9400,25 @@ def _node_studio_js(initial_view: str) -> str:
         state.connectFromId = null;
       }
       if (state.resizeNodeId) {
+        const rNode = state.nodes.find((n) => n.id === state.resizeNodeId);
+        if (rNode && state.resizeStart && state.resizeStart.beforeSnapshot &&
+            (rNode.width !== state.resizeStart.w || rNode.height !== state.resizeStart.h ||
+             rNode.x !== state.resizeStart.startX || rNode.y !== state.resizeStart.startY)) {
+          pushUndoSnapshot(state.resizeStart.beforeSnapshot);
+        }
         state.resizeNodeId = null;
         state.resizeStart = null;
+        _setBodyDragClass(false);
+        if (!state._suppressAutoSave && state.nodes.length > 0) scheduleAutoSave();
+      }
+      if (state.dragNodeId) {
+        const dNode = state.nodes.find((n) => n.id === state.dragNodeId);
+        if (dNode && state.dragNodeStart && state.dragNodeStart.beforeSnapshot &&
+            (dNode.x !== state.dragNodeStart.x || dNode.y !== state.dragNodeStart.y)) {
+          pushUndoSnapshot(state.dragNodeStart.beforeSnapshot);
+        }
+        state.dragNodeStart = null;
+        _setBodyDragClass(false);
         if (!state._suppressAutoSave && state.nodes.length > 0) scheduleAutoSave();
       }
       state.isDraggingPill = false;
@@ -8516,6 +9499,17 @@ def _node_studio_js(initial_view: str) -> str:
         }
         return;
       }
+      if ((ev.metaKey || ev.ctrlKey) && ev.key && ev.key.toLowerCase() === "z") {
+        ev.preventDefault();
+        if (ev.shiftKey) redo();
+        else undo();
+        return;
+      }
+      if ((ev.metaKey || ev.ctrlKey) && ev.key && ev.key.toLowerCase() === "y") {
+        ev.preventDefault();
+        redo();
+        return;
+      }
       const lbModal = $("nsImageLightboxModal");
       if (lbModal && !lbModal.classList.contains("hidden")) {
         if (ev.key === "Escape") { ev.preventDefault(); closeImageLightbox(); return; }
@@ -8539,7 +9533,8 @@ def _node_studio_js(initial_view: str) -> str:
       }
       if ((ev.key === "Delete" || ev.key === "Backspace") && state.selectedIds.length) {
         ev.preventDefault();
-        state.selectedIds.slice().forEach(deleteNode);
+        pushUndoSnapshot();
+        state.selectedIds.slice().forEach((sid) => deleteNode(sid, true));
       } else if ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === "a") {
         if (state.nodes.length >= 3) { ev.preventDefault(); autoLayout(); }
       } else if (ev.key.toLowerCase() === "a") {
@@ -8646,6 +9641,9 @@ def _node_studio_js(initial_view: str) -> str:
         content.audioUrl = "data:" + (content.mimeType || "audio/mpeg") + ";base64," + content.audioBytesB64;
         if (content.audioRawUrl && content.audioRawUrl.indexOf("blob:") === 0) content.audioRawUrl = "";
       }
+      const normTransform = (n.transform && typeof n.transform === "object" && !Array.isArray(n.transform))
+        ? Object.assign({}, n.transform)
+        : {};
       return {
         id: n.id,
         type: n.type,
@@ -8657,10 +9655,14 @@ def _node_studio_js(initial_view: str) -> str:
         y: n.y,
         width: n.width,
         height: n.height,
+        aspectLocked: typeof n.aspectLocked === "boolean" ? n.aspectLocked : _defaultAspectLocked(n),
+        naturalWidth: (typeof n.naturalWidth === "number" && n.naturalWidth > 0) ? n.naturalWidth : null,
+        naturalHeight: (typeof n.naturalHeight === "number" && n.naturalHeight > 0) ? n.naturalHeight : null,
         splatState: n.splatState ? Object.assign({}, n.splatState) : undefined,
         content: content,
         metadata: Object.assign({}, n.metadata || {}),
-        filters: Object.assign({}, n.filters || {})
+        filters: Object.assign({}, n.filters || {}),
+        transform: normTransform
       };
     });
     const cleanRefs = state.references.map((r) => {
@@ -8720,7 +9722,21 @@ def _node_studio_js(initial_view: str) -> str:
       closeImageLightbox();
       state.graphName = _cleanGraphName((meta && meta.name) || graphObj.name || state.graphName);
       state.graphPath = (meta && meta.path) || graphObj.path || ("/nodes/" + state.graphName + ".nodes.json");
-      state.nodes = nodes.map((n) => Object.assign({}, n, { _splatCloud: null, _splatImgLoading: false, _glbBlobUrl: "", _glbBlobSourceB64: "" }));
+      state.nodes = nodes.map((n) => {
+        const hydrated = Object.assign({}, n, {
+          _splatCloud: null,
+          _splatImgLoading: false,
+          _glbBlobUrl: "",
+          _glbBlobSourceB64: ""
+        });
+        hydrated.aspectLocked = typeof n.aspectLocked === "boolean" ? n.aspectLocked : _defaultAspectLocked(hydrated);
+        hydrated.naturalWidth = (typeof n.naturalWidth === "number" && n.naturalWidth > 0) ? n.naturalWidth : null;
+        hydrated.naturalHeight = (typeof n.naturalHeight === "number" && n.naturalHeight > 0) ? n.naturalHeight : null;
+        hydrated.transform = (n.transform && typeof n.transform === "object" && !Array.isArray(n.transform))
+          ? Object.assign({}, n.transform)
+          : {};
+        return hydrated;
+      });
       state.edges = edges.slice();
       state.references = refs.slice();
       state.selectedIds = Array.isArray(graphObj.selectedIds) ? graphObj.selectedIds.slice() : [];
@@ -8975,6 +9991,551 @@ def _node_studio_js(initial_view: str) -> str:
     if (stateLbl) stateLbl.textContent = nextOpen ? "[Hide]" : "[Show]";
   }
 
+  function _recordNaturalDims(nodeId, nw, nh) {
+    const node = state.nodes.find((n) => n.id === nodeId);
+    if (!node || !nw || !nh) return;
+    if (node.naturalWidth !== nw || node.naturalHeight !== nh) {
+      node.naturalWidth = Number(nw);
+      node.naturalHeight = Number(nh);
+    }
+  }
+
+  function _bindCropDragEvents() {
+    const overlay = $("nsCropOverlay");
+    if (!overlay || overlay._cropBound) return;
+    overlay._cropBound = true;
+    let dragMode = null;
+    let startX = 0, startY = 0;
+    let startCrop = null;
+    overlay.addEventListener("mousedown", (ev) => {
+      if (!lightboxState.cropActive) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      const handleEl = ev.target && ev.target.closest ? ev.target.closest(".ns-crop-handle") : null;
+      const boxEl = ev.target && ev.target.closest ? ev.target.closest("#nsCropBox") : null;
+      dragMode = (handleEl && handleEl.dataset && handleEl.dataset.cropDir) || (boxEl ? "move" : "new");
+      startX = ev.clientX;
+      startY = ev.clientY;
+      startCrop = Object.assign({}, lightboxState.cropNorm);
+      if (dragMode === "new" && typeof overlay.getBoundingClientRect === "function") {
+        const r = overlay.getBoundingClientRect();
+        const nx = Math.max(0, Math.min(0.95, (ev.clientX - r.left) / Math.max(1, r.width)));
+        const ny = Math.max(0, Math.min(0.95, (ev.clientY - r.top) / Math.max(1, r.height)));
+        startCrop = { x: nx, y: ny, w: 0.05, h: 0.05 };
+        lightboxState.cropNorm = Object.assign({}, startCrop);
+        dragMode = "se";
+      }
+    });
+    if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
+      document.addEventListener("mousemove", (ev) => {
+        if (!dragMode || !startCrop || !lightboxState.cropActive) return;
+        const r = typeof overlay.getBoundingClientRect === "function"
+          ? overlay.getBoundingClientRect()
+          : { width: 400, height: 400 };
+        const dx = (ev.clientX - startX) / Math.max(1, r.width);
+        const dy = (ev.clientY - startY) / Math.max(1, r.height);
+        let next = Object.assign({}, startCrop);
+        if (dragMode === "move") {
+          next.x = Math.max(0, Math.min(1 - startCrop.w, startCrop.x + dx));
+          next.y = Math.max(0, Math.min(1 - startCrop.h, startCrop.y + dy));
+        } else {
+          if (dragMode.indexOf("e") !== -1) next.w = Math.max(0.05, Math.min(1 - startCrop.x, startCrop.w + dx));
+          if (dragMode.indexOf("s") !== -1) next.h = Math.max(0.05, Math.min(1 - startCrop.y, startCrop.h + dy));
+          if (dragMode.indexOf("w") !== -1) {
+            const nx = Math.max(0, Math.min(startCrop.x + startCrop.w - 0.05, startCrop.x + dx));
+            next.w = startCrop.x + startCrop.w - nx;
+            next.x = nx;
+          }
+          if (dragMode.indexOf("n") !== -1) {
+            const ny = Math.max(0, Math.min(startCrop.y + startCrop.h - 0.05, startCrop.y + dy));
+            next.h = startCrop.y + startCrop.h - ny;
+            next.y = ny;
+          }
+          if (lightboxState.cropAspect && lightboxState.cropAspect !== "free") {
+            const ratio = _parseAspectRatioValue(lightboxState.cropAspect);
+            next.h = Math.max(0.05, Math.min(1 - next.y, next.w / ratio));
+            next.w = Math.max(0.05, Math.min(1 - next.x, next.h * ratio));
+          }
+        }
+        lightboxState.cropNorm = _clampCropNorm(next);
+        _renderCropOverlay();
+      });
+      document.addEventListener("mouseup", () => { dragMode = null; startCrop = null; });
+    }
+  }
+
+  const _MODALITY_OUTPUT_FORMATS = {
+    image: ["webp", "png", "jpeg", "jpg", "avif", "gif", "svg"],
+    video: ["mp4", "webm"],
+    audio: ["wav", "mp3", "ogg", "flac", "m4a"],
+    "3d": ["glb"],
+    atlas: ["webp", "png", "jpeg", "jpg", "glb"]
+  };
+
+  function _defaultOutputFormatForModality(modality, node) {
+    const mod = String(modality || _getNodeModality(node) || "image").toLowerCase();
+    if (mod === "video") {
+      const p = _extractSpaceVfsPath(node).toLowerCase();
+      if (p.endsWith(".webm")) return "webm";
+      return "mp4";
+    }
+    if (mod === "audio") {
+      const p = _extractSpaceVfsPath(node).toLowerCase();
+      const mime = String((node && node.content && node.content.mimeType) || "").toLowerCase();
+      if (p.endsWith(".mp3") || mime.indexOf("mpeg") !== -1 || mime.indexOf("mp3") !== -1) return "mp3";
+      if (p.endsWith(".ogg") || p.endsWith(".opus") || mime.indexOf("ogg") !== -1 || mime.indexOf("opus") !== -1) return "ogg";
+      if (p.endsWith(".flac") || mime.indexOf("flac") !== -1) return "flac";
+      if (p.endsWith(".m4a") || p.endsWith(".aac") || mime.indexOf("mp4") !== -1 || mime.indexOf("aac") !== -1) return "m4a";
+      return "wav";
+    }
+    if (mod === "3d" || mod === "mesh3d" || mod === "model3d") return "glb";
+    if (mod === "image") {
+      const p = _extractSpaceVfsPath(node).toLowerCase();
+      if (p.endsWith(".svg")) return "svg";
+      return "webp";
+    }
+    return "webp";
+  }
+
+  function _formatTransformProbeMeta(node, probe) {
+    const mod = _getNodeModality(node);
+    const p = probe || {};
+    const nw = p.width || node.naturalWidth;
+    const nh = p.height || node.naturalHeight;
+    let detail = "";
+    if (nw && nh) {
+      detail = nw + "×" + nh + "px natural";
+    } else if (mod === "audio" && typeof p.duration_sec === "number") {
+      detail = p.duration_sec.toFixed(1) + "s audio";
+    } else if ((mod === "3d" || mod === "atlas") && typeof p.vertex_count === "number") {
+      detail = p.vertex_count + " verts";
+    } else {
+      detail = Math.round(node.width || 256) + "×" + Math.round(node.height || 256) + " card";
+    }
+    return _modalityDisplayLabel(mod) + " · " + detail;
+  }
+
+  function _collectPopoverSpec(node) {
+    const mod = _getNodeModality(node);
+    const isSpatial2D = mod === "image" || mod === "video";
+    const wInp = $("nsTransformWidthInput");
+    const hInp = $("nsTransformHeightInput");
+    const aspSel = $("nsTransformAspectSelect");
+    const fitSel = $("nsTransformFitSelect");
+    const fmtSel = $("nsTransformFormatSelect");
+    const qInp = $("nsTransformQualityInput");
+    const tw = isSpatial2D && wInp && wInp.value ? Math.max(16, Math.min(8192, parseInt(wInp.value, 10) || 0)) : undefined;
+    const th = isSpatial2D && hInp && hInp.value ? Math.max(16, Math.min(8192, parseInt(hInp.value, 10) || 0)) : undefined;
+    const asp = aspSel ? aspSel.value : "original";
+    const fit = fitSel ? fitSel.value : "contain";
+    const allowedFmts = _MODALITY_OUTPUT_FORMATS[mod] || _MODALITY_OUTPUT_FORMATS.image;
+    let fmt = (fmtSel && fmtSel.value) ? String(fmtSel.value).toLowerCase() : _defaultOutputFormatForModality(mod, node);
+    if (allowedFmts.indexOf(fmt) === -1) {
+      fmt = _defaultOutputFormatForModality(mod, node);
+    }
+    const qual = qInp ? Math.max(1, Math.min(100, parseInt(qInp.value, 10) || 90)) : 90;
+    const spec = Object.assign({}, (node && node.transform) || {}, {
+      aspect_mode: asp === "original" ? "original" : "preset",
+      aspect_ratio: asp === "original" ? undefined : asp,
+      fit_mode: fit,
+      output_format: fmt || _defaultOutputFormatForModality(mod, node),
+      quality: qual
+    });
+    if (isSpatial2D) {
+      if (tw) spec.target_width = tw;
+      if (th) spec.target_height = th;
+    } else {
+      delete spec.target_width;
+      delete spec.target_height;
+    }
+    return spec;
+  }
+
+  function openTransformPopover(nodeId) {
+    const node = state.nodes.find((n) => n.id === nodeId);
+    const pop = $("nsNodeTransformPopover");
+    if (!node || !pop) return;
+    if (state.openTransformNodeId === nodeId && !pop.classList.contains("hidden")) {
+      closeTransformPopover();
+      return;
+    }
+    state.openTransformNodeId = nodeId;
+    state._transformProbeSeq = (state._transformProbeSeq || 0) + 1;
+    const probeSeq = state._transformProbeSeq;
+    pop.classList.remove("hidden");
+
+    const t = node.transform || {};
+    const mod = _getNodeModality(node);
+    const isSpatial2D = mod === "image" || mod === "video";
+    const titleEl = $("nsTransformNodeTitle");
+    if (titleEl) titleEl.textContent = "TRANSFORM · " + String(node.label || node.id).slice(0, 26);
+
+    const metaEl = $("nsTransformProbeMeta");
+    if (metaEl) metaEl.textContent = _formatTransformProbeMeta(node, null);
+
+    const wInp = $("nsTransformWidthInput");
+    const hInp = $("nsTransformHeightInput");
+    const preFallbackW = isSpatial2D ? String(t.target_width || node.naturalWidth || Math.round(node.width || 256)) : "";
+    const preFallbackH = isSpatial2D ? String(t.target_height || node.naturalHeight || Math.round(node.height || 256)) : "";
+    if (wInp) {
+      wInp.disabled = !isSpatial2D;
+      wInp.value = preFallbackW;
+    }
+    if (hInp) {
+      hInp.disabled = !isSpatial2D;
+      hInp.value = preFallbackH;
+    }
+
+    const aspSel = $("nsTransformAspectSelect");
+    if (aspSel) {
+      aspSel.disabled = !isSpatial2D;
+      aspSel.value = (t.aspect_mode === "original" || !t.aspect_ratio) ? "original" : t.aspect_ratio;
+    }
+
+    const lockBtn = $("nsTransformAspectLockBtn");
+    const locked = typeof node.aspectLocked === "boolean" ? node.aspectLocked : _defaultAspectLocked(node);
+    if (lockBtn) {
+      lockBtn.disabled = !isSpatial2D;
+      lockBtn.textContent = locked ? "🔒 Locked" : "🔓 Free";
+      lockBtn.classList.toggle("is-active", !!locked);
+    }
+
+    const fitSel = $("nsTransformFitSelect");
+    if (fitSel) {
+      fitSel.disabled = !isSpatial2D;
+      fitSel.value = t.fit_mode || "cover";
+    }
+
+    const fmtSel = $("nsTransformFormatSelect");
+    if (fmtSel) {
+      const allowedFmts = _MODALITY_OUTPUT_FORMATS[mod] || _MODALITY_OUTPUT_FORMATS.image;
+      const defaultFmt = _defaultOutputFormatForModality(mod, node);
+      let targetFmt = String(t.output_format || defaultFmt).toLowerCase();
+      if (allowedFmts.indexOf(targetFmt) === -1) targetFmt = defaultFmt;
+      if (fmtSel.options && fmtSel.options.length) {
+        for (let oi = 0; oi < fmtSel.options.length; oi++) {
+          const opt = fmtSel.options[oi];
+          const ok = allowedFmts.indexOf(String(opt.value || "").toLowerCase()) !== -1;
+          opt.disabled = !ok;
+          opt.hidden = !ok;
+        }
+      }
+      fmtSel.value = targetFmt;
+      if (!fmtSel.value && targetFmt === "jpg") fmtSel.value = "jpeg";
+      if (!fmtSel.value) fmtSel.value = defaultFmt;
+    }
+
+    const qInp = $("nsTransformQualityInput");
+    const qVal = $("nsTransformQualityVal");
+    const q = t.quality || 90;
+    if (qInp) qInp.value = String(q);
+    if (qVal) qVal.textContent = q + "%";
+
+    const vfsPath = _extractSpaceVfsPath(node);
+    const hasSha = Boolean((node.metadata && node.metadata.sha256) || (node.content && node.content.sha256));
+    const needsDims = isSpatial2D && (!node.naturalWidth || !node.naturalHeight);
+    if (vfsPath && (!hasSha || needsDims) && typeof fetch === "function") {
+      const tgt = _resolveSpaceTarget();
+      node._probePromise = fetch("/api/media/probe", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ scope: tgt.scope, owner_id: tgt.owner_id, path: vfsPath })
+      })
+        .then((res) => (res && res.ok && typeof res.json === "function") ? res.json() : null)
+        .then((data) => {
+          const p = data && data.probe;
+          if (!p) return null;
+          const curPop = $("nsNodeTransformPopover");
+          if (state._transformProbeSeq !== probeSeq || state.openTransformNodeId !== nodeId || !curPop || curPop.classList.contains("hidden")) {
+            return null;
+          }
+          if (!node.metadata) node.metadata = {};
+          if (p.sha256) node.metadata.sha256 = p.sha256;
+          if (p.width && p.height) {
+            node.naturalWidth = Number(p.width);
+            node.naturalHeight = Number(p.height);
+          }
+          const mEl = $("nsTransformProbeMeta");
+          if (mEl) mEl.textContent = _formatTransformProbeMeta(node, p);
+          if (isSpatial2D && p.width && p.height) {
+            const wEl = $("nsTransformWidthInput");
+            const hEl = $("nsTransformHeightInput");
+            if (wEl && !(node.transform && node.transform.target_width) && wEl.value === preFallbackW) {
+              wEl.value = String(p.width);
+            }
+            if (hEl && !(node.transform && node.transform.target_height) && hEl.value === preFallbackH) {
+              hEl.value = String(p.height);
+            }
+          }
+          return p;
+        })
+        .catch(() => null);
+    }
+  }
+
+  function closeTransformPopover() {
+    state.openTransformNodeId = null;
+    state._transformProbeSeq = (state._transformProbeSeq || 0) + 1;
+    const pop = $("nsNodeTransformPopover");
+    if (pop) pop.classList.add("hidden");
+  }
+
+  function toggleTransformAspectLock() {
+    const node = state.nodes.find((n) => n.id === state.openTransformNodeId);
+    if (!node) return;
+    node.aspectLocked = !(typeof node.aspectLocked === "boolean" ? node.aspectLocked : _defaultAspectLocked(node));
+    const lockBtn = $("nsTransformAspectLockBtn");
+    if (lockBtn) {
+      lockBtn.textContent = node.aspectLocked ? "🔒 Locked" : "🔓 Free";
+      lockBtn.classList.toggle("is-active", !!node.aspectLocked);
+    }
+  }
+
+  function updateTransformField(field, val) {
+    const node = state.nodes.find((n) => n.id === state.openTransformNodeId);
+    if (!node) return;
+    const locked = typeof node.aspectLocked === "boolean" ? node.aspectLocked : _defaultAspectLocked(node);
+    const wInp = $("nsTransformWidthInput");
+    const hInp = $("nsTransformHeightInput");
+    const aspSel = $("nsTransformAspectSelect");
+    const activeAsp = (aspSel && aspSel.value) ? String(aspSel.value) : "original";
+    const ratio = (activeAsp && activeAsp !== "original")
+      ? _parseAspectRatioValue(activeAsp)
+      : _resolveNodeAspect(node);
+    if (field === "width" && locked && wInp && hInp) {
+      const nw = parseInt(val, 10);
+      if (nw > 0 && ratio > 0) hInp.value = String(Math.max(16, Math.round(nw / ratio)));
+    } else if (field === "height" && locked && wInp && hInp) {
+      const nh = parseInt(val, 10);
+      if (nh > 0 && ratio > 0) wInp.value = String(Math.max(16, Math.round(nh * ratio)));
+    } else if (field === "aspect" && val && val !== "original" && wInp && hInp) {
+      const r = _parseAspectRatioValue(val);
+      const nw = parseInt(wInp.value, 10) || Math.round(node.width || 256);
+      if (r > 0) hInp.value = String(Math.max(16, Math.round(nw / r)));
+    } else if (field === "aspect" && val === "original" && locked && wInp && hInp) {
+      const origRatio = _resolveNodeAspect({
+        naturalWidth: node.naturalWidth,
+        naturalHeight: node.naturalHeight,
+        metadata: node.metadata,
+        width: node.width,
+        height: node.height
+      });
+      const nw = parseInt(wInp.value, 10) || Math.round(node.naturalWidth || node.width || 256);
+      if (origRatio > 0) hInp.value = String(Math.max(16, Math.round(nw / origRatio)));
+    } else if (field === "quality") {
+      const qVal = $("nsTransformQualityVal");
+      if (qVal) qVal.textContent = String(val || 90) + "%";
+    }
+  }
+
+  function applyNodeTransform() {
+    const node = state.nodes.find((n) => n.id === state.openTransformNodeId);
+    if (!node) return;
+    pushUndoSnapshot();
+    const spec = _collectPopoverSpec(node);
+    node.transform = spec;
+    if (spec.target_width && spec.target_height) {
+      const ratio = spec.target_width / Math.max(1, spec.target_height);
+      const baseW = Math.max(180, Math.min(720, Math.round(node.width || 256)));
+      node.width = baseW;
+      node.height = Math.max(120, Math.min(720, Math.round(baseW / ratio)));
+    }
+    renderNodes();
+    showToast("Updated non-destructive node.transform", false);
+  }
+
+  function _applyMediaTransformResponse(targetNode, data, spec) {
+    if (!targetNode || !data) return;
+    targetNode.transform = Object.assign({}, spec);
+    if (!targetNode.metadata) targetNode.metadata = {};
+    if (!targetNode.content) targetNode.content = {};
+    if (data.sha256) {
+      targetNode.metadata.sha256 = data.sha256;
+      targetNode.content.sha256 = data.sha256;
+    }
+    if (data.path) {
+      targetNode.metadata.vfsPath = data.path;
+      targetNode.content.vfsPath = data.path;
+    }
+    if (data.probe && data.probe.width && data.probe.height) {
+      targetNode.naturalWidth = data.probe.width;
+      targetNode.naturalHeight = data.probe.height;
+    }
+    let nextUrl = data.raw_url || "";
+    if (nextUrl && data.sha256 && !/[?&]v=/.test(nextUrl)) {
+      nextUrl += (nextUrl.indexOf("?") === -1 ? "?" : "&") + "v=" + encodeURIComponent(data.sha256);
+    }
+    const mod = _getNodeModality(targetNode);
+    if (mod === "image" && nextUrl) {
+      targetNode.content.imageUrl = nextUrl;
+    } else if (mod === "video" && nextUrl) {
+      targetNode.content.videoUrl = nextUrl;
+    } else if (mod === "audio") {
+      if (nextUrl) {
+        targetNode.content.audioRawUrl = nextUrl;
+        targetNode.content.audioUrl = nextUrl;
+        if (data.mode !== "metadata_only") {
+          delete targetNode.content.audioBytesB64;
+          if (targetNode._audioBlobUrl && typeof URL !== "undefined" && typeof URL.revokeObjectURL === "function") {
+            try { URL.revokeObjectURL(targetNode._audioBlobUrl); } catch (_e) {}
+            targetNode._audioBlobUrl = "";
+          }
+        }
+      }
+      if (data.probe && Array.isArray(data.probe.waveform_peaks) && data.probe.waveform_peaks.length) {
+        targetNode.content.waveformPeaks = data.probe.waveform_peaks;
+      }
+    } else if (mod === "3d") {
+      if (data.path) targetNode.content.glbPath = data.path;
+      if (nextUrl) {
+        targetNode.content.glbRawUrl = nextUrl;
+        if (data.mode !== "metadata_only") {
+          delete targetNode.content.glbB64;
+          _revokeNodeGlbBlobUrl(targetNode);
+        }
+      }
+    }
+  }
+
+  async function _runServerMediaTransform(mode) {
+    const node = state.nodes.find((n) => n.id === state.openTransformNodeId);
+    if (!node) return null;
+    const spec = _collectPopoverSpec(node);
+    const vfsPath = _extractSpaceVfsPath(node);
+    if (!vfsPath) {
+      applyNodeTransform();
+      return { ok: true, mode: "metadata_only", local: true };
+    }
+    if (typeof fetch !== "function") return null;
+    const tgt = _resolveSpaceTarget();
+    const payload = {
+      scope: tgt.scope,
+      owner_id: tgt.owner_id,
+      path: vfsPath,
+      spec: spec,
+      mode: mode || "save_copy"
+    };
+    if (mode === "overwrite") {
+      if (node._probePromise) {
+        try { await node._probePromise; } catch (_e) {}
+      }
+      let expectedSha = (node.metadata && node.metadata.sha256) || (node.content && node.content.sha256) || "";
+      if (!expectedSha && vfsPath) {
+        try {
+          const probeRes = await fetch("/api/media/probe", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ scope: tgt.scope, owner_id: tgt.owner_id, path: vfsPath })
+          });
+          if (probeRes && probeRes.ok && typeof probeRes.json === "function") {
+            const probeData = await probeRes.json();
+            const p = probeData && probeData.probe;
+            if (p && p.sha256) {
+              if (!node.metadata) node.metadata = {};
+              node.metadata.sha256 = p.sha256;
+              expectedSha = p.sha256;
+              if (p.width && p.height) {
+                node.naturalWidth = Number(p.width);
+                node.naturalHeight = Number(p.height);
+              }
+            }
+          }
+        } catch (_probeErr) {}
+      }
+      payload.expected_sha256 = expectedSha;
+    }
+    try {
+      const res = await fetch("/api/media/transform", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      if (!res.ok || (data && data.ok === false)) {
+        showToast((data && data.error) || ("Transform failed (HTTP " + res.status + ")"), true);
+        return data;
+      }
+      pushUndoSnapshot();
+      if (mode === "save_copy" && data.path && data.path !== vfsPath) {
+        state.nodeSeq += 1;
+        const copyId = node.id + "-copy-" + state.nodeSeq;
+        const pos = _computeSmartNodePosition([node.id], node.width || 256, node.height || 256);
+        const copyNode = _cloneNodeForSnapshot(node);
+        copyNode.id = copyId;
+        copyNode.label = String(node.label || node.id) + " (copy)";
+        copyNode.x = pos.x;
+        copyNode.y = pos.y;
+        _applyMediaTransformResponse(copyNode, data, spec);
+        state.nodes.push(copyNode);
+        state.edges.push({ id: "e-" + node.id + "-" + copyId, source: node.id, target: copyId });
+      } else {
+        _applyMediaTransformResponse(node, data, spec);
+      }
+      renderNodes();
+      showToast("Media transform (" + mode + ") succeeded → " + (data.path || vfsPath), false);
+      return data;
+    } catch (err) {
+      showToast(String((err && err.message) || "Transform error"), true);
+      return null;
+    }
+  }
+
+  function saveCopyNodeTransform() { return _runServerMediaTransform("save_copy"); }
+  function overwriteNodeTransform() { return _runServerMediaTransform("overwrite"); }
+
+  async function exportNodeTransform() {
+    const node = state.nodes.find((n) => n.id === state.openTransformNodeId);
+    if (!node) return;
+    const mod = _getNodeModality(node);
+    const spec = _collectPopoverSpec(node);
+    const vfsPath = _extractSpaceVfsPath(node);
+    const b64 = (node.content && (node.content.base64 || _extractDataUrlBase64(node.content.imageUrl || ""))) || "";
+    if (!vfsPath && !b64) {
+      downloadNode(node.id);
+      return;
+    }
+    if (typeof fetch !== "function") {
+      downloadNode(node.id);
+      return;
+    }
+    const tgt = _resolveSpaceTarget();
+    try {
+      const res = await fetch("/api/media/export", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          scope: tgt.scope,
+          owner_id: tgt.owner_id,
+          path: vfsPath || undefined,
+          bytes_b64: (!vfsPath && b64) ? b64 : undefined,
+          spec: spec
+        })
+      });
+      if (!res || !res.ok || typeof res.blob !== "function") {
+        downloadNode(node.id);
+        return;
+      }
+      const blob = await res.blob();
+      if (typeof URL !== "undefined" && typeof URL.createObjectURL === "function") {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        const ext = (spec.output_format || _defaultOutputFormatForModality(mod, node) || "webp").toLowerCase();
+        const stem = String(node.label || node.id || "export").replace(/[^a-zA-Z0-9_-]+/g, "_").slice(0, 40) || "export";
+        a.href = url;
+        const outW = spec.target_width || ((mod === "image" || mod === "video") ? (node.naturalWidth || Math.round(node.width || 256)) : 0);
+        const outH = spec.target_height || ((mod === "image" || mod === "video") ? (node.naturalHeight || Math.round(node.height || 256)) : 0);
+        a.download = (outW && outH) ? (stem + "_" + outW + "x" + outH + "." + ext) : (stem + "." + ext);
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => { try { URL.revokeObjectURL(url); } catch (_e) {} }, 1500);
+      }
+      showToast("Exported media at target size", false);
+    } catch (_err) {
+      downloadNode(node.id);
+    }
+  }
+
   window.TinCanNodeStudio = {
     switchView: switchView,
     autoLayout: autoLayout,
@@ -9048,10 +10609,29 @@ def _node_studio_js(initial_view: str) -> str:
     stepLightbox: stepLightbox,
     selectLightboxIndex: selectLightboxIndex,
     toggleLightboxZoom: toggleLightboxZoom,
+    toggleLightboxCrop: toggleLightboxCrop,
+    setCropAspect: setCropAspect,
+    resetLightboxCrop: resetLightboxCrop,
+    applyLightboxCrop: applyLightboxCrop,
     useLightboxImageAsRef: useLightboxImageAsRef,
     popOutLightboxImage: popOutLightboxImage,
     downloadLightboxImage: downloadLightboxImage,
     splitCollectionToNodes: splitCollectionToNodes,
+    undo: undo,
+    redo: redo,
+    pushUndoSnapshot: pushUndoSnapshot,
+    toggleSnapToGrid: toggleSnapToGrid,
+    openTransformPopover: openTransformPopover,
+    closeTransformPopover: closeTransformPopover,
+    toggleTransformAspectLock: toggleTransformAspectLock,
+    updateTransformField: updateTransformField,
+    applyNodeTransform: applyNodeTransform,
+    saveCopyNodeTransform: saveCopyNodeTransform,
+    overwriteNodeTransform: overwriteNodeTransform,
+    exportNodeTransform: exportNodeTransform,
+    _recordNaturalDims: _recordNaturalDims,
+    applyGraphState: applyGraphState,
+    _preDownscaleReferences: _preDownscaleReferences,
     sendChatPrompt: sendChatPrompt,
     focusNodeOnCanvas: focusNodeOnCanvas,
     setLibraryFilter: setLibraryFilter,
@@ -9292,8 +10872,16 @@ def _render_studio_stage_markup(active_view: str) -> str:
 
   <!-- Top-Right Floating HUD -->
   <div class="ns-top-right-hud">
-    <div id="nsCopyIndicator" class="ns-copy-indicator hidden">⌘/Ctrl held - click node to duplicate</div>
     <div class="ns-hud-row">
+      <button id="nsUndoBtn" type="button" class="ns-hud-btn" title="Undo (⌘/Ctrl + Z)" disabled onclick="window.TinCanNodeStudio.undo()">
+        <span>↶ Undo</span>
+      </button>
+      <button id="nsRedoBtn" type="button" class="ns-hud-btn" title="Redo (⌘/Ctrl + Shift + Z)" disabled onclick="window.TinCanNodeStudio.redo()">
+        <span>↷ Redo</span>
+      </button>
+      <button id="nsSnapToggle" type="button" class="ns-hud-btn" aria-pressed="false" title="Toggle 24px grid snap (Hold Alt to bypass)" onclick="window.TinCanNodeStudio.toggleSnapToGrid()">
+        <span>Snap 24px</span><span id="nsSnapToggleState">[Off]</span>
+      </button>
       <button id="nsSaveGraphBtn" type="button" class="ns-hud-btn" title="Save node graph to .space (/nodes/*.nodes.json · ⌘S)" onclick="window.TinCanNodeStudio.saveGraphToSpace()">
         <span>Save</span><span id="nsSaveGraphStatus">[workspace]</span>
       </button>
@@ -9312,6 +10900,81 @@ def _render_studio_stage_markup(active_view: str) -> str:
         onclick="window.TinCanNodeStudio.toggleShortcutsPopover(true)">
         <span>Keys</span><span>[i]</span>
       </button>
+    </div>
+    <div id="nsCopyIndicator" class="ns-copy-indicator hidden">⌘/Ctrl held - click node to duplicate</div>
+    <div id="nsNodeTransformPopover" class="ns-transform-popover hidden" role="dialog" aria-label="Node Media Transform">
+      <div class="ns-transform-head">
+        <span id="nsTransformNodeTitle">TRANSFORM NODE</span>
+        <button id="nsTransformCloseBtn" type="button" class="ns-icon-btn" title="Close" onclick="window.TinCanNodeStudio.closeTransformPopover()">×</button>
+      </div>
+      <div id="nsTransformProbeMeta" class="ns-transform-meta">IMAGE · 256×256</div>
+      <div class="ns-transform-grid">
+        <div class="ns-transform-field">
+          <label for="nsTransformAspectSelect">Aspect Ratio</label>
+          <select id="nsTransformAspectSelect" class="ns-transform-select" onchange="window.TinCanNodeStudio.updateTransformField('aspect', this.value)">
+            <option value="original">Original</option>
+            <option value="1:1">1:1</option>
+            <option value="16:9">16:9</option>
+            <option value="9:16">9:16</option>
+            <option value="4:3">4:3</option>
+            <option value="3:4">3:4</option>
+            <option value="3:2">3:2</option>
+            <option value="2:3">2:3</option>
+            <option value="21:9">21:9</option>
+          </select>
+        </div>
+        <div class="ns-transform-field">
+          <label>Aspect Lock</label>
+          <button id="nsTransformAspectLockBtn" type="button" class="ns-hud-btn is-active" onclick="window.TinCanNodeStudio.toggleTransformAspectLock()">🔒 Locked</button>
+        </div>
+        <div class="ns-transform-field">
+          <label for="nsTransformWidthInput">Width (px)</label>
+          <input id="nsTransformWidthInput" type="number" min="16" max="8192" class="ns-transform-input" oninput="window.TinCanNodeStudio.updateTransformField('width', this.value)">
+        </div>
+        <div class="ns-transform-field">
+          <label for="nsTransformHeightInput">Height (px)</label>
+          <input id="nsTransformHeightInput" type="number" min="16" max="8192" class="ns-transform-input" oninput="window.TinCanNodeStudio.updateTransformField('height', this.value)">
+        </div>
+        <div class="ns-transform-field">
+          <label for="nsTransformFitSelect">Fit Mode</label>
+          <select id="nsTransformFitSelect" class="ns-transform-select" onchange="window.TinCanNodeStudio.updateTransformField('fit', this.value)">
+            <option value="cover">Cover</option>
+            <option value="contain">Contain</option>
+            <option value="fill">Fill</option>
+            <option value="pad">Pad</option>
+          </select>
+        </div>
+        <div class="ns-transform-field">
+          <label for="nsTransformFormatSelect">Format</label>
+          <select id="nsTransformFormatSelect" class="ns-transform-select">
+            <option value="webp">WebP</option>
+            <option value="png">PNG</option>
+            <option value="jpeg">JPEG</option>
+            <option value="jpg">JPG</option>
+            <option value="avif">AVIF</option>
+            <option value="gif">GIF</option>
+            <option value="svg">SVG</option>
+            <option value="mp4">MP4</option>
+            <option value="webm">WebM</option>
+            <option value="wav">WAV</option>
+            <option value="mp3">MP3</option>
+            <option value="ogg">OGG</option>
+            <option value="flac">FLAC</option>
+            <option value="m4a">M4A</option>
+            <option value="glb">GLB</option>
+          </select>
+        </div>
+      </div>
+      <div class="ns-transform-field">
+        <label for="nsTransformQualityInput">Quality: <span id="nsTransformQualityVal">90%</span></label>
+        <input id="nsTransformQualityInput" type="range" min="1" max="100" value="90" oninput="window.TinCanNodeStudio.updateTransformField('quality', this.value)">
+      </div>
+      <div class="ns-transform-actions">
+        <button id="nsTransformApplyGraphBtn" type="button" class="ns-card-action-btn is-primary" onclick="window.TinCanNodeStudio.applyNodeTransform()">Apply to Node</button>
+        <button id="nsTransformSaveCopyBtn" type="button" class="ns-card-action-btn" onclick="window.TinCanNodeStudio.saveCopyNodeTransform()">Save Copy</button>
+        <button id="nsTransformOverwriteBtn" type="button" class="ns-card-action-btn" onclick="window.TinCanNodeStudio.overwriteNodeTransform()">Overwrite</button>
+        <button id="nsTransformExportBtn" type="button" class="ns-card-action-btn" onclick="window.TinCanNodeStudio.exportNodeTransform()">↓ Export</button>
+      </div>
     </div>
     <div id="nsGraphsPopover" class="ns-graphs-popover hidden" role="dialog" aria-label="Saved Node Studio Graphs">
       <div class="ns-graphs-head">
@@ -9333,7 +10996,9 @@ def _render_studio_stage_markup(active_view: str) -> str:
       onmouseenter="window.TinCanNodeStudio.toggleShortcutsPopover(false)"
       onmouseleave="window.TinCanNodeStudio.hideShortcutsIfUnpinned()">
       <div class="ns-shortcuts-title">Keyboard Shortcuts</div>
+      <div class="ns-shortcut-line"><span>Undo / Redo</span><span>⌘/Ctrl + Z / ⇧Z</span></div>
       <div class="ns-shortcut-line"><span>Save graph to .space</span><span>⌘/Ctrl + S</span></div>
+      <div class="ns-shortcut-line"><span>Freeform resize / no snap</span><span>Shift / Alt + Drag</span></div>
       <div class="ns-shortcut-line"><span>Delete nodes</span><span>Delete / Backspace</span></div>
       <div class="ns-shortcut-line"><span>Auto-layout</span><span>⌘/Ctrl + A</span></div>
       <div class="ns-shortcut-line"><span>Select all nodes</span><span>A</span></div>
@@ -9676,6 +11341,7 @@ def _render_studio_stage_markup(active_view: str) -> str:
         </div>
         <div class="ns-splat-modal-actions">
           <span id="nsLightboxCounter" class="ns-splat-btn">1 / 1</span>
+          <button id="nsLightboxCropBtn" type="button" class="ns-splat-btn" onclick="window.TinCanNodeStudio.toggleLightboxCrop()">✂ Crop</button>
           <button id="nsLightboxZoomBtn" type="button" class="ns-splat-btn" onclick="window.TinCanNodeStudio.toggleLightboxZoom()">2× Zoom</button>
           <button id="nsLightboxUseRefBtn" type="button" class="ns-splat-btn" onclick="window.TinCanNodeStudio.useLightboxImageAsRef()">+ Use as Ref</button>
           <button id="nsLightboxPopOutBtn" type="button" class="ns-splat-btn" onclick="window.TinCanNodeStudio.popOutLightboxImage()">↗ Pop Out Node</button>
@@ -9685,8 +11351,37 @@ def _render_studio_stage_markup(active_view: str) -> str:
       </div>
       <div id="nsLightboxStage" class="ns-lightbox-stage">
         <button id="nsLightboxPrevBtn" type="button" class="ns-lightbox-nav ns-lightbox-nav--prev hidden" aria-label="Previous image" onclick="window.TinCanNodeStudio.stepLightbox(-1)">‹</button>
-        <img id="nsLightboxImg" class="ns-lightbox-img" src="" alt="Lightbox preview" onclick="window.TinCanNodeStudio.toggleLightboxZoom()">
+        <div class="ns-lightbox-img-wrap">
+          <img id="nsLightboxImg" class="ns-lightbox-img" src="" alt="Lightbox preview" onclick="window.TinCanNodeStudio.toggleLightboxZoom()">
+          <div id="nsCropOverlay" class="ns-crop-overlay hidden">
+            <canvas id="nsCropGridCanvas" class="ns-crop-grid-canvas" width="400" height="300"></canvas>
+            <div id="nsCropBox" class="ns-crop-box">
+              <div class="ns-crop-handle ns-crop-handle--nw" data-crop-dir="nw"></div>
+              <div class="ns-crop-handle ns-crop-handle--ne" data-crop-dir="ne"></div>
+              <div class="ns-crop-handle ns-crop-handle--sw" data-crop-dir="sw"></div>
+              <div class="ns-crop-handle ns-crop-handle--se" data-crop-dir="se"></div>
+            </div>
+          </div>
+        </div>
         <button id="nsLightboxNextBtn" type="button" class="ns-lightbox-nav ns-lightbox-nav--next hidden" aria-label="Next image" onclick="window.TinCanNodeStudio.stepLightbox(1)">›</button>
+      </div>
+      <div id="nsCropToolbar" class="ns-crop-toolbar hidden">
+        <div style="display:inline-flex;align-items:center;gap:8px;">
+          <span>CROP ASPECT:</span>
+          <select id="nsCropAspectSelect" class="ns-transform-select" style="width:auto;" onchange="window.TinCanNodeStudio.setCropAspect(this.value)">
+            <option value="free">Free</option>
+            <option value="1:1">1:1</option>
+            <option value="16:9">16:9</option>
+            <option value="4:3">4:3</option>
+            <option value="3:2">3:2</option>
+            <option value="9:16">9:16</option>
+          </select>
+          <span id="nsCropRatioInfo">x=0.00 y=0.00 w=1.00 h=1.00</span>
+        </div>
+        <div style="display:inline-flex;align-items:center;gap:6px;">
+          <button id="nsCropResetBtn" type="button" class="ns-card-action-btn" onclick="window.TinCanNodeStudio.resetLightboxCrop()">Reset</button>
+          <button id="nsCropApplyBtn" type="button" class="ns-card-action-btn is-primary" onclick="window.TinCanNodeStudio.applyLightboxCrop()">Apply Crop</button>
+        </div>
       </div>
       <div id="nsLightboxStrip" class="ns-lightbox-strip hidden"></div>
       <div class="ns-splat-modal-foot">

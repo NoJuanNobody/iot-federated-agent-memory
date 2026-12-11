@@ -7,6 +7,7 @@ or local sandbox dev servers (`127.0.0.1:5173`, `:3000`, `:8080`) to be accessed
 from __future__ import annotations
 
 import base64
+import hashlib
 import html as _html
 import posixpath
 import urllib.error
@@ -153,12 +154,89 @@ def _render_directory_html(scope: str, owner_id: str, dir_path: str, files: List
     return doc.encode("utf-8")
 
 
-def _send_bytes(handler: Any, status: int, body: bytes, content_type: str, *, send_body: bool = True) -> None:
+def parse_http_byte_range(range_header: str, total_length: int) -> Tuple[str, int, int]:
+    """Parse an HTTP Range header (bytes=start-end, bytes=start-, bytes=-suffix).
+
+    Returns ("none", 0, 0) when no bytes range was requested,
+    ("ok", start, end) for a valid inclusive byte range, or
+    ("unsatisfiable", 0, 0) when the requested range cannot be satisfied.
+    """
+    hdr = str(range_header or "").strip()
+    if not hdr:
+        return "none", 0, 0
+    if not hdr.lower().startswith("bytes="):
+        return "none", 0, 0
+    if total_length <= 0:
+        return "unsatisfiable", 0, 0
+
+    spec = hdr[6:].split(",", 1)[0].strip()
+    if "-" not in spec:
+        return "unsatisfiable", 0, 0
+    start_s, end_s = spec.split("-", 1)
+    start_s = start_s.strip()
+    end_s = end_s.strip()
+    if not start_s and not end_s:
+        return "unsatisfiable", 0, 0
+
+    try:
+        if not start_s:
+            suffix = int(end_s)
+            if suffix <= 0:
+                return "unsatisfiable", 0, 0
+            start = max(0, total_length - suffix)
+            end = total_length - 1
+            return "ok", start, end
+
+        start = int(start_s)
+        if start < 0 or start >= total_length:
+            return "unsatisfiable", 0, 0
+        if not end_s:
+            end = total_length - 1
+        else:
+            end = int(end_s)
+            if end < start:
+                return "unsatisfiable", 0, 0
+            end = min(end, total_length - 1)
+        return "ok", start, end
+    except ValueError:
+        return "unsatisfiable", 0, 0
+
+
+def etag_matches(if_none_match: Optional[str], etag: str) -> bool:
+    if not if_none_match or not etag:
+        return False
+    raw = str(if_none_match).strip()
+    if raw == "*":
+        return True
+    norm_target = etag.strip()
+    if norm_target.startswith("W/"):
+        norm_target = norm_target[2:].strip()
+    for part in raw.split(","):
+        tok = part.strip()
+        if tok.startswith("W/"):
+            tok = tok[2:].strip()
+        if tok == norm_target or tok.strip('"') == norm_target.strip('"'):
+            return True
+    return False
+
+
+def _send_bytes(
+    handler: Any,
+    status: int,
+    body: bytes,
+    content_type: str,
+    *,
+    send_body: bool = True,
+    extra_headers: Optional[List[Tuple[str, str]]] = None,
+) -> None:
     handler.send_response(status)
-    handler.send_header("Content-Type", content_type)
+    if content_type:
+        handler.send_header("Content-Type", content_type)
     handler.send_header("Content-Length", str(len(body)))
     handler.send_header("Access-Control-Allow-Origin", "*")
     handler.send_header("Cache-Control", "no-store")
+    for hk, hv in (extra_headers or []):
+        handler.send_header(hk, hv)
     handler.end_headers()
     if send_body and body:
         handler.wfile.write(body)
@@ -208,8 +286,49 @@ def serve_space_pages(handler: Any, sm: Any, raw_path: str) -> None:
             handler.end_headers()
             return
         raw_bytes = base64.b64decode(rec.get("content_b64") or "")
+        total_len = len(raw_bytes)
         ctype = guess_mime_type(cand, rec.get("mime_type") or "")
-        _send_bytes(handler, 200, raw_bytes, ctype, send_body=not is_head)
+        sha = rec.get("sha256") or hashlib.sha256(raw_bytes).hexdigest()
+        etag = f'"{sha}"'
+        req_headers = getattr(handler, "headers", None)
+        if_none_match = req_headers.get("If-None-Match") if req_headers else None
+        if etag_matches(if_none_match, etag):
+            handler.send_response(304)
+            handler.send_header("ETag", etag)
+            handler.send_header("Cache-Control", "no-store")
+            handler.send_header("Access-Control-Allow-Origin", "*")
+            handler.send_header("Content-Length", "0")
+            handler.end_headers()
+            return
+
+        extra: List[Tuple[str, str]] = [
+            ("Accept-Ranges", "bytes"),
+            ("ETag", etag),
+            ("X-Content-Type-Options", "nosniff"),
+            ("Access-Control-Expose-Headers", "Accept-Ranges, Content-Range, Content-Length, ETag"),
+        ]
+        if "image/svg+xml" in ctype.lower():
+            extra.append(("Content-Security-Policy", "sandbox"))
+
+        range_hdr = (req_headers.get("Range") if req_headers else None) or ""
+        range_kind, r_start, r_end = parse_http_byte_range(range_hdr, total_len)
+        if range_kind == "unsatisfiable":
+            handler.send_response(416, "Range Not Satisfiable")
+            handler.send_header("Content-Range", f"bytes */{total_len}")
+            handler.send_header("Accept-Ranges", "bytes")
+            handler.send_header("ETag", etag)
+            handler.send_header("Content-Length", "0")
+            handler.send_header("Access-Control-Allow-Origin", "*")
+            handler.send_header("Cache-Control", "no-store")
+            handler.end_headers()
+            return
+        if range_kind == "ok":
+            chunk = raw_bytes[r_start : r_end + 1]
+            extra.append(("Content-Range", f"bytes {r_start}-{r_end}/{total_len}"))
+            _send_bytes(handler, 206, chunk, ctype, send_body=not is_head, extra_headers=extra)
+            return
+
+        _send_bytes(handler, 200, raw_bytes, ctype, send_body=not is_head, extra_headers=extra)
         return
 
     files = sp.list_files() or []

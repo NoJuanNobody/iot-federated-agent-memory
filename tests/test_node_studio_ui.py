@@ -359,3 +359,959 @@ console.log(JSON.stringify(out));
     assert res["drawerVisible"] is True
     assert "Tokyo" in res["appliedPrompt"]
     assert res["clearedMode"] == "GENERATE MODE"
+
+
+def test_m5_preserved_uncommitted_css_and_new_unique_ids() -> None:
+    html = render_node_studio_html()
+    win_html = render_node_studio_window_html()
+
+    # Preserve uncommitted .tc-ns-host CSS overrides & #nsCopyIndicator placement
+    assert "height: min(700px, calc(100vh - 140px));" in win_html
+    assert ".tc-ns-host.popout-fullscreen .window-body" in win_html
+    assert '</div>\n    <div id="nsCopyIndicator" class="ns-copy-indicator hidden">' in win_html
+
+    # Required M5 IDs exist & have zero collisions with MESH_OS_HTML_UI
+    for req_id in (
+        "nsNodeTransformPopover",
+        "nsUndoBtn",
+        "nsRedoBtn",
+        "nsSnapToggle",
+        "nsCropOverlay",
+        "nsLightboxCropBtn",
+        "nsCropBox",
+        "nsCropApplyBtn",
+        "nsCropResetBtn",
+    ):
+        assert f'id="{req_id}"' in html
+        assert f'id="{req_id}"' in win_html
+
+    assert legacy_palette_classes(win_html) == []
+    assert celadonize_classes(win_html) == win_html
+
+
+def test_m5_resize_undo_transform_dpr_and_library_thumbs_in_node_vm() -> None:
+    node_bin = shutil.which("node")
+    if not node_bin:
+        pytest.skip("node binary not available for JS runtime check")
+
+    html = render_node_studio_html()
+    script = _extract_inline_script(html)
+
+    vm_runner = r"""
+const vm = require("vm");
+
+function makeEl(id, tagName) {
+  const classes = new Set();
+  if (
+    id === "nsNodeTransformPopover" ||
+    id === "nsImageLightboxModal" ||
+    id === "nsSplatViewerModal" ||
+    id === "nsMeshViewerModal" ||
+    id === "nsCropOverlay" ||
+    id === "nsCropToolbar" ||
+    id === "nsCopyIndicator" ||
+    id === "nsResponseToast" ||
+    id === "nsFloatingTerminal" ||
+    id === "nsSlashRouterPopover" ||
+    id === "nsActiveSlashPill"
+  ) {
+    classes.add("hidden");
+  }
+  const styleProps = {};
+  const el = {
+    id,
+    tagName: (tagName || "DIV").toUpperCase(),
+    textContent: "",
+    innerHTML: "",
+    value: "",
+    src: "",
+    alt: "",
+    width: 300,
+    height: 164,
+    clientWidth: 300,
+    clientHeight: 164,
+    disabled: false,
+    dataset: {},
+    attributes: {},
+    children: [],
+    style: new Proxy(styleProps, {
+      set(t, k, v) { t[k] = v; return true; },
+      get(t, k) {
+        if (k === "setProperty") return (prop, val) => { t[prop] = String(val); };
+        if (k === "getPropertyValue") return (prop) => t[prop] || "";
+        return t[k];
+      }
+    }),
+    classList: {
+      toggle(c, force) {
+        if (force === undefined) {
+          if (classes.has(c)) { classes.delete(c); return false; }
+          classes.add(c); return true;
+        }
+        if (force) classes.add(c); else classes.delete(c);
+        return !!force;
+      },
+      add(c) { classes.add(c); },
+      remove(c) { classes.delete(c); },
+      contains(c) { return classes.has(c); }
+    },
+    setAttribute(k, v) { el.attributes[k] = String(v); },
+    removeAttribute(k) { delete el.attributes[k]; },
+    addEventListener(type, fn) {
+      if (!el._listeners) el._listeners = {};
+      if (!el._listeners[type]) el._listeners[type] = [];
+      el._listeners[type].push(fn);
+    },
+    querySelectorAll(sel) {
+      if (el._querySelectorAll) return el._querySelectorAll(sel);
+      return [];
+    },
+    appendChild(child) { child.parentNode = el; el.children.push(child); },
+    removeChild(child) { el.children = el.children.filter((c) => c !== child); child.parentNode = null; },
+    focus() {},
+    click() {},
+    getContext() {
+      return {
+        clearRect() {}, fillRect() {}, beginPath() {}, moveTo() {}, lineTo() {},
+        stroke() {}, arc() {}, fill() {}, drawImage() {},
+        fillStyle: "", strokeStyle: "", lineWidth: 1
+      };
+    },
+    getBoundingClientRect() {
+      return { left: 0, top: 0, width: el.clientWidth || 1200, height: el.clientHeight || 800 };
+    }
+  };
+  return el;
+}
+
+const elements = new Map();
+[
+  "nsStudioStage", "nsDotCanvas", "nsEmptyState", "nsCanvasWorld", "nsEdgesSvg", "nsNodesLayer",
+  "nsSelectionBox", "nsDropOverlay", "nsConversationView", "nsLibraryView", "nsLibraryViewGrid",
+  "nsCopyIndicator", "nsAutoLayoutBtn", "nsShortcutsBtn", "nsShortcutsPopover",
+  "nsUndoBtn", "nsRedoBtn", "nsSnapToggle", "nsSnapToggleState",
+  "nsNodeTransformPopover", "nsTransformNodeTitle", "nsTransformProbeMeta",
+  "nsTransformAspectSelect", "nsTransformAspectLockBtn", "nsTransformWidthInput",
+  "nsTransformHeightInput", "nsTransformFitSelect", "nsTransformFormatSelect",
+  "nsTransformQualityInput", "nsTransformQualityVal", "nsTransformApplyGraphBtn",
+  "nsTransformSaveCopyBtn", "nsTransformOverwriteBtn", "nsTransformExportBtn", "nsTransformCloseBtn",
+  "nsLeftPillWrap", "nsLeftDrawer", "nsAssetSearchInput", "nsLibAssetGrid",
+  "nsLibTemplateList", "nsNewTemplateBtn", "nsModePill", "nsConvPill", "nsBranchPill",
+  "nsApiBtn", "nsApiMenu", "nsApiGeminiStatus", "nsApiNanogptStatus", "nsApiSourceText",
+  "nsApiClearBtn", "nsGeminiKeyInput", "nsNanogptKeyInput", "nsModelBtn", "nsModelBtnLabel",
+  "nsModelMenu", "nsRefsStrip", "nsRefsRow", "nsPromptInput", "nsAttachTrigger", "nsFileInput",
+  "nsAspectWrap", "nsAspectSelect", "nsAspectVal", "nsResWrap", "nsResSelect", "nsResVal",
+  "nsThinkWrap", "nsThinkSelect", "nsThinkVal", "nsThoughtsBtn",
+  "nsSearchWrap", "nsSearchSelect", "nsSearchVal", "nsViaVal", "nsViaSelect", "nsRefCounter",
+  "nsActiveRunsCount", "nsGenerateBtn", "nsResponseToast",
+  "nsImageLightboxModal", "nsLightboxTitle", "nsLightboxMeta", "nsLightboxCounter",
+  "nsLightboxZoomBtn", "nsLightboxCropBtn", "nsLightboxUseRefBtn", "nsLightboxPopOutBtn",
+  "nsLightboxDownloadBtn", "nsLightboxCloseBtn", "nsLightboxStage", "nsLightboxPrevBtn",
+  "nsLightboxImg", "nsLightboxNextBtn", "nsLightboxStrip",
+  "nsCropOverlay", "nsCropGridCanvas", "nsCropBox", "nsCropToolbar", "nsCropAspectSelect",
+  "nsCropRatioInfo", "nsCropResetBtn", "nsCropApplyBtn",
+  "nsSplatViewerModal", "nsSplatModalTitle", "nsSplatModalMeta", "nsSplatModalCanvas", "nsSplatViewerBadge"
+].forEach((id) => elements.set(id, makeEl(id, id.endsWith("Canvas") ? "CANVAS" : "DIV")));
+
+// Live node elements registry for in-place DOM identity verification
+const liveNodeEls = new Map();
+const docListeners = {};
+const observedElements = [];
+const fetchCalls = [];
+const mockGraphs = new Map();
+const mockSpaceFiles = new Map([
+  ["/images/hero.png", { sha256: "imgsha1", width: 1600, height: 1200, modality: "image" }],
+  ["/images/unprobed.png", { sha256: "unprobedsha777", width: 1024, height: 512, modality: "image" }],
+  ["/images/unprobed_direct.png", { sha256: "directsha888", width: 800, height: 600, modality: "image" }],
+  ["/videos/clip.mp4", { sha256: "vidsha1", width: 1920, height: 1080, modality: "video" }],
+  ["/audio/score.wav", { sha256: "audsha555", duration_sec: 12.5, modality: "audio" }],
+  ["/models3d/mesh.glb", { sha256: "glbsha333", vertex_count: 1420, modality: "model3d" }]
+]);
+const createdDownloads = [];
+let delayProbeOnce = false;
+let resolveDelayedProbe = null;
+let bodyEl = makeEl("body", "BODY");
+
+class MockResizeObserver {
+  constructor(cb) { this.cb = cb; }
+  observe(target) {
+    observedElements.push(target);
+    this.cb([{ target, contentRect: { width: target.clientWidth || 300, height: target.clientHeight || 164 } }]);
+  }
+  disconnect() {}
+}
+
+class MockImage {
+  set src(val) {
+    this._src = val;
+    this.naturalWidth = 4096;
+    this.naturalHeight = 2048;
+    this.width = 4096;
+    this.height = 2048;
+    if (typeof this.onload === "function") this.onload();
+  }
+  get src() { return this._src || ""; }
+}
+
+const splatCanvasEl = makeEl("nsSplatCanvas-atlas-1", "CANVAS");
+splatCanvasEl.dataset = { splatNodeId: "atlas-1" };
+splatCanvasEl.clientWidth = 320;
+splatCanvasEl.clientHeight = 164;
+const meshCanvasEl = makeEl("nsMeshWire-1", "CANVAS");
+meshCanvasEl.dataset = { meshNodeId: "mesh-1" };
+meshCanvasEl.clientWidth = 300;
+meshCanvasEl.clientHeight = 164;
+const audioCanvasEl = makeEl("nsAudioWave-1", "CANVAS");
+audioCanvasEl.dataset = { audioNodeId: "aud-1" };
+audioCanvasEl.clientWidth = 296;
+audioCanvasEl.clientHeight = 44;
+
+const sandbox = {
+  console,
+  Math,
+  Number,
+  String,
+  Boolean,
+  Array,
+  Object,
+  JSON,
+  Set,
+  Map,
+  Promise,
+  RegExp,
+  Date,
+  URLSearchParams,
+  encodeURIComponent,
+  decodeURIComponent,
+  parseInt,
+  parseFloat,
+  isNaN,
+  isFinite,
+  setTimeout,
+  clearTimeout,
+  setInterval,
+  clearInterval,
+  ResizeObserver: MockResizeObserver,
+  Image: MockImage,
+  Blob: class MockBlob { constructor(parts, opts) { this.parts = parts; this.type = opts && opts.type; this.size = 128; } },
+  URL: {
+    createObjectURL() { return "blob:mock-url"; },
+    revokeObjectURL() {}
+  },
+  window: {
+    innerWidth: 1280,
+    innerHeight: 800,
+    devicePixelRatio: 2,
+    location: { href: "http://localhost:8013/nodes", search: "" },
+    addEventListener() {}
+  },
+  document: {
+    readyState: "complete",
+    body: bodyEl,
+    getElementById(id) {
+      if (elements.has(id)) return elements.get(id);
+      if (String(id).startsWith("nsCanvasNode-")) {
+        const nid = String(id).slice("nsCanvasNode-".length);
+        return liveNodeEls.get(nid) || null;
+      }
+      return null;
+    },
+    querySelectorAll(sel) {
+      if (sel === ".ns-splat-canvas") return [splatCanvasEl];
+      if (sel === ".ns-mesh-wire-canvas") return [meshCanvasEl];
+      if (sel === ".ns-audio-wave-canvas") return [audioCanvasEl];
+      return [];
+    },
+    addEventListener(type, fn) {
+      if (!docListeners[type]) docListeners[type] = [];
+      docListeners[type].push(fn);
+    },
+    createElement(tag) {
+      const el = makeEl("tmp-" + tag, tag);
+      if (String(tag).toLowerCase() === "a") {
+        el.click = () => { createdDownloads.push(el.download || ""); };
+      }
+      if (String(tag).toLowerCase() === "canvas") {
+        el.getContext = () => ({
+          drawImage() {}, clearRect() {}, fillRect() {}, beginPath() {}, moveTo() {}, lineTo() {}, stroke() {}, arc() {}, fill() {}
+        });
+        el.toDataURL = (mime) => "data:" + (mime || "image/jpeg") + ";base64,RE9XTlNDQUxFRA==";
+      }
+      return el;
+    }
+  },
+  fetch(url, opts) {
+    const method = (opts && opts.method) || "GET";
+    const body = opts && opts.body ? JSON.parse(opts.body) : null;
+    fetchCalls.push({ url: String(url), method, body });
+    if (url === "/api/nodes/graph" && method === "POST" && body && body.path) {
+      mockGraphs.set(body.path, body.graph);
+      return Promise.resolve({ ok: true, status: 200, json: async () => ({ ok: true, path: body.path }) });
+    }
+    if (String(url).startsWith("/api/nodes/graph?")) {
+      const m = String(url).match(/path=([^&]+)/);
+      const p = m ? decodeURIComponent(m[1]) : "";
+      if (!mockGraphs.has(p)) return Promise.resolve({ ok: false, status: 404, json: async () => ({ ok: false }) });
+      return Promise.resolve({ ok: true, status: 200, json: async () => ({ ok: true, path: p, graph: mockGraphs.get(p) }) });
+    }
+    if (url === "/api/media/probe") {
+      const rec = mockSpaceFiles.get(body.path);
+      if (!rec) return Promise.resolve({ ok: false, status: 404, json: async () => ({ ok: false, error: "Not found" }) });
+      const payload = {
+        ok: true,
+        path: body.path,
+        probe: Object.assign({ modality: rec.modality, sha256: rec.sha256 }, rec)
+      };
+      if (delayProbeOnce) {
+        delayProbeOnce = false;
+        return new Promise((resolve) => {
+          resolveDelayedProbe = () => resolve({ ok: true, status: 200, json: async () => payload });
+        });
+      }
+      return Promise.resolve({ ok: true, status: 200, json: async () => payload });
+    }
+    if (url === "/api/media/transform") {
+      const rec = mockSpaceFiles.get(body.path);
+      const curSha = rec ? rec.sha256 : "unknown";
+      if (body.mode === "metadata_only") {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: async () => ({
+            ok: true,
+            mode: "metadata_only",
+            path: body.path,
+            sha256: curSha,
+            raw_url: "/api/space/file?raw=1&path=" + encodeURIComponent(body.path),
+            probe: rec ? Object.assign({}, rec) : {}
+          })
+        });
+      }
+      if (body.mode === "overwrite") {
+        if (!body.expected_sha256 || body.expected_sha256 !== curSha) {
+          return Promise.resolve({
+            ok: false,
+            status: 409,
+            json: async () => ({
+              ok: false,
+              error: "Conflict: expected_sha256 / If-Match does not match current file SHA-256.",
+              expected_sha256: body.expected_sha256 || null,
+              current_sha256: curSha
+            })
+          });
+        }
+      }
+      const fmt = (body.spec && body.spec.output_format) || (rec && rec.modality === "audio" ? "wav" : (rec && rec.modality === "video" ? "mp4" : (rec && rec.modality === "model3d" ? "glb" : "webp")));
+      const newSha = "txsha_" + fmt + "_" + body.mode;
+      let outPath = body.path;
+      if (body.mode === "save_copy") {
+        const dotIdx = body.path.lastIndexOf(".");
+        const stem = dotIdx !== -1 ? body.path.slice(0, dotIdx) : body.path;
+        outPath = stem + "_tx." + fmt;
+        if (body.path === "/images/hero.png") outPath = "/images/hero_1280x720.webp";
+      } else if (body.mode === "overwrite" && rec) {
+        rec.sha256 = newSha;
+      }
+      const outProbe = {};
+      if (rec && (rec.modality === "image" || rec.modality === "video")) {
+        outProbe.width = (body.spec && body.spec.target_width) || rec.width || 1280;
+        outProbe.height = (body.spec && body.spec.target_height) || rec.height || 720;
+      } else if (rec && rec.modality === "audio") {
+        outProbe.duration_sec = 12.5;
+        outProbe.waveform_peaks = [0.3, 0.7, 0.4];
+      } else if (rec && rec.modality === "model3d") {
+        outProbe.vertex_count = 1420;
+      }
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          ok: true,
+          mode: body.mode,
+          path: outPath,
+          sha256: newSha,
+          raw_url: "/api/space/file?raw=1&path=" + encodeURIComponent(outPath),
+          probe: outProbe
+        })
+      });
+    }
+    if (url === "/api/media/export") {
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        blob: async () => new sandbox.Blob(["exported"], { type: "image/webp" })
+      });
+    }
+    if (url === "/api/nodes/generate") {
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          ok: true,
+          modality: "image",
+          node: {
+            id: "gen-16-9",
+            data: {
+              content: { imageUrl: "data:image/png;base64,R0lGOD==" },
+              metadata: { model: "gemini-nano-banana-2.1", prompt: body.prompt, aspectRatio: body.config.aspectRatio }
+            }
+          }
+        })
+      });
+    }
+    return Promise.resolve({ ok: true, status: 200, json: async () => ({ ok: true }) });
+  }
+};
+sandbox.global = sandbox;
+sandbox.self = sandbox;
+
+const scriptCode = __SCRIPT_JSON__;
+vm.runInNewContext(scriptCode, sandbox);
+
+(async () => {
+  const api = sandbox.window.TinCanNodeStudio;
+  const st = api.getState();
+  const out = {};
+
+  // 1. Zoom-invariant --ns-zoom clamping: 1 / clamp(0.5, state.zoom, 2.0)
+  st.zoom = 0.25; api.zoomIn(); // triggers zoom or call fitView/zoomBy
+  st.zoom = 0.25;
+  const canvasWheel = elements.get("nsDotCanvas")._listeners.wheel || [];
+  // test via zoomBy/fitView or direct apply via zoomOut/zoomIn
+  api.fitView(); // resets zoom to 1 when empty
+  out.zoom1Css = elements.get("nsCanvasWorld").style["--ns-zoom"];
+  st.zoom = 0.5;
+  // zoomBy(1.0001) skips if same, so adjust slightly or zoomOut from 1
+  st.zoom = 0.25; api.zoomOut(); // 0.25*0.87=0.2175 -> clamped 0.5 -> inv = 2
+  out.zoomLowInv = elements.get("nsCanvasWorld").style["--ns-zoom"];
+  st.zoom = 2.5; api.zoomIn(); // >2.0 -> clamped 2.0 -> inv = 0.5
+  out.zoomHighInv = elements.get("nsCanvasWorld").style["--ns-zoom"];
+  st.zoom = 1.0;
+
+  // 2. Initial spawned dimensions match active aspectRatio (16:9)
+  api.updateConfig("aspectRatio", "16:9");
+  const omni169 = api.runTerminalCommand("/image --aspect 16:9 Wide sunset");
+  await omni169;
+  const spawned169 = st.nodes[st.nodes.length - 1];
+  out.spawn169Ratio = Number((spawned169.width / spawned169.height).toFixed(2));
+  out.spawn169Locked = spawned169.aspectLocked;
+
+  // 3. Seed video, image, mesh3d, audio, atlas nodes with live DOM placeholders
+  st.nodes = [
+    {
+      id: "vid-live",
+      type: "VIDEO",
+      modality: "video",
+      morphingStatus: "video",
+      label: "Live Video",
+      x: 100, y: 100, width: 320, height: 180,
+      aspectLocked: true,
+      naturalWidth: 1920, naturalHeight: 1080,
+      transform: {},
+      content: { videoUrl: "/api/space/file?raw=1&path=%2Fvideos%2Fclip.mp4", vfsPath: "/videos/clip.mp4" },
+      metadata: { model: "kling-4.0", vfsPath: "/videos/clip.mp4", sha256: "vidsha1" },
+      filters: {}
+    },
+    {
+      id: "img-hero",
+      type: "GENERATED",
+      modality: "image",
+      morphingStatus: "image",
+      label: "Hero Image",
+      x: 500, y: 100, width: 320, height: 240,
+      aspectLocked: true,
+      naturalWidth: 1600, naturalHeight: 1200,
+      transform: {},
+      content: { imageUrl: "/api/space/file?raw=1&path=%2Fimages%2Fhero.png", vfsPath: "/images/hero.png" },
+      metadata: { model: "gemini-nano-banana-2.1", vfsPath: "/images/hero.png", sha256: "imgsha1" },
+      filters: {}
+    },
+    {
+      id: "aud-1",
+      type: "AUDIO",
+      modality: "audio",
+      morphingStatus: "audio",
+      label: "Score",
+      x: 100, y: 400, width: 320, height: 256,
+      aspectLocked: false,
+      naturalWidth: null, naturalHeight: null,
+      transform: {},
+      content: { audioUrl: "data:audio/wav;base64,UklGRg==", waveformPeaks: [0.2, 0.8, 0.5, 0.9] },
+      metadata: { model: "google/lyria-3.5" },
+      filters: {}
+    },
+    {
+      id: "atlas-1",
+      type: "ATLAS",
+      modality: "atlas",
+      morphingStatus: "omni",
+      label: "Splat",
+      x: 500, y: 400, width: 340, height: 348,
+      aspectLocked: true,
+      naturalWidth: null, naturalHeight: null,
+      transform: {},
+      content: {},
+      metadata: { model: "worldlabs/atlas-v2" },
+      filters: {}
+    },
+    {
+      id: "mesh-1",
+      type: "3D",
+      modality: "3d",
+      morphingStatus: "mesh3d",
+      label: "Mesh",
+      x: 900, y: 400, width: 320, height: 326,
+      aspectLocked: true,
+      naturalWidth: null, naturalHeight: null,
+      transform: {},
+      content: { glbB64: "Z2xURg==" },
+      metadata: { model: "hyper3d/rodin-v2.5" },
+      filters: {}
+    }
+  ];
+
+  // Register live DOM proxies for vid-live and img-hero so we verify in-place mutation & element identity!
+  const vidTagSentinel = { tagName: "VIDEO", style: {} };
+  const imgTagSentinel = { tagName: "IMG", style: {} };
+  const vidLiveEl = makeEl("nsCanvasNode-vid-live", "DIV");
+  vidLiveEl._querySelectorAll = (sel) => (sel.includes("video") ? [vidTagSentinel] : []);
+  const imgHeroEl = makeEl("nsCanvasNode-img-hero", "DIV");
+  imgHeroEl._querySelectorAll = (sel) => (sel.includes("img") ? [imgTagSentinel] : []);
+  liveNodeEls.set("vid-live", vidLiveEl);
+  liveNodeEls.set("img-hero", imgHeroEl);
+
+  api.renderLibraryViewGrid();
+  api.mountAllSplatCanvases();
+  api.mountAllMeshPreviews();
+  // Also trigger audio waveform & modal splat DPR ResizeObserver
+  api.openSplatViewer("atlas-1");
+  api.closeSplatViewer();
+
+  // Check 8-handle markup & DPR ResizeObserver backing store (dpr=2)
+  api.switchView("nodes");
+  // Trigger renderNodes once via selectAllNodes then clearSelection
+  api.selectAllNodes();
+  const renderedHtml = elements.get("nsNodesLayer").innerHTML;
+  out.has8Handles = ["nw", "n", "ne", "e", "se", "s", "sw", "w"].every((d) =>
+    renderedHtml.includes('data-resize-dir="' + d + '"')
+  );
+  out.splatDprW = splatCanvasEl.width;
+  out.meshDprW = meshCanvasEl.width;
+  out.audioDprW = audioCanvasEl.width;
+  out.modalSplatObserved = observedElements.some((el) => el.id === "nsSplatModalCanvas");
+
+  // Check #nsLibraryView /api/media/preview URLs for .space-backed image & video
+  const libHtml = elements.get("nsLibraryViewGrid").innerHTML;
+  out.libHasImgPreview = libHtml.includes("/api/media/preview?") && libHtml.includes("hero.png");
+  out.libHasVidPreview = libHtml.includes("/api/media/preview?") && libHtml.includes("clip.mp4");
+
+  // 4. Aspect-locked corner SE drag on vid-live (16:9) vs Shift freeform + in-place DOM identity + body.tc-dragging-window
+  st.selectedIds = ["vid-live"];
+  st.zoom = 1.0;
+  const canvasMousedown = elements.get("nsDotCanvas")._listeners.mousedown || [];
+  const fireMouseDown = (nid, dir, cx, cy, extra) => {
+    canvasMousedown.forEach((fn) => fn(Object.assign({
+      clientX: cx, clientY: cy, preventDefault() {}, stopPropagation() {},
+      target: { closest(sel) { return sel === ".ns-resize-handle" ? { dataset: { resizeNodeId: nid, resizeDir: dir } } : null; } }
+    }, extra || {})));
+  };
+  const fireMouseMove = (cx, cy, extra) => {
+    (docListeners.mousemove || []).forEach((fn) => fn(Object.assign({ clientX: cx, clientY: cy }, extra || {})));
+  };
+  const fireMouseUp = () => {
+    (docListeners.mouseup || []).forEach((fn) => fn({}));
+  };
+
+  const vidNode = st.nodes.find((n) => n.id === "vid-live");
+  const imgNode = st.nodes.find((n) => n.id === "img-hero");
+
+  fireMouseDown("vid-live", "se", 100, 100);
+  out.draggingBodyClassOn = bodyEl.classList.contains("tc-dragging-window");
+  fireMouseMove(260, 140, { shiftKey: false });
+  out.lockedCornerW = vidNode.width;
+  out.lockedCornerH = vidNode.height;
+  out.inPlaceStyleW = vidLiveEl.style.width;
+  out.videoElementIdentityPreserved = vidLiveEl._querySelectorAll("video")[0] === vidTagSentinel;
+  fireMouseUp();
+  out.draggingBodyClassOff = !bodyEl.classList.contains("tc-dragging-window");
+
+  // Shift toggles freeform on corner drag
+  fireMouseDown("vid-live", "se", 100, 100);
+  fireMouseMove(200, 220, { shiftKey: true });
+  out.shiftFreeformW = vidNode.width;
+  out.shiftFreeformH = vidNode.height;
+  fireMouseUp();
+
+  // NW handle moves x/y inversely while resizing
+  const preNwX = imgNode.x, preNwY = imgNode.y, preNwW = imgNode.width, preNwH = imgNode.height;
+  st.selectedIds = ["img-hero"];
+  fireMouseDown("img-hero", "nw", 500, 500);
+  fireMouseMove(460, 470, { shiftKey: true });
+  out.nwMovedLeft = imgNode.x < preNwX && imgNode.width > preNwW;
+  out.nwMovedUp = imgNode.y < preNwY && imgNode.height > preNwH;
+  fireMouseUp();
+
+  // Edge handle ('e') single-axis reflow updates fit_mode + live objectFit CSS
+  const preEdgeH = imgNode.height;
+  fireMouseDown("img-hero", "e", 500, 500);
+  fireMouseMove(560, 580);
+  out.edgeSingleAxis = imgNode.height === preEdgeH && imgNode.width > preNwW;
+  out.edgeFitCss = imgTagSentinel.style.objectFit;
+  fireMouseUp();
+
+  // 5. 24px grid snap (#nsSnapToggle) + Alt bypass
+  api.toggleSnapToGrid(true);
+  out.snapBtnActive = elements.get("nsSnapToggle").classList.contains("is-active");
+  fireMouseDown("img-hero", "e", 500, 500);
+  fireMouseMove(500 + 13, 500); // snapped to 24px multiple
+  out.snappedMultiple24 = imgNode.width % 24 === 0;
+  fireMouseMove(500 + 13, 500, { altKey: true }); // Alt bypasses snap!
+  out.altBypassedSnap = imgNode.width % 24 !== 0;
+  fireMouseUp();
+  api.toggleSnapToGrid(false);
+
+  // 6. Multi-select proportional resize + edge-handle sibling objectFit & fit_mode refresh
+  st.selectedIds = ["vid-live", "img-hero"];
+  const vidW0 = vidNode.width, imgW0 = imgNode.width;
+  imgNode.transform = Object.assign({}, imgNode.transform || {}, { fit_mode: "" });
+  delete imgNode.transform.fit_mode;
+  imgTagSentinel.style.objectFit = "";
+  fireMouseDown("vid-live", "e", 200, 200);
+  fireMouseMove(300, 200, { shiftKey: true });
+  out.multiSelectBothScaled = vidNode.width > vidW0 && imgNode.width > imgW0;
+  out.multiSelectSiblingFitMode = imgNode.transform && imgNode.transform.fit_mode;
+  out.multiSelectSiblingObjectFit = imgTagSentinel.style.objectFit;
+  fireMouseUp();
+
+  // 7. Cmd/Ctrl+Z undo & Cmd/Ctrl+Shift+Z redo (and ignored inside input/textarea)
+  const wBeforeUndo = vidNode.width;
+  const fireKey = (opts) => {
+    (docListeners.keydown || []).forEach((fn) => fn(Object.assign({ preventDefault() {} }, opts)));
+  };
+  // Ignored when target is INPUT
+  fireKey({ metaKey: true, key: "z", target: { tagName: "INPUT" } });
+  out.undoIgnoredInInput = vidNode.width === wBeforeUndo;
+  // Works on canvas
+  fireKey({ metaKey: true, key: "z", target: { tagName: "DIV" } });
+  out.undoRestoredWidth = (api.getState().nodes.find((n) => n.id === "vid-live") || {}).width === vidW0;
+  fireKey({ metaKey: true, shiftKey: true, key: "z", target: { tagName: "DIV" } });
+  out.redoRestoredWidth = (api.getState().nodes.find((n) => n.id === "vid-live") || {}).width === wBeforeUndo;
+
+  // Undo cap at 50 entries
+  for (let i = 0; i < 65; i++) api.pushUndoSnapshot();
+  out.undoCap50 = st.undoStack.length === 50;
+
+  // 8. Lightbox Crop Mode (#nsLightboxCropBtn / #nsCropOverlay)
+  api.openImageLightbox("img-hero", 0);
+  api.toggleLightboxCrop(true);
+  out.cropOverlayVisible = !elements.get("nsCropOverlay").classList.contains("hidden");
+  api.setCropAspect("16:9");
+  await api.applyLightboxCrop();
+  const imgNodeAfterCrop = api.getState().nodes.find((n) => n.id === "img-hero");
+  out.savedCropNorm = imgNodeAfterCrop && imgNodeAfterCrop.transform && imgNodeAfterCrop.transform.crop_norm;
+
+  // 9. #nsNodeTransformPopover + /api/media/transform + /api/media/export
+  api.openTransformPopover("img-hero");
+  out.transformPopOpen = !elements.get("nsNodeTransformPopover").classList.contains("hidden");
+  elements.get("nsTransformWidthInput").value = "1280";
+  api.updateTransformField("width", "1280");
+  out.linkedHeight = elements.get("nsTransformHeightInput").value;
+  await api.saveCopyNodeTransform();
+  await api.overwriteNodeTransform();
+  await api.exportNodeTransform();
+  out.transformCalls = fetchCalls.filter((c) => c.url === "/api/media/transform").map((c) => c.body);
+  out.exportCalled = fetchCalls.some((c) => c.url === "/api/media/export");
+
+  // 9b. Gate 2 repair checks:
+  // (a) Switching to "original" uses natural 16:9 aspect (1280->720) & clears stale aspect_ratio; switching to "4:3" / "16:9" drives width->height pairing
+  elements.get("nsTransformAspectSelect").value = "original";
+  api.updateTransformField("aspect", "original");
+  elements.get("nsTransformWidthInput").value = "1280";
+  api.updateTransformField("width", "1280");
+  out.originalLinkedHeight = elements.get("nsTransformHeightInput").value;
+  api.applyNodeTransform();
+  const imgTxOrig = api.getState().nodes.find((n) => n.id === "img-hero").transform;
+  out.originalAspectMode = imgTxOrig.aspect_mode;
+  out.originalClearedAspectRatio = imgTxOrig.aspect_ratio === undefined;
+
+  elements.get("nsTransformAspectSelect").value = "4:3";
+  api.updateTransformField("aspect", "4:3");
+  elements.get("nsTransformWidthInput").value = "1600";
+  api.updateTransformField("width", "1600");
+  out.preset43Height = elements.get("nsTransformHeightInput").value;
+
+  elements.get("nsTransformAspectSelect").value = "16:9";
+  api.updateTransformField("aspect", "16:9");
+  elements.get("nsTransformWidthInput").value = "1920";
+  api.updateTransformField("width", "1920");
+  out.preset169Height = elements.get("nsTransformHeightInput").value;
+  api.applyNodeTransform();
+  out.presetAppliedAspect = api.getState().nodes.find((n) => n.id === "img-hero").transform.aspect_ratio;
+
+  // (b) Probe hydration on openTransformPopover + stale async completion guard + overwrite without initial sha256
+  st.nodes.push({
+    id: "unprobed-img",
+    type: "GENERATED",
+    modality: "image",
+    morphingStatus: "image",
+    label: "Unprobed",
+    x: 100, y: 700, width: 256, height: 256,
+    aspectLocked: true,
+    naturalWidth: null, naturalHeight: null,
+    transform: {},
+    content: { imageUrl: "/api/space/file?raw=1&path=%2Fimages%2Funprobed.png", vfsPath: "/images/unprobed.png" },
+    metadata: { vfsPath: "/images/unprobed.png" },
+    filters: {}
+  });
+  st.nodes.push({
+    id: "unprobed-direct",
+    type: "GENERATED",
+    modality: "image",
+    morphingStatus: "image",
+    label: "Direct Overwrite",
+    x: 400, y: 700, width: 256, height: 256,
+    aspectLocked: true,
+    naturalWidth: null, naturalHeight: null,
+    transform: {},
+    content: { imageUrl: "/api/space/file?raw=1&path=%2Fimages%2Funprobed_direct.png", vfsPath: "/images/unprobed_direct.png" },
+    metadata: { vfsPath: "/images/unprobed_direct.png" },
+    filters: {}
+  });
+  api.closeTransformPopover();
+  api.openTransformPopover("unprobed-img");
+  await (st.nodes.find((n) => n.id === "unprobed-img")._probePromise || Promise.resolve());
+  const unprobedAfterOpen = st.nodes.find((n) => n.id === "unprobed-img");
+  out.probeHydratedSha = unprobedAfterOpen.metadata && unprobedAfterOpen.metadata.sha256;
+  out.probeHydratedNatW = unprobedAfterOpen.naturalWidth;
+  out.probeHydratedNatH = unprobedAfterOpen.naturalHeight;
+  out.probeHydratedMetaText = elements.get("nsTransformProbeMeta").textContent;
+
+  // Stale async completion guard: open delayed probe on unprobed-stale, then close popover before probe resolves
+  st.nodes.push({
+    id: "unprobed-stale",
+    type: "GENERATED",
+    modality: "image",
+    morphingStatus: "image",
+    label: "Stale Probe",
+    x: 700, y: 700, width: 256, height: 256,
+    aspectLocked: true,
+    naturalWidth: null, naturalHeight: null,
+    transform: {},
+    content: { vfsPath: "/images/unprobed.png" },
+    metadata: { vfsPath: "/images/unprobed.png" },
+    filters: {}
+  });
+  api.closeTransformPopover();
+  delayProbeOnce = true;
+  api.openTransformPopover("unprobed-stale");
+  const stalePromise = st.nodes.find((n) => n.id === "unprobed-stale")._probePromise;
+  api.closeTransformPopover();
+  elements.get("nsTransformProbeMeta").textContent = "SENTINEL";
+  if (resolveDelayedProbe) resolveDelayedProbe();
+  await stalePromise;
+  const staleNodeAfter = st.nodes.find((n) => n.id === "unprobed-stale");
+  out.staleGuardProtectedMeta = elements.get("nsTransformProbeMeta").textContent === "SENTINEL";
+  out.staleGuardProtectedNode = !(staleNodeAfter.metadata && staleNodeAfter.metadata.sha256);
+
+  // Lazy fallback inside overwriteNodeTransform() when sha256 is absent
+  api.openTransformPopover("unprobed-direct");
+  const directNode = st.nodes.find((n) => n.id === "unprobed-direct");
+  delete directNode.metadata.sha256;
+  directNode._probePromise = null;
+  const directOverwriteRes = await api.overwriteNodeTransform();
+  out.directOverwriteOk = !!(directOverwriteRes && directOverwriteRes.ok);
+  out.directOverwriteSha = directNode.metadata && directNode.metadata.sha256;
+
+  // Verify 409 conflict enforcement when expected_sha256 is mismatched
+  const savedDirectSha = directNode.metadata.sha256;
+  directNode.metadata.sha256 = "stale_mismatched_sha";
+  const conflictOverwriteRes = await api.overwriteNodeTransform();
+  out.conflictOverwriteBlocked = !!(conflictOverwriteRes && conflictOverwriteRes.ok === false && conflictOverwriteRes.current_sha256 === savedDirectSha);
+  directNode.metadata.sha256 = savedDirectSha;
+
+  // (c) Non-image modalities (video, audio, 3d) output_format, omitted dimensions, raw_url propagation, export ext
+  api.closeTransformPopover();
+  api.openTransformPopover("vid-live");
+  out.vidDefaultFmt = elements.get("nsTransformFormatSelect").value;
+  const vidOverwriteRes = await api.overwriteNodeTransform();
+  out.vidOverwriteOk = !!(vidOverwriteRes && vidOverwriteRes.ok);
+  out.vidUpdatedUrl = st.nodes.find((n) => n.id === "vid-live").content.videoUrl;
+
+  st.nodes.push({
+    id: "aud-space",
+    type: "AUDIO",
+    modality: "audio",
+    morphingStatus: "audio",
+    label: "Space Score",
+    x: 100, y: 1000, width: 320, height: 256,
+    aspectLocked: false,
+    naturalWidth: null, naturalHeight: null,
+    transform: {},
+    content: { audioBytesB64: "UklGRg==", vfsPath: "/audio/score.wav" },
+    metadata: { model: "google/lyria-3.5", vfsPath: "/audio/score.wav", sha256: "audsha555" },
+    filters: {}
+  });
+  api.closeTransformPopover();
+  api.openTransformPopover("aud-space");
+  out.audDefaultFmt = elements.get("nsTransformFormatSelect").value;
+  out.audWidthDisabled = elements.get("nsTransformWidthInput").disabled === true;
+  const audSaveCopyRes = await api.saveCopyNodeTransform();
+  const audCopyNode = st.nodes.find((n) => n.id.startsWith("aud-space-copy-"));
+  const audTransformReq = fetchCalls.slice().reverse().find((c) => c.url === "/api/media/transform");
+  out.audReqOmittedDims = audTransformReq && audTransformReq.body && audTransformReq.body.spec &&
+    audTransformReq.body.spec.target_width === undefined && audTransformReq.body.spec.target_height === undefined;
+  out.audCopyRawUrl = audCopyNode && audCopyNode.content && audCopyNode.content.audioRawUrl;
+  out.audCopyClearedB64 = audCopyNode && audCopyNode.content && audCopyNode.content.audioBytesB64 === undefined;
+  createdDownloads.length = 0;
+  await api.exportNodeTransform();
+  out.audExportFilename = createdDownloads[createdDownloads.length - 1] || "";
+
+  st.nodes.push({
+    id: "mesh-space",
+    type: "3D",
+    modality: "3d",
+    morphingStatus: "mesh3d",
+    label: "Space Mesh",
+    x: 450, y: 1000, width: 320, height: 326,
+    aspectLocked: true,
+    naturalWidth: null, naturalHeight: null,
+    transform: {},
+    content: { glbB64: "Z2xURg==", vfsPath: "/models3d/mesh.glb", glbPath: "/models3d/mesh.glb" },
+    metadata: { model: "hyper3d/rodin-v2.5", vfsPath: "/models3d/mesh.glb", sha256: "glbsha333" },
+    filters: {}
+  });
+  api.closeTransformPopover();
+  api.openTransformPopover("mesh-space");
+  out.meshDefaultFmt = elements.get("nsTransformFormatSelect").value;
+  await api.overwriteNodeTransform();
+  const meshAfterTx = st.nodes.find((n) => n.id === "mesh-space");
+  out.meshUpdatedRawUrl = meshAfterTx && meshAfterTx.content && meshAfterTx.content.glbRawUrl;
+  out.meshClearedB64 = meshAfterTx && meshAfterTx.content && meshAfterTx.content.glbB64 === undefined;
+
+  // 10. tincan.node_studio.graph.v1 top-level node.transform lossless round-trip + legacy hydration
+  const serialized = api.serializeGraphState();
+  const serImg = serialized.nodes.find((n) => n.id === "img-hero");
+  out.serTopLevelTransform = !!(serImg.transform && serImg.transform.crop_norm && typeof serImg.aspectLocked === "boolean" && serImg.naturalWidth === 1280 && serImg.naturalHeight === 720);
+  await api.saveGraphToSpace("m5_roundtrip", false);
+  api.newBlankGraph();
+  await api.loadGraphFromSpace("/nodes/m5_roundtrip.nodes.json", false);
+  const reImg = api.getState().nodes.find((n) => n.id === "img-hero");
+  out.rehydratedTransformOk = !!(reImg && reImg.transform && reImg.transform.crop_norm && reImg.naturalWidth === 1280 && reImg.naturalHeight === 720 && reImg.aspectLocked === true);
+
+  // Legacy graph lacking aspectLocked / naturalWidth / naturalHeight / transform
+  api.applyGraphState({
+    schema: "tincan.node_studio.graph.v1",
+    name: "legacy",
+    nodes: [
+      { id: "leg-img", type: "GENERATED", modality: "image", morphingStatus: "image", x: 10, y: 20, width: 256, height: 256, content: {}, metadata: {}, filters: {}, customKeep: "abc" },
+      { id: "leg-txt", type: "TEXT", modality: "text", morphingStatus: "text", x: 300, y: 20, width: 340, height: 250, content: { text: "hi" }, metadata: {}, filters: {} }
+    ],
+    edges: []
+  });
+  const legImg = api.getState().nodes.find((n) => n.id === "leg-img");
+  const legTxt = api.getState().nodes.find((n) => n.id === "leg-txt");
+  out.legacyImgHydrated = legImg.aspectLocked === true && legImg.naturalWidth === null && typeof legImg.transform === "object" && legImg.customKeep === "abc";
+  out.legacyTxtHydrated = legTxt.aspectLocked === false && legTxt.naturalHeight === null;
+
+  // 11. Client-side pre-downscale of references > 2048px before generation
+  const bigRef = { id: "big-1", type: "image", name: "huge.jpg", mimeType: "image/jpeg", url: "data:image/jpeg;base64,HUGE", base64: "HUGE" };
+  await api._preDownscaleReferences([bigRef]);
+  out.refDownscaled = bigRef._downscaled === true && bigRef.width === 2048 && bigRef.height === 1024 && bigRef.base64 === "RE9XTlNDQUxFRA==";
+
+  console.log(JSON.stringify(out));
+})();
+""".replace("__SCRIPT_JSON__", json.dumps(script))
+
+    run_res = subprocess.run(
+        [node_bin, "-e", vm_runner],
+        text=True,
+        capture_output=True,
+        check=False,
+    )
+    assert run_res.returncode == 0, f"Node VM runtime failed: {run_res.stderr}"
+    res = json.loads(run_res.stdout.strip())
+
+    assert res["zoom1Css"] == "1"
+    assert res["zoomLowInv"] == "2"
+    assert res["zoomHighInv"] == "0.5"
+    assert 1.7 <= res["spawn169Ratio"] <= 1.85
+    assert res["spawn169Locked"] is True
+
+    assert res["has8Handles"] is True
+    assert res["splatDprW"] == 640
+    assert res["meshDprW"] == 600
+    assert res["audioDprW"] == 592
+    assert res["modalSplatObserved"] is True
+
+    assert res["libHasImgPreview"] is True
+    assert res["libHasVidPreview"] is True
+
+    assert res["draggingBodyClassOn"] is True
+    assert res["draggingBodyClassOff"] is True
+    assert res["videoElementIdentityPreserved"] is True
+    assert round(res["lockedCornerW"] / res["lockedCornerH"], 1) == round(16 / 9, 1)
+    assert res["inPlaceStyleW"] == f"{res['lockedCornerW']}px"
+    assert res["shiftFreeformW"] == res["lockedCornerW"] + 100 and res["shiftFreeformH"] == res["lockedCornerH"] + 120
+    assert round(res["shiftFreeformW"] / res["shiftFreeformH"], 2) != round(16 / 9, 2)
+    assert res["nwMovedLeft"] is True and res["nwMovedUp"] is True
+    assert res["edgeSingleAxis"] is True
+    assert res["edgeFitCss"] in ("cover", "contain", "fill")
+
+    assert res["snapBtnActive"] is True
+    assert res["snappedMultiple24"] is True
+    assert res["altBypassedSnap"] is True
+    assert res["multiSelectBothScaled"] is True
+    assert res["multiSelectSiblingFitMode"] == "cover"
+    assert res["multiSelectSiblingObjectFit"] == "cover"
+
+    assert res["undoIgnoredInInput"] is True
+    assert res["undoRestoredWidth"] is True
+    assert res["redoRestoredWidth"] is True
+    assert res["undoCap50"] is True
+
+    assert res["cropOverlayVisible"] is True
+    assert res["savedCropNorm"] is not None and res["savedCropNorm"]["w"] > 0
+
+    assert res["transformPopOpen"] is True
+    assert res["linkedHeight"] == "720"
+    assert any(c["mode"] == "save_copy" for c in res["transformCalls"])
+    assert any(c["mode"] == "overwrite" and c.get("expected_sha256") == "imgsha1" for c in res["transformCalls"])
+    assert res["exportCalled"] is True
+
+    assert res["originalLinkedHeight"] == "720"
+    assert res["preset43Height"] == "1200"
+    assert res["preset169Height"] == "1080"
+    assert res["presetAppliedAspect"] == "16:9"
+    assert res["originalAspectMode"] == "original"
+    assert res["originalClearedAspectRatio"] is True
+
+    assert res["probeHydratedSha"] == "unprobedsha777"
+    assert res["probeHydratedNatW"] == 1024
+    assert res["probeHydratedNatH"] == 512
+    assert "1024×512px natural" in res["probeHydratedMetaText"]
+    assert res["staleGuardProtectedMeta"] is True
+    assert res["staleGuardProtectedNode"] is True
+    assert res["directOverwriteOk"] is True
+    assert res["directOverwriteSha"] == "txsha_webp_overwrite"
+    assert res["conflictOverwriteBlocked"] is True
+
+    assert res["vidDefaultFmt"] == "mp4"
+    assert res["vidOverwriteOk"] is True
+    assert "v=txsha_mp4_overwrite" in res["vidUpdatedUrl"]
+    assert res["audDefaultFmt"] == "wav"
+    assert res["audWidthDisabled"] is True
+    assert res["audReqOmittedDims"] is True
+    assert "/api/space/file?raw=1" in res["audCopyRawUrl"]
+    assert "v=txsha_wav_save_copy" in res["audCopyRawUrl"]
+    assert res["audCopyClearedB64"] is True
+    assert res["audExportFilename"].endswith(".wav")
+    assert res["meshDefaultFmt"] == "glb"
+    assert "v=txsha_glb_overwrite" in res["meshUpdatedRawUrl"]
+    assert res["meshClearedB64"] is True
+
+    assert res["serTopLevelTransform"] is True
+    assert res["rehydratedTransformOk"] is True
+    assert res["legacyImgHydrated"] is True
+    assert res["legacyTxtHydrated"] is True
+    assert res["refDownscaled"] is True
+

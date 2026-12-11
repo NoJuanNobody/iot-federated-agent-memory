@@ -22,7 +22,7 @@ ZEN_HEAD = r"""
       }
       var q = new URLSearchParams(location.search);
       var singleRoutes = ['/tv', '/call', '/comms', '/chat', '/copilot', '/ai', '/home', '/arena', '/terminal', '/billing', '/tokens', '/board', '/cyberspace',
-                          '/space', '/files', '/finder', '/agentspace', '/workstation', '/3dstudio', '/quests', '/rewards', '/network', '/browser', '/localhost', '/moderator'];
+                          '/space', '/files', '/finder', '/agentspace', '/workstation', '/3dstudio', '/quests', '/rewards', '/network', '/browser', '/localhost', '/moderator', '/sgl'];
       if (q.get('classic') === '1' || q.get('window') || singleRoutes.indexOf(location.pathname) !== -1) return;
       document.documentElement.classList.add('zen-boot');
     })();
@@ -60,13 +60,16 @@ ZEN_HEAD = r"""
     body.zen #desktopWorkspace { pointer-events: none; padding: 0; min-height: 0; }
     body.zen:not(.zen-working) #multiplayerCursorsLayer { display: none; }
     body.zen #desktopWorkspace .mesh-window { pointer-events: auto; }
+    body.zen .hidden,
+    body.zen .mesh-window.hidden,
+    body.zen [data-zen-modal="true"].hidden { display: none !important; pointer-events: none !important; }
 
     /* ---------- stage: flat celadon paper with the clip framed on it ---------- */
     #zenStage { position: fixed; inset: 0; z-index: 1; overflow: hidden; background: var(--zen-sumi); }
     #zenFrame {
       position: absolute; left: 50%; top: 50%;
       --zen-ar: 0.5625;
-      height: min(84dvh, calc((100vw - 2rem) / var(--zen-ar)));
+      height: min(74dvh, calc((100vw - 2rem) / var(--zen-ar)));
       aspect-ratio: var(--zen-ar);
       transform: translate(-50%, -50%);
       border-radius: 16px;
@@ -124,41 +127,236 @@ ZEN_HEAD = r"""
 
     #zenCaption {
       left: 1.5rem; bottom: max(1.5rem, env(safe-area-inset-bottom));
-      max-width: min(30ch, 34vw);
+      max-width: min(26ch, 26vw);
     }
     #zenCaption .zen-title { font-family: var(--zen-mincho); font-weight: 500; font-size: 1.12rem; line-height: 1.35; text-wrap: balance; }
     #zenCaption .zen-meta { margin-top: 0.4rem; font-family: var(--zen-gothic); font-size: 0.8rem; color: #4a4a4a; letter-spacing: 0.02em; }
-
-    #zenActions {
-      right: 1.5rem; bottom: max(1.5rem, env(safe-area-inset-bottom));
-      display: flex; align-items: center; gap: 1.4rem;
-      font-family: var(--zen-gothic); font-size: 0.86rem;
+    @media (max-width: 1180px) {
+      body.zen-dock-open:not(.zen-working):not(.zen-launcher) #zenCaption {
+        transform: translateY(-84px);
+      }
     }
-    #zenSound { display: flex; align-items: center; gap: 0.5rem; color: #4a4a4a; }
-    #zenSound:hover { color: var(--zen-washi); }
-    #zenSound svg { width: 18px; height: 18px; }
+
+    /* ---------- top-right utility controls (balances #zenMark at top-left) ---------- */
+    #zenTopControls {
+      position: fixed;
+      top: max(1.15rem, env(safe-area-inset-top));
+      right: 1.5rem;
+      z-index: 45;
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 0.78rem;
+    }
+    #zenSound,
+    #zenThemeToggleBtn,
     #zenJoin {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
       color: #111111;
-      padding: 0.5rem 1rem;
+      padding: 0.45rem 0.9rem;
       border: 1px solid #111111;
       border-radius: 9999px;
       background: #ecf1e6;
-      font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 0.8rem; font-weight: 500;
-      max-width: 16rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-      transition: background 200ms var(--zen-ease), color 200ms var(--zen-ease);
-    }
-    #zenJoin:hover, #zenJoin:focus-visible { background: #111111; color: #ecf1e6; }
-
-    /* Quick launch: the tools people reach for most, always visible on the feed. */
-    #zenQuick { display: flex; align-items: center; gap: 0.4rem; }
-    #zenQuick button {
-      color: #111111; background: transparent;
-      padding: 0.42rem 0.8rem; border: 1px solid rgba(17, 17, 17, 0.28); border-radius: 9999px;
-      font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 0.76rem; font-weight: 500; white-space: nowrap;
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 0.78rem;
+      font-weight: 500;
+      line-height: 1.2;
+      white-space: nowrap;
       transition: background 200ms var(--zen-ease), color 200ms var(--zen-ease), border-color 200ms var(--zen-ease);
     }
-    #zenQuick button:hover, #zenQuick button:focus-visible { background: #111111; color: #ecf1e6; border-color: #111111; }
-    #zenQuick kbd { font: inherit; opacity: 0.6; margin-left: 0.3rem; }
+    #zenSound svg { width: 16px; height: 16px; flex-shrink: 0; }
+    #zenJoin { max-width: 14rem; overflow: hidden; text-overflow: ellipsis; }
+    #zenSound:hover, #zenSound:focus-visible,
+    #zenThemeToggleBtn:hover, #zenThemeToggleBtn:focus-visible,
+    #zenJoin:hover, #zenJoin:focus-visible {
+      background: #111111;
+      color: #ecf1e6;
+      border-color: #111111;
+    }
+
+    /* ---------- bottom-center Aeonik Celadon & Ink Apple Dock ---------- */
+    #zenBottomHotzone {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 28px;
+      z-index: 46;
+      background: transparent;
+      cursor: pointer;
+      pointer-events: auto;
+    }
+    body.zen-dock-open #zenBottomHotzone,
+    body.zen-working #zenBottomHotzone,
+    body.zen-launcher #zenBottomHotzone {
+      pointer-events: none;
+    }
+
+    #zenActions {
+      left: 50%;
+      right: auto;
+      bottom: max(0.75rem, env(safe-area-inset-bottom));
+      transform: translateX(-50%);
+      z-index: 55;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.35rem;
+      pointer-events: none;
+      overflow: visible;
+    }
+    body.zen-working #zenActions,
+    body.zen-launcher #zenActions {
+      transform: translate(-50%, 6px);
+    }
+
+    #zenDockShell {
+      position: relative;
+      z-index: 56;
+      overflow: visible;
+      background: rgba(244, 248, 240, 0.90);
+      backdrop-filter: blur(18px) saturate(1.15);
+      -webkit-backdrop-filter: blur(18px) saturate(1.15);
+      border: 1.5px solid #111111;
+      border-radius: 22px;
+      box-shadow: 0 14px 36px rgba(17, 17, 17, 0.14);
+      padding: 0.45rem 0.65rem;
+      transform-origin: 50% 100%;
+      will-change: transform, opacity, clip-path;
+      transition: transform 460ms cubic-bezier(0.22, 1, 0.36, 1), clip-path 460ms cubic-bezier(0.22, 1, 0.36, 1), opacity 280ms ease, filter 280ms ease;
+    }
+    body:not(.zen-dock-open) #zenDockShell {
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(58px) scaleX(0.24) scaleY(0.08) perspective(500px) rotateX(38deg);
+      clip-path: polygon(22% 0%, 78% 0%, 58% 100%, 42% 100%);
+      filter: blur(2px);
+    }
+    body.zen-dock-open #zenDockShell {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateY(0) scaleX(1) scaleY(1) perspective(500px) rotateX(0deg);
+      clip-path: polygon(-25% -260%, 125% -260%, 125% 140%, -25% 140%);
+      filter: blur(0);
+    }
+
+    #zenQuick {
+      display: flex;
+      align-items: flex-end;
+      gap: 0.45rem;
+    }
+    #zenQuick .zd-sep {
+      width: 1px;
+      height: 28px;
+      align-self: center;
+      background: rgba(17, 17, 17, 0.22);
+      margin: 0 0.12rem;
+      flex-shrink: 0;
+    }
+    #zenQuick button {
+      position: relative;
+      width: 44px;
+      height: 44px;
+      padding: 0;
+      border-radius: 12px;
+      background: #ffffff;
+      border: 1px solid rgba(17, 17, 17, 0.18);
+      color: #111111;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      --zd-scale: 1;
+      --zd-lift: 0px;
+      transform: translateY(var(--zd-lift)) scale(var(--zd-scale));
+      transform-origin: 50% 100%;
+      transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1), background 180ms var(--zen-ease), color 180ms var(--zen-ease), border-color 180ms var(--zen-ease), box-shadow 180ms var(--zen-ease);
+    }
+    #zenQuick button svg {
+      width: 20px;
+      height: 20px;
+      pointer-events: none;
+    }
+    #zenQuick button:hover,
+    #zenQuick button:focus-visible {
+      background: #111111;
+      color: #ecf1e6;
+      border-color: #111111;
+      box-shadow: 0 8px 18px rgba(17, 17, 17, 0.18);
+      z-index: 4;
+    }
+    #zenQuick .zd-tip {
+      position: absolute;
+      left: 50%;
+      bottom: calc(100% + 10px);
+      transform: translate(-50%, 4px);
+      background: #111111;
+      color: #ecf1e6;
+      border: 1px solid rgba(236, 230, 218, 0.35);
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 11px;
+      font-weight: 500;
+      line-height: 1;
+      padding: 0.38rem 0.65rem;
+      border-radius: 9999px;
+      white-space: nowrap;
+      pointer-events: none;
+      opacity: 0;
+      box-shadow: 0 6px 16px rgba(17, 17, 17, 0.2);
+      transition: opacity 150ms ease, transform 180ms var(--zen-ease);
+      z-index: 6;
+    }
+    #zenQuick button:hover .zd-tip,
+    #zenQuick button:focus-visible .zd-tip {
+      opacity: 1;
+      transform: translate(-50%, 0);
+    }
+    #zenQuick kbd {
+      font: inherit;
+      opacity: 0.72;
+      margin-left: 0.32rem;
+    }
+    #zenQuick .zd-badge-dot {
+      position: absolute;
+      top: 4px;
+      right: 4px;
+      width: 7px;
+      height: 7px;
+      border-radius: 9999px;
+      background: #d0703f;
+      border: 1.5px solid #ffffff;
+      pointer-events: none;
+    }
+    #zenQuick button:hover .zd-badge-dot,
+    #zenQuick button:focus-visible .zd-badge-dot {
+      border-color: #111111;
+    }
+
+    #zenDockTrigger {
+      min-width: 140px;
+      height: 28px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: auto;
+      cursor: pointer;
+    }
+    #zenDockTrigger .zd-grabber {
+      width: 48px;
+      height: 5px;
+      border-radius: 9999px;
+      background: rgba(17, 17, 17, 0.24);
+      border: 1px solid rgba(17, 17, 17, 0.45);
+      transition: width 200ms var(--zen-ease), background 200ms var(--zen-ease);
+    }
+    #zenDockTrigger:hover .zd-grabber,
+    #zenDockTrigger:focus-visible .zd-grabber {
+      width: 58px;
+      background: rgba(17, 17, 17, 0.65);
+    }
 
     #zenTicks {
       right: 1.5rem; top: 50%; transform: translateY(-50%);
@@ -258,11 +456,37 @@ ZEN_HEAD = r"""
       #zenFrame::before, #zenFrame::after { content: ""; position: absolute; left: 0; right: 0; z-index: 1; pointer-events: none; }
       #zenFrame::before { top: 0; height: 9rem; background: linear-gradient(rgba(14, 13, 11, 0.82), rgba(14, 13, 11, 0)); }
       #zenFrame::after { bottom: 0; height: 15rem; background: linear-gradient(rgba(14, 13, 11, 0), rgba(14, 13, 11, 0.88)); }
-      #zenMark { left: 1.1rem; }
-      #zenCaption { left: 1.1rem; right: 5.5rem; max-width: none; bottom: calc(max(1.1rem, env(safe-area-inset-bottom)) + 3.4rem); }
-      #zenActions { left: 1.1rem; right: 1.1rem; bottom: max(1.1rem, env(safe-area-inset-bottom)); justify-content: space-between; }
-      #zenTicks { right: 1rem; }
-      #zenQuick .zq-extra, #zenQuick kbd { display: none; }
+      #zenClipTag { top: 4.1rem; left: 0.9rem; }
+      #zenMark { left: 0.9rem; gap: 0.45rem; font-size: 0.95rem; color: #ece6da; }
+      #zenMark svg { width: 24px; height: 24px; }
+      #zenMark .zen-hint { display: none !important; }
+      #zenMark svg path { stroke: #ece6da; }
+      #zenMark svg circle { fill: #d0703f; }
+      #zenTopControls { right: 0.9rem; gap: 0.32rem; }
+      #zenSound, #zenThemeToggleBtn, #zenJoin { padding: 0.34rem 0.56rem; font-size: 0.7rem; }
+      #zenSoundLabel { display: none; }
+      #zenCaption {
+        left: 1.1rem;
+        right: 3.5rem;
+        max-width: none;
+        color: #ece6da;
+        bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 3.2rem);
+      }
+      #zenCaption .zen-meta { color: rgba(236, 230, 218, 0.78); }
+      body.zen-dock-open:not(.zen-working):not(.zen-launcher) #zenCaption {
+        transform: translateY(-76px);
+      }
+      #zenActions {
+        left: 50%;
+        right: auto;
+        bottom: max(0.6rem, env(safe-area-inset-bottom));
+      }
+      #zenDockShell { padding: 0.35rem 0.45rem; border-radius: 18px; }
+      #zenQuick { gap: 0.28rem; }
+      #zenQuick button { width: 34px; height: 34px; border-radius: 10px; }
+      #zenQuick button svg { width: 17px; height: 17px; }
+      #zenQuick .zd-sep { height: 22px; margin: 0 0.05rem; }
+      #zenTicks { right: 0.9rem; }
       #zenTools button { grid-template-columns: 1fr; gap: 0.15rem; padding: 0.55rem 0 0.55rem 1.4rem; }
       body.zen .mesh-window { left: 0.75rem !important; right: 0.75rem !important; width: auto !important; max-width: none; top: 4rem !important; }
     }
@@ -271,7 +495,7 @@ ZEN_HEAD = r"""
 
     @media (prefers-reduced-motion: reduce) {
       #zenFrame { animation: none; }
-      #zenFrame, #zenLauncher, .zen-chrome, #zenTools button { transition-duration: 1ms !important; }
+      #zenFrame, #zenLauncher, .zen-chrome, #zenTools button, #zenDockShell, #zenQuick button, #zenCaption { transition-duration: 1ms !important; }
     }
 
     /* ---------- TinCan Dark Mode (DESIGN.md Ink & Paper: Sumi / Washi / Persimmon) ---------- */
@@ -304,32 +528,73 @@ ZEN_HEAD = r"""
     html[data-theme="dark"] #zenMark .zen-hint,
     body.tc-dark #zenMark .zen-hint,
     html[data-theme="dark"] #zenCaption .zen-meta,
-    body.tc-dark #zenCaption .zen-meta,
+    body.tc-dark #zenCaption .zen-meta { color: rgba(236, 230, 218, 0.66); }
     html[data-theme="dark"] #zenSound,
-    body.tc-dark #zenSound { color: rgba(236, 230, 218, 0.66); }
-    html[data-theme="dark"] #zenQuick button,
-    body.tc-dark #zenQuick button {
-      color: #ece6da;
-      background: rgba(23, 21, 15, 0.85);
-      border-color: rgba(236, 230, 218, 0.14);
-    }
-    html[data-theme="dark"] #zenQuick button:hover,
-    body.tc-dark #zenQuick button:hover {
-      background: #ece6da;
-      color: #0e0d0b;
-      border-color: #ece6da;
-    }
+    body.tc-dark #zenSound,
+    html[data-theme="dark"] #zenThemeToggleBtn,
+    body.tc-dark #zenThemeToggleBtn,
     html[data-theme="dark"] #zenJoin,
     body.tc-dark #zenJoin {
       background: #17150f;
       color: #ece6da;
       border-color: rgba(236, 230, 218, 0.28);
     }
+    html[data-theme="dark"] #zenSound:hover,
+    body.tc-dark #zenSound:hover,
+    html[data-theme="dark"] #zenThemeToggleBtn:hover,
+    body.tc-dark #zenThemeToggleBtn:hover,
     html[data-theme="dark"] #zenJoin:hover,
     body.tc-dark #zenJoin:hover {
       background: #ece6da;
       color: #0e0d0b;
       border-color: #ece6da;
+    }
+    html[data-theme="dark"] #zenDockShell,
+    body.tc-dark #zenDockShell {
+      background: rgba(23, 21, 15, 0.90);
+      border-color: rgba(236, 230, 218, 0.24);
+      box-shadow: 0 18px 44px rgba(0, 0, 0, 0.55);
+    }
+    html[data-theme="dark"] #zenQuick .zd-sep,
+    body.tc-dark #zenQuick .zd-sep {
+      background: rgba(236, 230, 218, 0.18);
+    }
+    html[data-theme="dark"] #zenQuick button,
+    body.tc-dark #zenQuick button {
+      background: #1a1812;
+      border-color: rgba(236, 230, 218, 0.16);
+      color: #ece6da;
+    }
+    html[data-theme="dark"] #zenQuick button:hover,
+    body.tc-dark #zenQuick button:hover,
+    html[data-theme="dark"] #zenQuick button:focus-visible,
+    body.tc-dark #zenQuick button:focus-visible {
+      background: #ece6da;
+      color: #0e0d0b;
+      border-color: #ece6da;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+    }
+    html[data-theme="dark"] #zenQuick .zd-tip,
+    body.tc-dark #zenQuick .zd-tip {
+      background: #ece6da;
+      color: #0e0d0b;
+    }
+    html[data-theme="dark"] #zenQuick .zd-badge-dot,
+    body.tc-dark #zenQuick .zd-badge-dot {
+      border-color: #1a1812;
+    }
+    html[data-theme="dark"] #zenQuick button:hover .zd-badge-dot,
+    body.tc-dark #zenQuick button:hover .zd-badge-dot {
+      border-color: #ece6da;
+    }
+    html[data-theme="dark"] #zenDockTrigger .zd-grabber,
+    body.tc-dark #zenDockTrigger .zd-grabber {
+      background: rgba(236, 230, 218, 0.28);
+      border-color: rgba(236, 230, 218, 0.42);
+    }
+    html[data-theme="dark"] #zenDockTrigger:hover .zd-grabber,
+    body.tc-dark #zenDockTrigger:hover .zd-grabber {
+      background: rgba(236, 230, 218, 0.72);
     }
     html[data-theme="dark"] #zenLauncher,
     body.tc-dark #zenLauncher {
@@ -371,23 +636,7 @@ ZEN_BODY = r"""
     <span class="zen-hint">tools · ⌘K</span>
   </button>
 
-  <div id="zenCaption" class="zen-chrome zen-feed-only" aria-live="polite">
-    <p class="zen-title" id="zenTitle"></p>
-    <p class="zen-meta" id="zenMeta"></p>
-  </div>
-
-  <div id="zenActions" class="zen-chrome zen-feed-only">
-    <nav id="zenQuick" aria-label="Quick launch">
-      <button class="zen-btn" type="button" data-tool="win-terminal">Terminal</button>
-      <button class="zen-btn zq-extra" type="button" data-tool="win-copilot">Copilot</button>
-      <button class="zen-btn zq-extra" type="button" data-tool="win-agentspace">Workstation</button>
-      <button class="zen-btn zq-extra" type="button" data-tool="win-arena">Arena</button>
-      <button class="zen-btn zq-extra" type="button" data-tool="win-workstation">3D Studio</button>
-      <button class="zen-btn zq-extra" type="button" data-tool="win-nodes">Node Studio</button>
-      <button class="zen-btn zq-extra" type="button" id="zenWatchAdQuickBtn" data-action="watch-ad" title="Watch Home Screen sponsor ads to earn tokens &amp; AI credits (zero subscriptions)">Watch Ad +CR</button>
-      <button class="zen-btn zq-extra" type="button" id="zenThemeToggleBtn" data-tc-theme-toggle="1" onclick="if(window.TinCanTheme)window.TinCanTheme.toggle()" title="Toggle TinCan Dark / Light Mode">&#x263E; Dark</button>
-      <button class="zen-btn" type="button" data-tool="all" aria-haspopup="dialog" aria-controls="zenLauncher">All tools<kbd>⌘K</kbd></button>
-    </nav>
+  <div id="zenTopControls" class="zen-chrome zen-feed-only">
     <button id="zenSound" class="zen-btn" type="button" aria-pressed="false">
       <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
         <path d="M3.5 7.5h2.8L10.5 4v12l-4.2-3.5H3.5z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>
@@ -396,7 +645,100 @@ ZEN_BODY = r"""
       </svg>
       <span id="zenSoundLabel">Sound off</span>
     </button>
+    <button class="zen-btn" type="button" id="zenThemeToggleBtn" data-tc-theme-toggle="1" onclick="if(window.TinCanTheme)window.TinCanTheme.toggle()" title="Toggle TinCan Dark / Light Mode">&#x263E; Dark</button>
     <button id="zenJoin" class="zen-btn" type="button">Join the mesh</button>
+  </div>
+
+  <div id="zenCaption" class="zen-chrome zen-feed-only" aria-live="polite">
+    <p class="zen-title" id="zenTitle"></p>
+    <p class="zen-meta" id="zenMeta"></p>
+  </div>
+
+  <div id="zenBottomHotzone" aria-hidden="true"></div>
+
+  <div id="zenActions" class="zen-chrome zen-feed-only">
+    <div id="zenDockShell">
+      <nav id="zenQuick" aria-label="Quick launch">
+        <button class="zen-btn" type="button" data-tool="win-terminal" aria-label="Terminal">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="4 6 8.5 10 4 14"/>
+            <line x1="10.5" y1="14" x2="16" y2="14"/>
+          </svg>
+          <span class="zd-tip"><span class="zd-label">Terminal</span></span>
+        </button>
+        <button class="zen-btn zq-extra" type="button" data-tool="win-copilot" aria-label="Copilot">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M10 2.5L12 8l5.5 2-5.5 2-2 5.5L8 12l-5.5-2L8 8z"/>
+          </svg>
+          <span class="zd-tip"><span class="zd-label">Copilot</span></span>
+        </button>
+        <button class="zen-btn zq-extra" type="button" data-tool="win-agentspace" aria-label="Workstation">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="2.5" y="3.5" width="15" height="10" rx="1.8"/>
+            <line x1="6.5" y1="16.5" x2="13.5" y2="16.5"/>
+            <line x1="10" y1="13.5" x2="10" y2="16.5"/>
+          </svg>
+          <span class="zd-tip"><span class="zd-label">Workstation</span></span>
+        </button>
+        <button class="zen-btn zq-extra" type="button" data-tool="win-arena" aria-label="Arena">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4.5 15.5L15.5 4.5M15.5 15.5L4.5 4.5"/>
+            <path d="M3.5 12.5l4 4M16.5 12.5l-4 4"/>
+          </svg>
+          <span class="zd-tip"><span class="zd-label">Arena</span></span>
+        </button>
+        <button class="zen-btn zq-extra" type="button" data-tool="win-workstation" aria-label="3D Studio">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M10 2.5l6.5 3.75v7.5L10 17.5l-6.5-3.75v-7.5z"/>
+            <path d="M10 10l6.5-3.75M10 10v7.5M10 10L3.5 6.25"/>
+          </svg>
+          <span class="zd-tip"><span class="zd-label">3D Studio</span></span>
+        </button>
+        <button class="zen-btn zq-extra" type="button" data-tool="win-nodes" aria-label="Node Studio">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="10" cy="10" r="2.2"/>
+            <circle cx="4.5" cy="5.5" r="1.6"/>
+            <circle cx="15.5" cy="5.5" r="1.6"/>
+            <circle cx="5" cy="15" r="1.6"/>
+            <circle cx="15.5" cy="14.5" r="1.6"/>
+            <path d="M8.3 8.6L5.8 6.6M11.7 8.6l2.5-2M8.4 11.6L6.1 13.8M11.8 11.3l2.4 2.1"/>
+          </svg>
+          <span class="zd-tip"><span class="zd-label">Node Studio</span></span>
+        </button>
+        <button class="zen-btn zq-extra" type="button" data-tool="win-sgl" aria-label="Skill Graph">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="10" cy="4.2" r="1.7"/>
+            <circle cx="4.5" cy="15.2" r="1.7"/>
+            <circle cx="10" cy="15.2" r="1.7"/>
+            <circle cx="15.5" cy="15.2" r="1.7"/>
+            <path d="M10 5.9v3.6M4.5 13.5v-2.2a1.8 1.8 0 0 1 1.8-1.8h7.4a1.8 1.8 0 0 1 1.8 1.8v2.2M10 9.5v4"/>
+          </svg>
+          <span class="zd-tip"><span class="zd-label">Skill Graph</span></span>
+        </button>
+        <button class="zen-btn zq-extra" type="button" id="zenWatchAdQuickBtn" data-action="watch-ad" aria-label="Watch Ad +CR" title="Watch Home Screen sponsor ads to earn tokens &amp; AI credits (zero subscriptions)">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="4 4.5 12.5 9.5 4 14.5 4 4.5"/>
+            <ellipse cx="14" cy="12" rx="3" ry="1.3"/>
+            <path d="M11 12v3c0 .7 1.3 1.3 3 1.3s3-.6 3-1.3v-3"/>
+          </svg>
+          <span class="zd-badge-dot" aria-hidden="true"></span>
+          <span class="zd-tip"><span class="zd-label">Watch Ad +CR</span></span>
+        </button>
+        <span class="zd-sep" aria-hidden="true"></span>
+        <button class="zen-btn" type="button" data-tool="all" aria-label="All tools" aria-haspopup="dialog" aria-controls="zenLauncher">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3.5" y="3.5" width="5.2" height="5.2" rx="1.2"/>
+            <rect x="11.3" y="3.5" width="5.2" height="5.2" rx="1.2"/>
+            <rect x="3.5" y="11.3" width="5.2" height="5.2" rx="1.2"/>
+            <rect x="11.3" y="11.3" width="5.2" height="5.2" rx="1.2"/>
+          </svg>
+          <span class="zd-tip"><span class="zd-label">All tools</span><kbd>⌘K</kbd></span>
+        </button>
+      </nav>
+    </div>
+    <button id="zenDockTrigger" class="zen-btn" type="button" aria-expanded="true" aria-controls="zenDockShell" aria-label="Toggle app dock">
+      <span class="zd-grabber" aria-hidden="true"></span>
+    </button>
   </div>
 
   <ol id="zenTicks" class="zen-chrome zen-feed-only" aria-label="Clips"></ol>
@@ -437,6 +779,7 @@ ZEN_BODY = r"""
         { id: 'win-ai-home', name: 'AI Hub', desc: 'Unified tincan ask command bar, ad credits & workflow overview', gate: 'open the AI hub' },
         { id: 'win-workstation', name: '3D Studio', desc: 'Hyper3D Rodin 3D meshes, TEE audits & Workstation bridge', gate: 'open 3D studio' },
         { id: 'win-nodes', name: 'Node Studio', desc: 'Nano Banana Gemini Node Studio · infinite canvas, Prompt Island & Lumina Library', gate: 'open Node Studio' },
+        { id: 'win-sgl', name: 'Skill Graph Loop', desc: 'Aeonik Skill Graph Loop · Merkle DAG, cyclic repair & HITL gates', gate: 'open Skill Graph Loop' },
         { id: 'win-terminal', name: 'Terminal', desc: 'Quickstart and coding agent harnesses (agy, claude, opencode, dsx)', gate: 'open the terminal' },
         { id: 'win-arena', name: 'Arena', desc: 'Run Arena, vote A/B & Context Palace universal inventory', gate: 'use the AI arena' },
         { id: 'win-network', name: 'Network', desc: "Who's here, peers and the leaderboard", gate: 'see the network' },
@@ -809,6 +1152,8 @@ ZEN_BODY = r"""
         { cmd: '/3dstudio', tool: 'win-workstation', desc: '3D Studio: Hyper3D Rodin 3D meshes, TEE audits & Foundry' },
         { cmd: '/nodes', tool: 'win-nodes', desc: 'Nano Banana Gemini Node Studio · infinite canvas, Prompt Island & Lumina Library' },
         { cmd: '/gemini-node-studio', tool: 'win-nodes', desc: 'Alias for Nano Banana Gemini Node Studio' },
+        { cmd: '/sgl', tool: 'win-sgl', desc: 'Open TinCan Skill Graph Loop (#win-sgl)' },
+        { cmd: '/loop', tool: 'win-sgl', desc: 'Skill Graph Loop runner & cyclic repair studio' },
         { cmd: '/space', tool: 'win-agentspace', desc: 'Alias for Workstation (.space VFS & Sandbox)' },
         { cmd: '/arena', tool: 'win-arena', desc: 'AI models, routing and duels' },
         { cmd: '/board', tool: 'win-board', desc: 'Topics, threads and the knowledge graph' },
@@ -824,7 +1169,7 @@ ZEN_BODY = r"""
       const HELP_TEXT = 'Search tools      type a name, enter opens it\n' +
         '@name message     tag someone in the room chat\n' +
         '> command         run a command in your space ($ works too)\n' +
-        '/command          /terminal /copilot /ai /workstation /3dstudio /nodes /arena /board /talk /tokens /quests /help\n' +
+        '/command          /terminal /copilot /ai /workstation /3dstudio /nodes /sgl /loop /arena /board /talk /tokens /quests /help\n' +
         'Tab completes an @name, esc returns to the feed';
 
       // ---- Command bar adapters (one small seam per outside system) ----------------
@@ -1104,6 +1449,125 @@ ZEN_BODY = r"""
         if (restoreFocus && lastFocus && lastFocus.focus) lastFocus.focus();
         if (!anyWindowOpen()) playQuietly();
       }
+      // ---- Aeonik Apple Dock: Genie Hide/Show & Parabolic Magnification --------
+      const dockActions = $('zenActions');
+      const dockQuick = $('zenQuick');
+      const dockTrigger = $('zenDockTrigger');
+      const bottomHotzone = $('zenBottomHotzone');
+      const dockButtons = dockQuick ? Array.from(dockQuick.querySelectorAll('button')) : [];
+      const finePointerQuery = window.matchMedia ? window.matchMedia('(hover: hover) and (pointer: fine)') : { matches: false };
+      const reducedMotionQuery = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
+      let dockOpen = true;
+      let dockPinned = true;
+      let dockAutoHideTimer = null;
+      let lastEdgeRevealAt = 0;
+      let edgeRevealCooldownUntil = 0;
+
+      function cancelDockAutoHide() {
+        if (dockAutoHideTimer) {
+          clearTimeout(dockAutoHideTimer);
+          dockAutoHideTimer = null;
+        }
+      }
+      function resetDockMagnification() {
+        dockButtons.forEach((btn) => {
+          btn.style.setProperty('--zd-scale', '1');
+          btn.style.setProperty('--zd-lift', '0px');
+        });
+      }
+      function setDockOpen(open, opts) {
+        const next = !!open;
+        dockOpen = next;
+        if (opts && typeof opts.pinned === 'boolean') {
+          dockPinned = opts.pinned;
+        } else {
+          dockPinned = next;
+        }
+        body.classList.toggle('zen-dock-open', dockOpen);
+        if (dockTrigger) dockTrigger.setAttribute('aria-expanded', dockOpen ? 'true' : 'false');
+        if (!dockOpen || dockPinned) cancelDockAutoHide();
+        if (!dockOpen) resetDockMagnification();
+      }
+      function toggleDock() {
+        if (dockOpen && !dockPinned && Date.now() - lastEdgeRevealAt < 400) {
+          setDockOpen(true, { pinned: true });
+          return;
+        }
+        const next = !dockOpen;
+        if (!next) edgeRevealCooldownUntil = Date.now() + 450;
+        setDockOpen(next, { pinned: next });
+      }
+      function isDockOpen() {
+        return dockOpen;
+      }
+      function scheduleDockAutoHide() {
+        cancelDockAutoHide();
+        if (dockPinned || !dockOpen) return;
+        dockAutoHideTimer = setTimeout(() => {
+          dockAutoHideTimer = null;
+          if (dockPinned || !dockOpen) return;
+          if (dockActions && (dockActions.matches(':hover') || dockActions.contains(document.activeElement))) return;
+          setDockOpen(false, { pinned: false });
+        }, 1100);
+      }
+
+      // Start shown on initial load so users immediately see the redesigned Aeonik Dock
+      setDockOpen(true, { pinned: true });
+
+      if (dockTrigger) {
+        dockTrigger.addEventListener('click', (e) => {
+          e.stopPropagation();
+          toggleDock();
+        });
+      }
+      if (bottomHotzone) {
+        bottomHotzone.addEventListener('click', (e) => {
+          e.stopPropagation();
+          setDockOpen(true, { pinned: true });
+        });
+      }
+      if (dockActions) {
+        dockActions.addEventListener('mouseenter', cancelDockAutoHide);
+        dockActions.addEventListener('focusin', cancelDockAutoHide);
+        dockActions.addEventListener('mouseleave', scheduleDockAutoHide);
+        dockActions.addEventListener('focusout', (e) => {
+          if (!dockActions.contains(e.relatedTarget)) scheduleDockAutoHide();
+        });
+      }
+      if (dockQuick) {
+        dockQuick.addEventListener('mousemove', (e) => {
+          if (!finePointerQuery.matches || reducedMotionQuery.matches || !dockOpen) return;
+          const radius = 110;
+          dockButtons.forEach((btn) => {
+            const rect = btn.getBoundingClientRect();
+            const centerX = (rect.left + rect.right) / 2;
+            const dist = Math.abs(e.clientX - centerX);
+            if (dist < radius) {
+              const t = 0.5 * (1 + Math.cos((Math.PI * dist) / radius));
+              const scale = 1 + 0.36 * t;
+              const lift = -10 * t;
+              btn.style.setProperty('--zd-scale', scale.toFixed(3));
+              btn.style.setProperty('--zd-lift', lift.toFixed(2) + 'px');
+            } else {
+              btn.style.setProperty('--zd-scale', '1');
+              btn.style.setProperty('--zd-lift', '0px');
+            }
+          });
+        });
+        dockQuick.addEventListener('mouseleave', resetDockMagnification);
+      }
+      window.addEventListener('mousemove', (e) => {
+        if (!finePointerQuery.matches || !feedHasFocus()) return;
+        if (window.innerHeight - e.clientY <= 32) {
+          if (Date.now() < edgeRevealCooldownUntil) return;
+          cancelDockAutoHide();
+          if (!dockOpen) {
+            lastEdgeRevealAt = Date.now();
+            setDockOpen(true, { pinned: false });
+          }
+        }
+      }, { passive: true });
+
       window.TinCanZen = {
         openLauncher,
         closeLauncher,
@@ -1115,6 +1579,9 @@ ZEN_BODY = r"""
           const t = TOOLS.find((x) => x.id === id);
           if (t) openTool(t);
         },
+        setDockOpen,
+        toggleDock,
+        isDockOpen,
       };
       $('zenMark').addEventListener('click', () => (body.classList.contains('zen-launcher') ? closeLauncher() : openLauncher()));
       $('zenLauncher').addEventListener('click', (e) => { if (e.target === $('zenLauncher')) closeLauncher(); });
@@ -1189,12 +1656,26 @@ ZEN_BODY = r"""
       let wheelAcc = 0;
       let wheelLock = 0;
       window.addEventListener('wheel', (e) => {
-        if (!feedHasFocus() || e.target.closest('.mesh-window')) return;
+        if (!feedHasFocus() || (e.target && e.target.closest && e.target.closest('.mesh-window'))) return;
+        if (e.deltaY > 12) {
+          setDockOpen(false, { pinned: false });
+        } else if (e.deltaY < -12 && window.innerHeight - e.clientY <= 160) {
+          setDockOpen(true, { pinned: false });
+        }
         const now = Date.now();
         if (now < wheelLock) return;
         wheelAcc += e.deltaY;
         if (Math.abs(wheelAcc) > 70) {
-          wheelAcc > 0 ? nextClip() : prevClip();
+          const goingDown = wheelAcc > 0;
+          if (goingDown) {
+            setDockOpen(false, { pinned: false });
+            nextClip();
+          } else {
+            if (window.innerHeight - e.clientY <= 160) {
+              setDockOpen(true, { pinned: false });
+            }
+            prevClip();
+          }
           wheelAcc = 0;
           wheelLock = now + 900;
         }
@@ -1204,9 +1685,20 @@ ZEN_BODY = r"""
       $('zenStage').addEventListener('touchstart', (e) => { touchY = e.touches[0].clientY; }, { passive: true });
       $('zenStage').addEventListener('touchend', (e) => {
         if (touchY === null || !feedHasFocus()) return;
-        const dy = e.changedTouches[0].clientY - touchY;
+        const startY = touchY;
+        const dy = e.changedTouches[0].clientY - startY;
         touchY = null;
-        if (Math.abs(dy) > 50) (dy < 0 ? nextClip : prevClip)();
+        if (Math.abs(dy) > 50) {
+          if (dy < 0) {
+            setDockOpen(false, { pinned: false });
+            nextClip();
+          } else {
+            if (window.innerHeight - startY <= 160) {
+              setDockOpen(true, { pinned: true });
+            }
+            prevClip();
+          }
+        }
       }, { passive: true });
 
       document.addEventListener('visibilitychange', () => { if (document.hidden) video.pause(); else if (feedHasFocus()) playQuietly(); });

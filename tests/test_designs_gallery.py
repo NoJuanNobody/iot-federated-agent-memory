@@ -41,11 +41,11 @@ def test_designs_gallery_html_structure():
 
     # Check Terminal AI Redesign mockups and routes
     expected_terminal_ai_imgs = (
-        "/assets/designs/tincan_terminal_ai_sheet.png",
-        "/assets/designs/tincan_terminal_01_home.png",
-        "/assets/designs/tincan_terminal_02_copilot.png",
-        "/assets/designs/tincan_terminal_03_arena.png",
-        "/assets/designs/tincan_terminal_04_tokens.png",
+        "/assets/designs/terminal-ai/tincan_terminal_ai_sheet.png",
+        "/assets/designs/terminal-ai/tincan_terminal_01_home.png",
+        "/assets/designs/terminal-ai/tincan_terminal_02_copilot.png",
+        "/assets/designs/terminal-ai/tincan_terminal_03_arena.png",
+        "/assets/designs/terminal-ai/tincan_terminal_04_tokens.png",
     )
     for img_path in expected_terminal_ai_imgs:
         assert img_path in html
@@ -61,24 +61,24 @@ def test_designs_gallery_html_structure():
     assert "Workstation · Multi-Model & 3D Studio" in html
     assert "Workstation · 4 User Story Workflows" in html
     assert "Space + Workstation Dual Zen Desktop" in html
-    assert "/assets/designs/workstation_studio_design.png" in html
-    assert "/assets/designs/workstation_user_stories.png" in html
-    assert "/assets/designs/workstation_dual_space_desktop.png" in html
+    assert "/assets/designs/workstation/workstation_studio_design.png" in html
+    assert "/assets/designs/workstation/workstation_user_stories.png" in html
+    assert "/assets/designs/workstation/workstation_dual_space_desktop.png" in html
     assert '<a href="/workstation" class="btn-sm primary">Open Workstation</a>' in html
 
 
 def test_workstation_design_assets_exist():
     assets_dir = os.path.join(os.path.dirname(os.path.dirname(__file__)), "assets", "designs")
     expected_files = (
-        "tincan_workstation_designs.figcraft",
-        "workstation_studio_design.png",
-        "workstation_user_stories.png",
-        "workstation_dual_space_desktop.png",
-        "tincan_terminal_ai_sheet.png",
-        "tincan_terminal_01_home.png",
-        "tincan_terminal_02_copilot.png",
-        "tincan_terminal_03_arena.png",
-        "tincan_terminal_04_tokens.png",
+        "workstation/tincan_workstation_designs.figcraft",
+        "workstation/workstation_studio_design.png",
+        "workstation/workstation_user_stories.png",
+        "workstation/workstation_dual_space_desktop.png",
+        "terminal-ai/tincan_terminal_ai_sheet.png",
+        "terminal-ai/tincan_terminal_01_home.png",
+        "terminal-ai/tincan_terminal_02_copilot.png",
+        "terminal-ai/tincan_terminal_03_arena.png",
+        "terminal-ai/tincan_terminal_04_tokens.png",
     )
     for fname in expected_files:
         fpath = os.path.join(assets_dir, fname)
@@ -129,14 +129,14 @@ def test_server_designs_routes(running_test_server):
         assert len(resp.read()) > 1000
 
     for fname in (
-        "workstation_studio_design.png",
-        "workstation_user_stories.png",
-        "workstation_dual_space_desktop.png",
-        "tincan_terminal_ai_sheet.png",
-        "tincan_terminal_01_home.png",
-        "tincan_terminal_02_copilot.png",
-        "tincan_terminal_03_arena.png",
-        "tincan_terminal_04_tokens.png",
+        "workstation/workstation_studio_design.png",
+        "workstation/workstation_user_stories.png",
+        "workstation/workstation_dual_space_desktop.png",
+        "terminal-ai/tincan_terminal_ai_sheet.png",
+        "terminal-ai/tincan_terminal_01_home.png",
+        "terminal-ai/tincan_terminal_02_copilot.png",
+        "terminal-ai/tincan_terminal_03_arena.png",
+        "terminal-ai/tincan_terminal_04_tokens.png",
     ):
         with urllib.request.urlopen(f"{running_test_server}/assets/designs/{fname}") as resp:
             assert resp.status == 200

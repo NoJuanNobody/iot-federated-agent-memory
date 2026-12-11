@@ -21,6 +21,7 @@ import base64
 import hashlib
 import hmac
 import json
+import logging
 import os
 import secrets
 import sqlite3
@@ -63,6 +64,7 @@ except ImportError:  # pragma: no cover - exercised only when the dependency is 
 
 
 RP_NAME = "TinCan Mesh OS"
+log = logging.getLogger("tincan.passkey")
 CHALLENGE_TTL_SECONDS = 5 * 60
 GRANT_TTL_SECONDS = 15 * 60
 CODE_TTL_SECONDS = 10 * 60
@@ -399,8 +401,7 @@ class PasskeyAuthService:
             challenge=secrets.token_bytes(32),
             timeout=CHALLENGE_TTL_SECONDS * 1000,
             authenticator_selection=AuthenticatorSelectionCriteria(
-                authenticator_attachment=AuthenticatorAttachment.PLATFORM,
-                resident_key=ResidentKeyRequirement.PREFERRED,
+                resident_key=ResidentKeyRequirement.REQUIRED,
                 user_verification=UserVerificationRequirement.REQUIRED,
             ),
             exclude_credentials=self._descriptors(self.list_credentials(account_peer_id)),
@@ -424,7 +425,8 @@ class PasskeyAuthService:
             )
         except PasskeyError:
             raise
-        except Exception:
+        except Exception as exc:
+            log.warning("Passkey registration verification failed: %s", type(exc).__name__)
             raise PasskeyError("verification_failed", "Your device couldn't create the passkey. Please try again.")
         self._consume_grant(ch["grant_hash"])
 
@@ -509,7 +511,8 @@ class PasskeyAuthService:
                 credential_current_sign_count=int(row["sign_count"] or 0),
                 require_user_verification=True,
             )
-        except Exception:
+        except Exception as exc:
+            log.warning("Passkey authentication verification failed: %s", type(exc).__name__)
             raise PasskeyError("verification_failed", "Passkey sign-in failed. Please try again.", 401)
         with self._connect() as conn:
             conn.execute(

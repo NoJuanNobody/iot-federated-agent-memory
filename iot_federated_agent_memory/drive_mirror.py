@@ -317,10 +317,32 @@ def open_raw(root: str, rel_path: str, *, max_bytes: int = DEFAULT_MAX_RAW_BYTES
     return abs_path, size, mime
 
 
+def file_etag(abs_path: str) -> str:
+    """Compute a weak/strong entity tag from file size and nanosecond mtime."""
+    st = os.stat(abs_path)
+    mtime_ns = getattr(st, "st_mtime_ns", int(st.st_mtime * 1_000_000_000))
+    return f'"{st.st_size}-{mtime_ns}"'
+
+
 def iter_file_chunks(abs_path: str, chunk: int = 256 * 1024) -> Iterable[bytes]:
     with open(abs_path, "rb") as fh:
         while True:
             buf = fh.read(chunk)
             if not buf:
                 return
+            yield buf
+
+
+def iter_file_range_chunks(abs_path: str, start: int, length: int, chunk: int = 256 * 1024) -> Iterable[bytes]:
+    """Stream ``length`` bytes starting at byte offset ``start`` without loading the file into RAM."""
+    if length <= 0:
+        return
+    with open(abs_path, "rb") as fh:
+        fh.seek(max(0, int(start)))
+        remaining = int(length)
+        while remaining > 0:
+            buf = fh.read(min(chunk, remaining))
+            if not buf:
+                return
+            remaining -= len(buf)
             yield buf

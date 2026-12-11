@@ -782,3 +782,41 @@ def test_nano_banana_image_collection_generation_and_parallel_topup():
     assert res_off["ok"] is True
     assert res_off["collectionCount"] == 3
     assert len(res_off["node"]["data"]["content"]["images"]) == 3
+
+
+def test_parse_omni_slash_command_media_transform_flags():
+    from iot_federated_agent_memory.node_studio_engine import parse_omni_slash_command
+    import server
+
+    parsed = parse_omni_slash_command(
+        '/image alpine ridge --aspect 16:9 --crop 0.1,0.2,0.5,0.5 --fit cover --scale 1.5 --format webp --max-tex 2048 --unit-scale 0.01 --res 4K --fps 30 --lufs -14'
+    )
+    assert parsed["command"] == "image"
+    assert parsed["prompt"] == "alpine ridge"
+    assert parsed["flags"]["aspect"] == "16:9"
+    assert parsed["flags"]["crop"] == {"x": 0.1, "y": 0.2, "w": 0.5, "h": 0.5}
+    assert parsed["flags"]["fit"] == "cover"
+    assert parsed["flags"]["scale"] == 1.5
+    assert parsed["flags"]["format"] == "webp"
+    assert parsed["flags"]["max_tex"] == 2048
+    assert parsed["flags"]["unit_scale"] == 0.01
+    assert parsed["flags"]["res"] == "4K"
+    assert parsed["flags"]["fps"] == 30.0
+    assert parsed["flags"]["lufs"] == -14.0
+    assert parsed["transform"]["crop_norm"] == {"x": 0.1, "y": 0.2, "w": 0.5, "h": 0.5}
+    assert parsed["transform"]["fit_mode"] == "cover"
+    assert parsed["transform"]["scale_factor"] == 1.5
+    assert parsed["transform"]["output_format"] == "webp"
+    assert parsed["transform"]["mesh_max_texture_px"] == 2048
+    assert parsed["transform"]["dxf_unit_scale"] == 0.01
+    assert parsed["transform"]["aspect_ratio"] == "16:9"
+
+    fb = server._fallback_parse_omni_slash_command(
+        '/3d mech --max-tex 1024 --unit-scale 100 --format glb'
+    )
+    assert fb["command"] == "3d"
+    assert fb["flags"]["max_tex"] == 1024
+    assert fb["flags"]["unit_scale"] == 100.0
+    assert fb["flags"]["format"] == "glb"
+    assert fb["transform"]["mesh_max_texture_px"] == 1024
+    assert fb["transform"]["dxf_unit_scale"] == 100.0

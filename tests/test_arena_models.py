@@ -92,6 +92,37 @@ def test_vote_endpoint_validates_and_stores(live):
     assert legacy["status"] == "voted"
 
 
+def test_vote_records_3_and_4_models_and_validates(live):
+    import server
+    engine = TinCanMeshOSEngine()
+    models = ["gemini-brain", "claude-brain", "openai-brain", "grok-brain"]
+    r_eng = engine.vote_arena("peer-n", "grok-brain", "multi", models=models, winner_side="D")
+    assert r_eng["models"] == models and r_eng["winner_side"] == "D"
+    assert engine.arena_matches[-1]["models"] == models
+
+    out = _post(f"{live}/api/mesh/arena/vote", {
+        "peer_id": "peer-arena-3way",
+        "winner_side": "C",
+        "models": ["gemini-brain", "claude-brain", "openai-brain"],
+        "prompt_preview": "3-way unbilled",
+    })
+    assert out["status"] == "voted"
+    assert out["winner_side"] == "C"
+    assert out["winner_alias"] == "openai-brain"
+    assert out["models"] == ["gemini-brain", "claude-brain", "openai-brain"]
+    assert server.mesh_os.arena_matches[-1]["models"] == ["gemini-brain", "claude-brain", "openai-brain"]
+
+    for bad in (
+        {"peer_id": "p", "winner_side": "D", "models": ["gemini-brain", "claude-brain", "openai-brain"]},
+        {"peer_id": "p", "winner_side": "A", "models": ["gemini-brain", "gemini-brain"]},
+        {"peer_id": "p", "winner_side": "A", "models": ["gemini-brain"]},
+        {"peer_id": "p", "winner_side": "A", "models": ["gemini-brain", "evil/model"]},
+    ):
+        with pytest.raises(urllib.error.HTTPError) as ei:
+            _post(f"{live}/api/mesh/arena/vote", bad)
+        assert ei.value.code == 400
+
+
 def test_ui_arena_pickers():
     from iot_federated_agent_memory.mesh_os_ui import MESH_OS_HTML_UI as H
     assert '<select id="arenaModelAInput"' in H and '<select id="arenaModelBInput"' in H

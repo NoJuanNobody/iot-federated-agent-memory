@@ -307,15 +307,35 @@ SHELL_JS = r"""
             })
           });
           const d = await r.json();
-          if (!r.ok || d.error) throw new Error(d.error || ('HTTP ' + r.status));
+          if (!r.ok || d.ok === false || d.error) throw new Error(d.error || ('HTTP ' + r.status));
           const route = d.route || {};
           const resObj = d.result || {};
           const opId = resObj.operation_id || resObj.id || resObj.uuid || d.operation_id || ('op_' + verbLower.slice(1) + '_sim');
           const pillLabel = route.pill_label || ('● ' + verbLower + (route.subcommand ? (' ' + route.subcommand) : ''));
           const modelLabel = route.model || route.atlas_task || resObj.model || resObj.task || verbLower.slice(1);
-          const cam = resObj.rub_camera || (resObj.response && resObj.response.rub_camera) || {};
-          const fx = Number(cam.fx || 893.4).toFixed(1);
-          const fy = Number(cam.fy || 893.9).toFixed(1);
+          const simulated = Boolean(d.simulated || resObj.simulated || (resObj.response && resObj.response.simulated));
+          const respFrames = resObj.response && Array.isArray(resObj.response.frames) ? resObj.response.frames : null;
+          const firstFrame = respFrames && respFrames[0] ? respFrames[0] : null;
+          const cam = resObj.rub_camera
+            || (resObj.response && (resObj.response.rub_camera || resObj.response.camera))
+            || (firstFrame && firstFrame.camera)
+            || (firstFrame && (firstFrame.intrinsics || firstFrame.extrinsics)
+              ? { intrinsics: firstFrame.intrinsics, extrinsics: firstFrame.extrinsics }
+              : null);
+          const rawFx = cam ? (cam.fx != null ? cam.fx : (cam.intrinsics && cam.intrinsics.fx)) : null;
+          const rawFy = cam ? (cam.fy != null ? cam.fy : (cam.intrinsics && cam.intrinsics.fy)) : null;
+          const hasCam = rawFx != null && rawFy != null && Number.isFinite(Number(rawFx)) && Number.isFinite(Number(rawFy));
+          const fx = hasCam ? Number(rawFx).toFixed(1) : null;
+          const fy = hasCam ? Number(rawFy).toFixed(1) : null;
+          const rawConf = resObj.depth_confidence != null
+            ? resObj.depth_confidence
+            : (resObj.depthConfidence != null
+              ? resObj.depthConfidence
+              : ((resObj.response && resObj.response.depthConfidence != null)
+                ? resObj.response.depthConfidence
+                : (cam && cam.depthConfidence != null ? cam.depthConfidence : null)));
+          const hasConf = rawConf != null && Number.isFinite(Number(rawConf));
+          const confPct = hasConf ? (Number(rawConf) <= 1 ? Number(rawConf) * 100 : Number(rawConf)).toFixed(1) : null;
           const spark = resObj.sparkline || (route.modality === 'audio' || verbLower === '/audio' ? '│┃│┃┃│┃┃' : '');
           const lufs = resObj.lufs != null ? resObj.lufs : -14.0;
           const savedList = [];
@@ -324,19 +344,31 @@ SHELL_JS = r"""
             const p = typeof item === 'string' ? item : (item.path || '');
             if (p && !savedList.includes(p)) savedList.push(p);
           };
-          if (Array.isArray(d.saved_to_space)) d.saved_to_space.forEach(pushSaved);
-          else if (d.saved_to_space && Array.isArray(d.saved_to_space.saved_files)) d.saved_to_space.saved_files.forEach(pushSaved);
-          else if (d.saved_to_space) pushSaved(d.saved_to_space);
+          const collectSaved = (val) => {
+            if (!val) return;
+            if (Array.isArray(val)) val.forEach(pushSaved);
+            else if (typeof val === 'object') {
+              if (Array.isArray(val.files)) val.files.forEach(pushSaved);
+              if (Array.isArray(val.saved_files)) val.saved_files.forEach(pushSaved);
+              if (val.path) pushSaved(val.path);
+            } else {
+              pushSaved(val);
+            }
+          };
+          collectSaved(d.saved_to_space);
           if (Array.isArray(resObj.saved_files)) resObj.saved_files.forEach(pushSaved);
-          if (resObj.saved_to_space) pushSaved(resObj.saved_to_space);
+          collectSaved(resObj.saved_to_space);
           if (Array.isArray(d.files_mutated)) d.files_mutated.forEach(pushSaved);
           if (savedList.length) termSpaceChanged(c);
 
           const outLines = [
-            '+ ' + opId + ': SUCCEEDED (' + pillLabel + ' · ' + modelLabel + ')'
+            '+ ' + opId + ': SUCCEEDED (' + pillLabel + ' · ' + modelLabel + (simulated ? ' · SIMULATED — no World Labs key / no images' : '') + ')'
           ];
-          if (verbLower === '/atlas' || route.modality === 'atlas' || resObj.rub_camera) {
-            outLines.push('  RUB Cam: fx=' + fx + ' fy=' + fy + ' · +98.4% Linear Depth Confidence (.exr verified) · 2.0M Splats (.spz)');
+          if (hasCam || hasConf) {
+            const camParts = [];
+            if (hasCam) camParts.push('RUB Cam: fx=' + fx + ' fy=' + fy);
+            if (hasConf) camParts.push('+' + confPct + '% Depth Confidence');
+            outLines.push('  ' + camParts.join(' · '));
           }
           if (spark) {
             outLines.push('  Audio Sparkline: ' + spark + ' (' + lufs + ' LUFS)');

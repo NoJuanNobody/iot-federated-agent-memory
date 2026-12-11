@@ -31,7 +31,7 @@ from iot_federated_agent_memory.workstation_ui import render_workstation_window_
 from iot_federated_agent_memory.zen_shell import ZEN_HEAD
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DESIGNS_DIR = os.path.join(REPO_ROOT, "assets", "designs")
+DESIGNS_DIR = os.path.join(REPO_ROOT, "assets", "designs", "dark-mode")
 
 BANNED_GREEN_HEX_CODES = (
     "#10b981",
@@ -166,9 +166,9 @@ def test_node_studio_and_designs_gallery_dark_mode_integration() -> None:
     gallery_html = render_designs_gallery_html("dark-mode")
     assert 'id="tab-dark-mode" class="tab-section active"' in gallery_html
     assert "06 · Dark Mode &amp; Dark Terminal (13)" in gallery_html
-    assert "/assets/designs/tincan_dark_mode_system.figcraft" in gallery_html
+    assert "/assets/designs/dark-mode/tincan_dark_mode_system.figcraft" in gallery_html
     for png_name in EXPECTED_DARK_PNGS:
-        assert f"/assets/designs/{png_name}" in gallery_html
+        assert f"/assets/designs/dark-mode/{png_name}" in gallery_html
 
 
 def test_all_13_ui_modules_enforce_dark_mode_rules_and_pitch_black_terminal_styles() -> None:
