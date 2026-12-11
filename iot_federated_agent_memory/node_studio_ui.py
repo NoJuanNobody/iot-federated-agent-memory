@@ -8989,7 +8989,7 @@ def _node_studio_js(initial_view: str) -> str:
       '<div class="ns-sgl-card-desc">' + escapeHtml(desc) + '</div>' +
       '<div class="ns-sgl-card-foot" onmousedown="event.stopPropagation()">' +
       '<span class="ns-sgl-badge ' + statusCls + '">' + escapeHtml(status) + '</span>' +
-      '<button type="button" class="ns-card-action-btn is-primary" onclick="event.stopPropagation();window.TinCanNodeStudio.inspectNode(\'' + nid + '\')">' +
+      '<button type="button" class="ns-card-action-btn is-primary" data-inspect-id="' + nid + '" onclick="event.stopPropagation();window.TinCanNodeStudio.inspectNode(this.dataset.inspectId)">' +
       (skillName ? 'Read Skill' : 'Inspect') + '</button>' +
       '</div></div>'
     );
@@ -9043,21 +9043,23 @@ def _node_studio_js(initial_view: str) -> str:
     });
 
     const list = combined.length > 0 ? combined : (typeof ASSETS !== "undefined" ? ASSETS : []);
+    state._renderedSpaceAssets = combined;
     if (countEl) countEl.textContent = String(list.length);
     if (pillCount) pillCount.textContent = String(list.length + (state.sglSkills ? state.sglSkills.length : 0));
 
     grid.innerHTML = list.map((a) => {
       const name = escapeHtml(a.name || "Asset");
       const tag = escapeHtml(a.tag || "SPACE");
+      const aid = escapeHtml(a.id || "");
       const isSpace = !!a.from_space;
-      const fn = isSpace
-        ? ("window.TinCanNodeStudio.addSpaceAssetNode('" + escapeHtml(a.id) + "')")
-        : ("window.TinCanNodeStudio.addAssetNode('" + escapeHtml(a.id) + "')");
+      const onClickAttr = isSpace
+        ? 'onclick="window.TinCanNodeStudio.addSpaceAssetNode(this.dataset.assetId)"'
+        : 'onclick="window.TinCanNodeStudio.spawnAssetNode(this.dataset.assetId)"';
       const thumb = (a.kind === "image" && a.url)
         ? ('<img src="' + escapeHtml(a.url) + '" alt="' + name + '" style="width:100%;height:100%;object-fit:cover;border-radius:6px;">')
         : (a.thumb ? ('<span class="ns-asset-thumb-txt">' + escapeHtml(a.thumb) + '</span>') : '<span class="ns-asset-thumb-txt">' + tag + '</span>');
       return (
-        '<button type="button" class="ns-asset-card" data-asset-name="' + name + '" onclick="' + fn + '">' +
+        '<button type="button" class="ns-asset-card" data-asset-id="' + aid + '" data-asset-name="' + name + '" ' + onClickAttr + '>' +
         '<div class="ns-asset-thumb">' + thumb + '</div>' +
         '<div class="ns-asset-name">' + name + '</div>' +
         '<div class="ns-asset-tag">' + (isSpace ? "SPACE · " : "") + tag + '</div>' +
@@ -9067,14 +9069,15 @@ def _node_studio_js(initial_view: str) -> str:
   }
 
   function addSpaceAssetNode(assetId) {
-    const asset = (state.spaceAssets || []).find((a) => a.id === assetId);
+    const pool = (state._renderedSpaceAssets && state._renderedSpaceAssets.length) ? state._renderedSpaceAssets : (state.spaceAssets || []);
+    const asset = pool.find((a) => a.id === assetId);
     if (!asset) return;
-    pushHistory("Add Space Asset");
-    const pos = _nextSpawnPos();
+    pushUndoSnapshot();
     const isImg = asset.kind === "image";
     const isVid = asset.kind === "video";
     const isAud = asset.kind === "audio";
     const isMesh = asset.kind === "mesh3d" || asset.kind === "splat";
+    const pos = _computeSmartNodePosition([], 280, isImg ? 256 : 190);
     const newId = "sp-asset-" + Date.now().toString(36);
     const content = isImg ? { imageUrl: asset.url } :
       (isVid ? { videoUrl: asset.url } :
@@ -9145,7 +9148,7 @@ def _node_studio_js(initial_view: str) -> str:
       const risk = String(sk.risk || "SAFE").toUpperCase();
       const rCls = risk === "GATED" ? "ns-sgl-badge--danger" : (risk === "REVIEW" ? "ns-sgl-badge--amber" : "ns-sgl-badge--green");
       return (
-        '<button type="button" class="ns-skill-row" onclick="window.TinCanNodeStudio.addSkillNodeFromPalette(\'' + sname + '\')">' +
+        '<button type="button" class="ns-skill-row" data-skill-name="' + sname + '" onclick="window.TinCanNodeStudio.addSkillNodeFromPalette(this.dataset.skillName)">' +
         '<div class="ns-skill-row-head"><span>' + sname + '</span><span class="ns-sgl-badge ' + rCls + '">' + escapeHtml(risk) + '</span></div>' +
         '<div class="ns-skill-row-desc">' + desc + '</div>' +
         '</button>'
@@ -9155,8 +9158,8 @@ def _node_studio_js(initial_view: str) -> str:
 
   function addSkillNodeFromPalette(skillName) {
     const sk = (state.sglSkills || []).find((s) => s.name === skillName) || { name: skillName, description: "Skill node", risk: "SAFE", trust: "UNVERIFIED" };
-    pushHistory("Add Skill Node");
-    const pos = _nextSpawnPos();
+    pushUndoSnapshot();
+    const pos = _computeSmartNodePosition([], 276, 156);
     const nid = "skill-" + Date.now().toString(36);
     state.nodes.push({
       id: nid,
@@ -9195,40 +9198,54 @@ def _node_studio_js(initial_view: str) -> str:
     const gEdges = Array.isArray(graph && graph.edges) ? graph.edges : [];
     const nodes = gNodes.map((n, idx) => {
       const kind = String(n.kind || n.type || "skill").toLowerCase();
-      const rawSkill = String(n.skill || n.skill_name || "").replace(/^\.space\/skills\//, "").replace(/\/SKILL\.md$/i, "");
+      const rawSkillRef = String(n.skill_ref || n.skill || n.skill_name || "")
+        .replace(/^\.?space\/skills\//i, "")
+        .replace(/^skills\//i, "")
+        .replace(/\/SKILL\.md$/i, "")
+        .replace(/@sha256:[A-Za-z0-9]+$/i, "")
+        .trim();
       const pos = n.position || {};
       const x = typeof pos.x === "number" ? pos.x : (120 + (idx % 3) * 320);
       const y = typeof pos.y === "number" ? pos.y : (110 + Math.floor(idx / 3) * 210);
+      const isAuthoredText = kind === "authored" || kind === "text";
+      const textContent = String(n.content || n.prompt || n.description || (rawSkillRef ? ("Skill: " + rawSkillRef) : ("Control node · " + kind)));
       return {
         id: String(n.id || ("sgl-" + idx)),
-        type: kind,
-        label: String(n.label || n.id || rawSkill || ("Node " + (idx + 1))),
+        type: isAuthoredText ? "text" : kind,
+        label: String(n.label || n.id || rawSkillRef || ("Node " + (idx + 1))),
         x: x,
         y: y,
-        morphingStatus: "sgl",
-        width: 276,
-        height: 156,
+        morphingStatus: isAuthoredText ? "text" : "sgl",
+        width: isAuthoredText ? 290 : 276,
+        height: isAuthoredText ? 176 : 156,
         aspectLocked: false,
-        content: { text: String(n.prompt || n.description || (rawSkill ? ("Skill: " + rawSkill) : ("Control node · " + kind))) },
+        content: { text: textContent },
         metadata: {
           sglKind: kind,
-          skillName: kind === "skill" ? (rawSkill || String(n.id || "")) : "",
-          description: String(n.description || n.prompt || ""),
+          skillName: kind === "skill" ? (rawSkillRef || String(n.id || "")) : "",
+          description: String(n.description || n.content || n.prompt || ""),
+          prompt: String(n.source || n.prompt || ""),
+          model: String(n.model || "TinCan SGL"),
           risk: String(n.risk || (kind === "hitl_gate" ? "GATED" : "SAFE")),
-          trust: String(n.trust || "VERIFIED"),
+          trust: String(n.trust || n.trust_policy || "VERIFIED"),
           sglStatus: "READY",
           loopsTo: n.loops_to || null
         },
         filters: {}
       };
     });
-    const edges = gEdges.map((e, idx) => ({
-      id: String(e.id || ("sgl-e-" + idx)),
-      source: String(e.from || e.source || ""),
-      target: String(e.to || e.target || ""),
-      kind: String(e.kind || (e.cyclic ? "cyclic" : "forward")),
-      cyclic: Boolean(e.cyclic || e.kind === "cyclic" || e.kind === "repair")
-    })).filter((e) => e.source && e.target);
+    const edges = gEdges.map((e, idx) => {
+      const srcId = (e.from && typeof e.from === "object") ? String(e.from.node || "") : String(e.from || e.source || "");
+      const tgtId = (e.to && typeof e.to === "object") ? String(e.to.node || "") : String(e.to || e.target || "");
+      const ekind = String(e.kind || (e.cyclic ? "cyclic" : "forward"));
+      return {
+        id: String(e.id || ("sgl-e-" + idx)),
+        source: srcId,
+        target: tgtId,
+        kind: ekind,
+        cyclic: Boolean(e.cyclic || ekind === "cyclic" || ekind === "repair")
+      };
+    }).filter((e) => e.source && e.target);
     return { nodes: nodes, edges: edges };
   }
 
@@ -9249,8 +9266,8 @@ def _node_studio_js(initial_view: str) -> str:
           if (!state.sglActiveGraphId) {
             state.sglActiveGraphId = data.graphs[0].id;
           }
-          // If canvas is empty on initial load, display the active Skill Graph Loop right in the canvas
-          if (state.nodes.length === 0) {
+          // Only auto-load into canvas once initial space graph restore has completed
+          if (state._initialLoadDone && state.nodes.length === 0) {
             loadSglGraphIntoCanvas(state.sglActiveGraphId);
           }
         }
@@ -9276,8 +9293,8 @@ def _node_studio_js(initial_view: str) -> str:
   }
 
   function addSglControlNode(kind) {
-    pushHistory("Add Control Node");
-    const pos = _nextSpawnPos();
+    pushUndoSnapshot();
+    const pos = _computeSmartNodePosition([], 264, 148);
     const k = String(kind || "verify").toLowerCase();
     const labels = { verify: "Verify Gate", repair: "Repair Loop", hitl_gate: "HITL Signoff", fan_in: "Fan-In Merge" };
     const nid = k + "-" + Date.now().toString(36);
@@ -9389,7 +9406,8 @@ def _node_studio_js(initial_view: str) -> str:
   function renderRightBlastPanel() {
     const plan = state.sglPlan || {};
     const run = state.sglRun || {};
-    const dirty = Array.isArray(plan.dirty_nodes) ? plan.dirty_nodes.length : 0;
+    const sglNodeCount = (state.nodes || []).filter((n) => n && n.morphingStatus === "sgl").length;
+    const dirty = Array.isArray(plan.dirty_nodes) ? plan.dirty_nodes.length : sglNodeCount;
     const cached = Array.isArray(plan.cache_hits) ? plan.cache_hits.length : 0;
     const total = dirty + cached;
     const spend = Number(plan.est_spend_tincan || run.total_spend_tincan || 0);
@@ -9436,7 +9454,11 @@ def _node_studio_js(initial_view: str) -> str:
     if (!node.content) node.content = {};
     node.content.text = String(newText || "");
     const cardBody = document.querySelector("#nsCanvasNode-" + CSS.escape(node.id) + " .ns-msg-body");
-    if (cardBody) cardBody.textContent = node.content.text;
+    if (cardBody) {
+      cardBody.textContent = node.content.text;
+    } else {
+      renderNodes();
+    }
     scheduleAutoSave();
   }
 
@@ -9499,6 +9521,10 @@ def _node_studio_js(initial_view: str) -> str:
 
     if (isText) {
       if (kindCountEl) kindCountEl.textContent = "TEXT";
+      const activeTa = document.activeElement && document.activeElement.id === "nsInspTextArea" ? document.activeElement : null;
+      if (activeTa && activeTa.dataset && activeTa.dataset.nodeId === node.id) {
+        return;
+      }
       const txt = (node.content && node.content.text) || "";
       const promptTxt = meta.prompt ? ('<div class="ns-insp-sub">Prompt: ' + escapeHtml(meta.prompt) + '</div>') : "";
       bodyEl.innerHTML =
@@ -9506,7 +9532,7 @@ def _node_studio_js(initial_view: str) -> str:
         '<div class="ns-insp-title">' + escapeHtml(node.label || node.id) + '</div>' +
         '<div class="ns-insp-sub">ID: ' + escapeHtml(node.id) + ' · Editable Text Content</div>' +
         promptTxt +
-        '<textarea id="nsInspTextArea" class="ns-insp-textarea" aria-label="Text node content" oninput="window.TinCanNodeStudio.updateSelectedTextNode(this.value)">' + escapeHtml(txt) + '</textarea>';
+        '<textarea id="nsInspTextArea" data-node-id="' + escapeHtml(node.id) + '" class="ns-insp-textarea" aria-label="Text node content" oninput="window.TinCanNodeStudio.updateSelectedTextNode(this.value)">' + escapeHtml(txt) + '</textarea>';
       return;
     }
 
@@ -9977,6 +10003,9 @@ def _node_studio_js(initial_view: str) -> str:
         await listSavedGraphs();
       } finally {
         state._initialLoadDone = true;
+        if (state.nodes.length === 0 && state.sglActiveGraphId) {
+          loadSglGraphIntoCanvas(state.sglActiveGraphId);
+        }
       }
     })();
 
@@ -10071,6 +10100,7 @@ def _node_studio_js(initial_view: str) -> str:
                 el.classList.toggle("is-selected", el.dataset && el.dataset.nodeId === nid);
               });
               syncSelectionRefs();
+              renderNodeInspector();
             }
             return;
           }

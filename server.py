@@ -4860,6 +4860,12 @@ class MeshGatewayHandler(BaseHTTPRequestHandler):
                     "error": "Provide a non-empty 'skills' list of packed skill bundles.",
                 }, 400)
                 return
+            if len(skills_list) > 200:
+                self._send_json({
+                    "ok": False,
+                    "error": "Batch size exceeds maximum of 200 skills per request.",
+                }, 400)
+                return
             try:
                 overwrite = _parse_bool(
                     payload.get("overwrite", False),
@@ -9606,6 +9612,9 @@ class MeshGatewayHandler(BaseHTTPRequestHandler):
             for entry in raw_files:
                 rel = entry.get("path") if isinstance(entry, dict) else str(entry)
                 if not rel:
+                    continue
+                norm_rel = rel.lstrip("/")
+                if norm_rel.startswith((".git/", ".space/skills/", "skills/", "node_modules/", "__pycache__/")):
                     continue
                 ext = os.path.splitext(rel)[1].lower()
                 if ext not in asset_exts:
