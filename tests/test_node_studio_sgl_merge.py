@@ -95,3 +95,74 @@ def test_space_assets_endpoint_lists_generated_3d_and_media(tmp_path: Path, monk
     finally:
         httpd.shutdown()
         httpd.server_close()
+
+
+def test_atlas_splat_never_fakes_torii_gate_when_live_key_and_reads_space_vfs_urls(tmp_path: Path, monkeypatch) -> None:
+    import server as srv
+    from iot_federated_agent_memory.agent_space import AgentSpaceManager
+
+    sm = AgentSpaceManager(base_dir=str(tmp_path / "spaces"))
+    sp = sm.get_or_create_space("user", "roomtester")
+    sp.write_file("outputs/room_01.jpg", "fake-jpg-bytes-1")
+    sp.write_file("outputs/room_02.jpg", "fake-jpg-bytes-2")
+    monkeypatch.setattr(srv, "_get_space_manager", lambda: sm)
+
+    uploaded = []
+
+    class _FakeLiveAtlasRouter:
+        worldlabs_key = "wlt-live-test-key"
+        ATLAS_BASE_URL = "https://api.atlas.worldlabs.ai/api/v2"
+        ATLAS_TASKS = ("images2PosedRGBD", "posedImages2Splats", "atlasGenerate", "splats2Mesh", "atlasChisel", "atlasTextToImage")
+
+        def upload_atlas_asset(self, file_bytes: bytes, *, mime_type: str = "image/jpeg", filename: str = "input.jpg"):
+            uploaded.append((filename, len(file_bytes)))
+            aid = f"wlt_asset_{len(uploaded)}"
+            return {"ok": True, "asset_id": aid, "id": aid, "filename": filename, "mime_type": mime_type, "simulated": False}
+
+        def submit_atlas_task(self, task_name: str, request_body: dict, *, idempotency_key=None):
+            if task_name == "images2PosedRGBD":
+                frames = [
+                    {
+                        "imageAsset": {"assetId": f"wlt_asset_{i+1}"},
+                        "depth": {"depthAsset": {"assetId": f"depth_{i+1}"}},
+                        "camera": {"width": 1280, "height": 720},
+                    }
+                    for i in range(len(request_body.get("frames") or []))
+                ]
+                return {"ok": True, "id": "op_pose_1", "operation_id": "op_pose_1", "done": True, "status": "SUCCEEDED", "response": {"frames": frames}}
+            if task_name == "posedImages2Splats":
+                return {"ok": True, "id": "op_splat_real_1", "operation_id": "op_splat_real_1", "done": False, "status": "RUNNING", "response": None}
+            return {"ok": False, "error": {"message": "unexpected task"}}
+
+    fake_router = _FakeLiveAtlasRouter()
+
+    # 1. With live key and 0 photos -> MUST return HTTP 422, NEVER silently simulate a Torii gate!
+    code0, res0 = srv._omni_route(
+        {"command": "/atlas splat this is my room", "scope": "user", "owner_id": "roomtester", "references": []},
+        ai_router=fake_router,
+    )
+    assert code0 == 422
+    assert res0["ok"] is False
+    assert res0["result"]["simulated"] is False
+    assert "0 input photos" in res0["error"]
+
+    # 2. With /api/space/file relative URLs -> MUST read bytes from Space VFS, upload both, pose, and submit real async splat job!
+    code1, res1 = srv._omni_route(
+        {
+            "command": "/atlas splat this is my room",
+            "scope": "user",
+            "owner_id": "roomtester",
+            "references": [
+                {"type": "image", "name": "room_01.jpg", "url": "/api/space/file?raw=1&scope=user&owner_id=roomtester&path=outputs/room_01.jpg"},
+                {"type": "image", "name": "room_02.jpg", "url": "/api/space/file?raw=1&scope=user&owner_id=roomtester&path=outputs/room_02.jpg"},
+            ],
+        },
+        ai_router=fake_router,
+    )
+    assert code1 == 200
+    assert res1["ok"] is True
+    assert res1["async"] is True
+    assert res1["operation_id"] == "op_splat_real_1"
+    assert res1["result"]["simulated"] is False
+    assert res1["result"]["input_frame_count"] == 2
+    assert len(uploaded) == 2

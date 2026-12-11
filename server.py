@@ -1937,10 +1937,11 @@ def _omni_route(
         incoming_posed_frames = _normalize_posed_frames_for_splats(data.get("posed_frames") or data.get("posedFrames"))
         raw_incoming_posed = data.get("posed_frames") or data.get("posedFrames") or []
 
-        # Ingest ALL multi-view image references (up to 14 uploaded photos)
+        # Ingest ALL multi-view image references (up to 14 uploaded photos, including Space VFS URLs)
         raw_refs = data.get("references") or data.get("images") or []
         atlas_frames: List[Dict[str, Any]] = []
         uploaded_assets: List[Dict[str, Any]] = []
+        upload_errors: List[str] = []
         if isinstance(raw_refs, list):
             for idx, ref in enumerate(raw_refs[:14]):
                 if not isinstance(ref, dict):
@@ -1950,10 +1951,22 @@ def _omni_route(
                     continue
                 b64_val = str(ref.get("base64") or ref.get("data_b64") or "").strip()
                 url_val = str(ref.get("url") or "").strip()
+                vfs_ref = str(ref.get("vfs_path") or ref.get("vfsPath") or "").strip()
                 mime_val = str(ref.get("mimeType") or ref.get("mime_type") or "image/jpeg").strip()
                 fname_val = str(ref.get("name") or ref.get("filename") or f"view_{idx}.jpg").strip()
                 if not b64_val and url_val.startswith("data:") and ";base64," in url_val:
                     b64_val = url_val.split(";base64,", 1)[1]
+
+                # Resolve relative /api/space/file?... URLs directly from the TinCan Space VFS
+                ref_scope = scope
+                ref_owner = owner_id
+                if not b64_val and not vfs_ref and url_val.startswith("/api/space/file"):
+                    parsed_u = urlparse(url_val)
+                    qs_u = parse_qs(parsed_u.query)
+                    vfs_ref = (qs_u.get("path") or [""])[0].strip()
+                    ref_scope = (qs_u.get("scope") or [scope])[0].strip() or scope
+                    ref_owner = (qs_u.get("owner_id") or [owner_id])[0].strip() or owner_id
+
                 if b64_val:
                     up_status, up_res = _atlas_upload_asset(
                         {
@@ -1974,6 +1987,31 @@ def _omni_route(
                             "simulated": bool(up_res.get("simulated")),
                         })
                         atlas_frames.append({"imageAsset": {"assetId": asset_id}})
+                    else:
+                        upload_errors.append(f"{fname_val}: {up_res.get('error') or f'HTTP {up_status}'}")
+                elif vfs_ref:
+                    up_status, up_res = _atlas_upload_asset(
+                        {
+                            "vfs_path": vfs_ref,
+                            "mime_type": mime_val,
+                            "filename": fname_val,
+                            "scope": ref_scope,
+                            "owner_id": ref_owner,
+                        },
+                        ai_router=rtr,
+                    )
+                    asset_id = up_res.get("asset_id") or up_res.get("id")
+                    if up_status == 200 and asset_id:
+                        uploaded_assets.append({
+                            "filename": fname_val,
+                            "asset_id": asset_id,
+                            "mime_type": mime_val,
+                            "vfs_path": vfs_ref,
+                            "simulated": bool(up_res.get("simulated")),
+                        })
+                        atlas_frames.append({"imageAsset": {"assetId": asset_id}})
+                    else:
+                        upload_errors.append(f"{vfs_ref}: {up_res.get('error') or f'HTTP {up_status}'}")
                 elif url_val.startswith(("http://", "https://")):
                     uploaded_assets.append({"filename": fname_val, "url": url_val, "mime_type": mime_val, "simulated": False})
                     atlas_frames.append({"imageAsset": {"url": url_val}})
@@ -1989,7 +2027,28 @@ def _omni_route(
         stage1_pose_res: Optional[Dict[str, Any]] = None
         posed_frames_for_next: List[Dict[str, Any]] = list(incoming_posed_frames)
         raw_posed_frames_out: List[Dict[str, Any]] = list(raw_incoming_posed) if isinstance(raw_incoming_posed, list) else []
-        strict_live_input = bool(has_live_wlt_key and (atlas_frames or incoming_posed_frames or data.get("splat_asset_id")))
+        # When a live World Labs API key is active, NEVER silently fake a simulated Torii gate preview!
+        strict_live_input = bool(has_live_wlt_key)
+
+        if strict_live_input and atlas_task in ("posedImages2Splats", "images2PosedRGBD", "atlasGenerate") and not atlas_frames and not incoming_posed_frames:
+            err_detail = (
+                f" Upload errors: {'; '.join(upload_errors[:3])}" if upload_errors else ""
+            )
+            return 422, {
+                "ok": False,
+                "stage": atlas_task,
+                "route": parsed_route,
+                "error": (
+                    f"World Labs {atlas_task} received 0 input photos.{err_detail} "
+                    "Attach 2–14 overlapping photos in References or select your image nodes on the canvas before generating."
+                ),
+                "result": {
+                    "ok": False,
+                    "simulated": False,
+                    "input_frame_count": 0,
+                    "upload_errors": upload_errors,
+                },
+            }
 
         if atlas_task == "images2PosedRGBD" and atlas_frames:
             req_body = {"frames": atlas_frames, "targetResolution": target_res}
@@ -2003,7 +2062,7 @@ def _omni_route(
                 )
                 s1_op_id = (stage1_pose_res or {}).get("operation_id") or (stage1_pose_res or {}).get("id")
                 if stage1_pose_res and stage1_pose_res.get("ok") and not stage1_pose_res.get("done") and s1_op_id:
-                    stage1_pose_res = _poll_atlas_operation_briefly(s1_op_id, ai_router=rtr, max_wait_s=28.0)
+                    stage1_pose_res = _poll_atlas_operation_briefly(s1_op_id, ai_router=rtr, max_wait_s=58.0)
                 if strict_live_input and stage1_pose_res and not stage1_pose_res.get("ok"):
                     return int(stage1_pose_res.get("status_code") or 422), {
                         "ok": False,
@@ -2036,7 +2095,7 @@ def _omni_route(
                 )
                 s1_op_id = (stage1_pose_res or {}).get("operation_id") or (stage1_pose_res or {}).get("id")
                 if stage1_pose_res and stage1_pose_res.get("ok") and not stage1_pose_res.get("done") and s1_op_id:
-                    stage1_pose_res = _poll_atlas_operation_briefly(s1_op_id, ai_router=rtr, max_wait_s=28.0)
+                    stage1_pose_res = _poll_atlas_operation_briefly(s1_op_id, ai_router=rtr, max_wait_s=58.0)
                 if strict_live_input and stage1_pose_res and not stage1_pose_res.get("ok"):
                     return int(stage1_pose_res.get("status_code") or 422), {
                         "ok": False,

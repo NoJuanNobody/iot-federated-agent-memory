@@ -4742,14 +4742,34 @@ def _node_studio_js(initial_view: str) -> str:
         type: r.type || "image",
         mimeType: r.mimeType || (r.type === "text" ? "text/plain" : "image/jpeg"),
         url: r.url || "",
+        vfsPath: r.vfsPath || r.vfs_path || "",
         base64: b64,
         text: r.text || ""
       });
     }
     state.references.forEach(pushRef);
-    state.selectedIds.forEach((pid) => {
-      const n = state.nodes.find((x) => x.id === pid);
-      if (!n || !n.content || n.morphingStatus === "generating") return;
+    function pushNodeImages(n) {
+      if (!n || !n.content || n.morphingStatus === "generating") return false;
+      const nodeVfs = (n.metadata && n.metadata.vfsPath) || n.content.vfsPath || "";
+      if (Array.isArray(n.content.images) && n.content.images.length > 0) {
+        n.content.images.forEach((im, idx) => {
+          if (!im) return;
+          const imUrl = im.imageUrl || im.url || "";
+          const imB64 = im.base64 || im.data || _extractDataUrlBase64(imUrl);
+          if (imUrl || imB64) {
+            pushRef({
+              id: n.id + "-img-" + idx,
+              name: (n.label || n.id) + "_" + (idx + 1) + ".png",
+              type: "image",
+              mimeType: im.mimeType || n.content.mimeType || "image/png",
+              url: imUrl,
+              vfsPath: im.vfsPath || nodeVfs,
+              base64: imB64
+            });
+          }
+        });
+        return true;
+      }
       if (n.content.imageUrl || n.content.base64) {
         pushRef({
           id: n.id,
@@ -4757,8 +4777,18 @@ def _node_studio_js(initial_view: str) -> str:
           type: "image",
           mimeType: n.content.mimeType || "image/png",
           url: n.content.imageUrl || "",
+          vfsPath: nodeVfs,
           base64: n.content.base64 || _extractDataUrlBase64(n.content.imageUrl)
         });
+        return true;
+      }
+      return false;
+    }
+    state.selectedIds.forEach((pid) => {
+      const n = state.nodes.find((x) => x.id === pid);
+      if (!n || !n.content || n.morphingStatus === "generating") return;
+      if (pushNodeImages(n)) {
+        return;
       } else if (n.content.text && (n.morphingStatus === "text" || n.morphingStatus === "message" || n.modality === "text")) {
         pushRef({
           id: n.id,
@@ -4930,6 +4960,14 @@ def _node_studio_js(initial_view: str) -> str:
     const showFrustums = !node.splatState || node.splatState.frustums !== false;
     const inViews = meta.inputViewCount ? Number(meta.inputViewCount) : 0;
     const jobStatus = meta.jobStatus || "";
+    if (jobStatus === "ERROR") {
+      return (
+        '<div class="ns-splat-stage" onmousedown="event.stopPropagation()" style="display:flex;flex-direction:column;justify-content:center;padding:12px;gap:6px;background:#1a0d0d;color:#fecaca;">' +
+        '<div style="font-family:var(--ns-mono);font-size:10.5px;font-weight:700;letter-spacing:0.05em;">✕ WORLD LABS ATLAS ERROR</div>' +
+        '<div style="font-family:var(--ns-mono);font-size:10.5px;line-height:1.4;color:#fca5a5;overflow-y:auto;max-height:110px;">' + escapeHtml(meta.jobError || "Splat reconstruction failed — attach 2–14 overlapping photos and retry.") + '</div>' +
+        '</div>'
+      );
+    }
     let hudTag = "POSED RGBD PREVIEW · DRAG TO ORBIT";
     if (jobStatus === "RUNNING") {
       const elapsed = meta.startedAt ? Math.max(1, Math.round((Date.now() - meta.startedAt) / 1000)) : 0;
@@ -5939,6 +5977,45 @@ def _node_studio_js(initial_view: str) -> str:
     state.nodeSeq += 1;
     const parentIds = state.selectedIds.slice();
     const multiRefs = collectAllImageReferences();
+    // In 3D Splat (Atlas) mode, if user didn't manually select/attach refs, auto-collect image nodes on the canvas
+    if (parsed.modality === "atlas" && multiRefs.filter((r) => r.type === "image").length === 0) {
+      const seenAuto = new Set();
+      state.nodes.forEach((n) => {
+        if (!n || !n.content || n.morphingStatus === "generating" || multiRefs.length >= 14) return;
+        const nodeVfs = (n.metadata && n.metadata.vfsPath) || n.content.vfsPath || "";
+        if (Array.isArray(n.content.images) && n.content.images.length > 0) {
+          n.content.images.forEach((im, idx) => {
+            if (!im || multiRefs.length >= 14) return;
+            const imUrl = im.imageUrl || im.url || "";
+            const imB64 = im.base64 || im.data || _extractDataUrlBase64(imUrl);
+            const k = n.id + "-img-" + idx;
+            if ((imUrl || imB64) && !seenAuto.has(k)) {
+              seenAuto.add(k);
+              multiRefs.push({
+                id: k,
+                name: (n.label || n.id) + "_" + (idx + 1) + ".png",
+                type: "image",
+                mimeType: im.mimeType || n.content.mimeType || "image/png",
+                url: imUrl,
+                vfsPath: im.vfsPath || nodeVfs,
+                base64: imB64
+              });
+            }
+          });
+        } else if ((n.content.imageUrl || n.content.base64) && !seenAuto.has(n.id)) {
+          seenAuto.add(n.id);
+          multiRefs.push({
+            id: n.id,
+            name: n.label || (n.id + ".png"),
+            type: "image",
+            mimeType: n.content.mimeType || "image/png",
+            url: n.content.imageUrl || "",
+            vfsPath: nodeVfs,
+            base64: n.content.base64 || _extractDataUrlBase64(n.content.imageUrl)
+          });
+        }
+      });
+    }
     await _preDownscaleReferences(multiRefs);
     const imageRefs = multiRefs.filter((r) => r.type === "image");
     const spawned = buildOmniNodeFromParsed(parsed, rawCmd, state.nodeSeq);
