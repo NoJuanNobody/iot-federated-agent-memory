@@ -231,8 +231,8 @@ ZEN_HEAD = r"""
     body:not(.zen-dock-open) #zenDockShell {
       opacity: 0;
       pointer-events: none;
-      transform: translateY(58px) scaleX(0.24) scaleY(0.08) perspective(500px) rotateX(38deg);
-      clip-path: polygon(22% 0%, 78% 0%, 58% 100%, 42% 100%);
+      transform: translateY(68px) scaleX(0.18) scaleY(0.06) perspective(480px) rotateX(48deg);
+      clip-path: polygon(28% 0%, 72% 0%, 54% 100%, 46% 100%);
       filter: blur(2px);
     }
     body.zen-dock-open #zenDockShell {
@@ -914,6 +914,10 @@ ZEN_BODY = r"""
           place(tool.id);
         }
         syncWorking();
+        if (typeof setDockOpen === 'function') {
+          edgeRevealCooldownUntil = Date.now() + 500;
+          setDockOpen(false, { pinned: false });
+        }
       }
 
       // ---- Feed -----------------------------------------------------------------
@@ -1523,7 +1527,7 @@ ZEN_BODY = r"""
       function isDockOpen() {
         return dockOpen;
       }
-      function scheduleDockAutoHide() {
+      function scheduleDockAutoHide(delayMs) {
         cancelDockAutoHide();
         if (dockPinned || !dockOpen) return;
         dockAutoHideTimer = setTimeout(() => {
@@ -1531,11 +1535,12 @@ ZEN_BODY = r"""
           if (dockPinned || !dockOpen) return;
           if (dockActions && (dockActions.matches(':hover') || dockActions.contains(document.activeElement))) return;
           setDockOpen(false, { pinned: false });
-        }, 1100);
+        }, typeof delayMs === 'number' ? delayMs : 650);
       }
 
-      // Start shown on initial load so users immediately see the redesigned Aeonik Dock
-      setDockOpen(true, { pinned: true });
+      // Start shown briefly on initial load, then auto-hide with Genie effect
+      setDockOpen(true, { pinned: false });
+      scheduleDockAutoHide(2600);
 
       if (dockTrigger) {
         dockTrigger.addEventListener('click', (e) => {
@@ -1546,17 +1551,32 @@ ZEN_BODY = r"""
       if (bottomHotzone) {
         bottomHotzone.addEventListener('click', (e) => {
           e.stopPropagation();
-          setDockOpen(true, { pinned: true });
+          setDockOpen(true, { pinned: false });
+          scheduleDockAutoHide(2400);
         });
       }
       if (dockActions) {
         dockActions.addEventListener('mouseenter', cancelDockAutoHide);
         dockActions.addEventListener('focusin', cancelDockAutoHide);
-        dockActions.addEventListener('mouseleave', scheduleDockAutoHide);
+        dockActions.addEventListener('mouseleave', () => {
+          dockPinned = false;
+          scheduleDockAutoHide(650);
+        });
         dockActions.addEventListener('focusout', (e) => {
-          if (!dockActions.contains(e.relatedTarget)) scheduleDockAutoHide();
+          if (!dockActions.contains(e.relatedTarget)) {
+            dockPinned = false;
+            scheduleDockAutoHide(650);
+          }
         });
       }
+      document.addEventListener('pointerdown', (e) => {
+        if (!dockOpen) return;
+        if (dockActions && dockActions.contains(e.target)) return;
+        if (bottomHotzone && bottomHotzone.contains(e.target)) return;
+        if (e.target && e.target.closest && e.target.closest('.mesh-window')) {
+          setDockOpen(false, { pinned: false });
+        }
+      }, { passive: true });
       if (dockQuick) {
         dockQuick.addEventListener('mousemove', (e) => {
           if (!finePointerQuery.matches || reducedMotionQuery.matches || !dockOpen) return;
@@ -1581,13 +1601,16 @@ ZEN_BODY = r"""
       }
       window.addEventListener('mousemove', (e) => {
         if (!finePointerQuery.matches || body.classList.contains('zen-launcher') || gateOpen()) return;
-        if (window.innerHeight - e.clientY <= 32) {
+        const distFromBottom = window.innerHeight - e.clientY;
+        if (distFromBottom <= 36) {
           if (Date.now() < edgeRevealCooldownUntil) return;
           cancelDockAutoHide();
           if (!dockOpen) {
             lastEdgeRevealAt = Date.now();
             setDockOpen(true, { pinned: false });
           }
+        } else if (distFromBottom > 120 && dockOpen && !dockPinned && !dockAutoHideTimer) {
+          scheduleDockAutoHide(650);
         }
       }, { passive: true });
 
