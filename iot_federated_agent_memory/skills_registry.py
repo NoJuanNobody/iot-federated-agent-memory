@@ -18,6 +18,7 @@ import json
 import logging
 import os
 import re
+import shutil
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -26,9 +27,12 @@ import nacl.exceptions
 
 from .skill_scanner import (
     IGNORED_SKILL_SUBDIRS,
+    MAX_SKILL_FILE_BYTES,
+    MAX_SKILL_TOTAL_BYTES,
     SENSITIVE_EXTENSIONS,
     SENSITIVE_FILENAMES,
     _SECRET_PATTERNS,
+    _collect_skill_files as _scanner_collect_skill_files,
 )
 from .tincan_core import (
     address_to_verify_key,
@@ -2404,6 +2408,209 @@ def import_skill_markdown(
     )
 
 
+def _sanitize_registry_skill_name(raw_name: str, fallback: str = "imported-skill") -> str:
+    """Coerce an arbitrary folder/frontmatter name into a valid TinCan skill name."""
+    cleaned = re.sub(r"[^A-Za-z0-9._-]+", "-", (raw_name or "").strip()).strip(".-_")
+    if not cleaned:
+        cleaned = re.sub(r"[^A-Za-z0-9._-]+", "-", (fallback or "imported-skill").strip()).strip(".-_") or "imported-skill"
+    if not cleaned[0].isalnum():
+        cleaned = "s-" + cleaned
+    cleaned = cleaned[:64]
+    _validate_skill_name(cleaned)
+    return cleaned
+
+
+def _yaml_quote(value: str) -> str:
+    s = (value or "").replace("\\", "\\\\").replace('"', '\\"').replace("\n", " ").strip()
+    return f'"{s}"'
+
+
+def _normalize_skill_markdown_for_space(
+    raw: str,
+    fallback_name: str,
+    *,
+    origin_harness: Optional[str] = None,
+) -> Tuple[str, str]:
+    """Ensure ``SKILL.md`` has strict YAML frontmatter valid for TinCan Skills Registry.
+
+    Returns ``(canonical_name, normalized_markdown)``.
+    """
+    try:
+        fm, _ = parse_frontmatter(raw, strict=True)
+        return fm["name"], raw
+    except ValueError:
+        pass
+
+    fm, body = parse_frontmatter(raw, strict=False)
+    safe_name = _sanitize_registry_skill_name(str(fm.get("name") or fallback_name), fallback=fallback_name)
+    desc = str(fm.get("description") or "").strip()
+    if not desc:
+        desc = _extract_fallback_description(body) or f"Imported local skill ({safe_name})"
+    version = str(fm.get("version") or "0.1.0").strip() or "0.1.0"
+    fm_lines = [
+        "---",
+        f"name: {safe_name}",
+        f"description: {_yaml_quote(desc)}",
+        f"version: {_yaml_quote(version)}",
+    ]
+    if origin_harness:
+        fm_lines.append(f"origin-harness: {_yaml_quote(origin_harness)}")
+    fm_lines.append("---")
+    normalized = "\n".join(fm_lines) + "\n\n" + body.lstrip("\n")
+    # Verify normalized output passes strict parser
+    parse_frontmatter(normalized, strict=True)
+    return safe_name, normalized
+
+
+def import_skill_directory(
+    source_dir: Path,
+    dest_root: Path,
+    *,
+    overwrite: bool = False,
+    include_sensitive: bool = False,
+    origin_harness: Optional[str] = None,
+    contacts_path: Optional[Path] = None,
+    pinned_keys: Optional[Dict[str, str]] = None,
+) -> SkillMeta:
+    """Import a local hard-drive skill directory into ``<dest_root>/<name>/``.
+
+    Copies ``SKILL.md`` (normalizing frontmatter if needed) plus safe companion files
+    (``scripts/``, ``references/``, ``assets/``, etc.) while excluding sensitive files
+    (``.env``, private keys, credentials), ignored build/VCS folders, and escaping symlinks.
+    """
+    src_path = Path(source_dir).expanduser().resolve()
+    if not src_path.exists() or not src_path.is_dir():
+        raise FileNotFoundError(f"Skill directory not found: {source_dir}")
+
+    skill_md_path: Optional[Path] = None
+    for candidate in ("SKILL.md", "skill.md"):
+        cand = src_path / candidate
+        if cand.is_file():
+            if cand.is_symlink():
+                try:
+                    if not cand.resolve().is_relative_to(src_path):
+                        raise ValueError(f"Refusing escaping SKILL.md symlink: {cand}")
+                except OSError as exc:
+                    raise ValueError(f"Invalid SKILL.md symlink: {cand}") from exc
+            skill_md_path = cand
+            break
+    if skill_md_path is None:
+        raise FileNotFoundError(f"No SKILL.md found in {src_path}")
+
+    raw_md = skill_md_path.read_text(encoding="utf-8", errors="replace")
+    skill_name, normalized_md = _normalize_skill_markdown_for_space(
+        raw_md,
+        fallback_name=src_path.name,
+        origin_harness=origin_harness,
+    )
+
+    dest_path = Path(dest_root)
+    dest_path.mkdir(parents=True, exist_ok=True)
+    dest_base = dest_path.resolve()
+    raw_target_dir = dest_base / skill_name
+    if raw_target_dir.is_symlink():
+        raise ValueError(f"Target skill directory must not be a symlink: {raw_target_dir}")
+    target_dir = raw_target_dir.resolve()
+    if not target_dir.is_relative_to(dest_base) or target_dir == dest_base:
+        raise ValueError(f"Target skill directory escapes destination root: {skill_name!r}")
+
+    if target_dir == src_path:
+        # Already located directly in the destination space directory
+        return _build_skill_meta(
+            target_dir,
+            source=_classify_source(dest_path),
+            contacts_path=contacts_path,
+            pinned_keys=pinned_keys,
+        )
+
+    if target_dir.exists():
+        if not target_dir.is_dir():
+            raise ValueError(f"Target skill path exists and is not a directory: {target_dir}")
+        if not overwrite:
+            raise FileExistsError(f"Skill already exists in space: {skill_name}")
+        shutil.rmtree(target_dir)
+
+    target_dir.mkdir(parents=True, exist_ok=True)
+    rel_files, _warnings = _scanner_collect_skill_files(str(src_path), include_sensitive=include_sensitive)
+
+    total_copied = 0
+    for rel in rel_files:
+        if rel.lower() == "skill.md":
+            continue
+        src_file = src_path / rel
+        try:
+            st = src_file.stat()
+        except OSError:
+            continue
+        if st.st_size > MAX_SKILL_FILE_BYTES:
+            continue
+        if total_copied + st.st_size > MAX_SKILL_TOTAL_BYTES:
+            break
+        dst_file = (target_dir / rel).resolve()
+        if not dst_file.is_relative_to(target_dir):
+            continue
+        dst_file.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(src_file, dst_file)
+        total_copied += st.st_size
+
+    (target_dir / "SKILL.md").write_text(normalized_md, encoding="utf-8")
+
+    return _build_skill_meta(
+        target_dir,
+        source=_classify_source(dest_path),
+        contacts_path=contacts_path,
+        pinned_keys=pinned_keys,
+    )
+
+
+def import_local_skills_to_space(
+    paths: List[str],
+    dest_root: Path,
+    *,
+    overwrite: bool = False,
+    include_sensitive: bool = False,
+    source_map: Optional[Dict[str, str]] = None,
+    contacts_path: Optional[Path] = None,
+    pinned_keys: Optional[Dict[str, str]] = None,
+) -> Dict[str, Any]:
+    """Batch-import local hard-drive skill directories into ``dest_root`` (``.space/skills``)."""
+    imported: List[Dict[str, Any]] = []
+    skipped: List[Dict[str, Any]] = []
+    errors: List[Dict[str, Any]] = []
+    smap = source_map or {}
+
+    for raw_path in paths:
+        if not isinstance(raw_path, str) or not raw_path.strip():
+            errors.append({"path": str(raw_path), "error": "Empty skill path"})
+            continue
+        p_str = raw_path.strip()
+        origin = smap.get(p_str) or smap.get(os.path.realpath(os.path.expanduser(p_str)))
+        try:
+            meta = import_skill_directory(
+                Path(p_str),
+                dest_root,
+                overwrite=overwrite,
+                include_sensitive=include_sensitive,
+                origin_harness=origin,
+                contacts_path=contacts_path,
+                pinned_keys=pinned_keys,
+            )
+            imported.append(meta.to_dict())
+        except FileExistsError as exc:
+            skipped.append({"path": p_str, "reason": str(exc)})
+        except Exception as exc:
+            errors.append({"path": p_str, "error": str(exc)})
+
+    return {
+        "imported": imported,
+        "skipped": skipped,
+        "errors": errors,
+        "imported_count": len(imported),
+        "skipped_count": len(skipped),
+        "error_count": len(errors),
+    }
+
+
 __all__ = [
     "SkillMeta",
     "SkillBundle",
@@ -2414,4 +2621,6 @@ __all__ = [
     "discover_skills",
     "load_skill_body",
     "import_skill_markdown",
+    "import_skill_directory",
+    "import_local_skills_to_space",
 ]

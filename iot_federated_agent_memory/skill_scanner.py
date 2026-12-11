@@ -91,28 +91,62 @@ class SkillRecord:
         return asdict(self)
 
 
+# Hidden directories allowed to be descended into during deep scans (project-local harness dirs).
+_ALLOWED_HIDDEN_HARNESS_DIRS = frozenset({
+    ".agents", ".claude", ".gemini", ".cursor", ".codex", ".copilot",
+    ".opencode", ".windsurf", ".codeium", ".cline", ".roo", ".kilocode",
+    ".kiro", ".goose", ".amp", ".continue", ".trae", ".aider", ".qwen",
+    ".github", ".tincan",
+})
+
+
 def default_skill_roots(
     home: Optional[str] = None,
     include_builtin: bool = False,
 ) -> List[Tuple[str, str, bool]]:
-    """Return ``(path, source_label, is_builtin)`` tuples for known skill dirs."""
+    """Return ``(path, source_label, is_builtin)`` tuples for known AI harness skill dirs."""
     home_dir = os.path.realpath(os.path.expanduser(home or "~"))
     candidates: List[Tuple[str, str, bool]] = [
         (os.path.join(home_dir, ".agents", "skills"), "agents", False),
         (os.path.join(home_dir, ".claude", "skills"), "claude", False),
         (os.path.join(home_dir, ".gemini", "skills"), "gemini", False),
         (os.path.join(home_dir, ".gemini", "config", "skills"), "gemini-config", False),
+        (os.path.join(home_dir, ".gemini", "antigravity", "skills"), "antigravity", False),
         (os.path.join(home_dir, ".cursor", "skills"), "cursor", False),
         (os.path.join(home_dir, ".codex", "skills"), "codex", False),
+        (os.path.join(home_dir, ".copilot", "skills"), "copilot", False),
         (os.path.join(home_dir, ".opencode", "skills"), "opencode", False),
+        (os.path.join(home_dir, ".config", "opencode", "skills"), "opencode", False),
+        (os.path.join(home_dir, ".config", "opencode", "skill"), "opencode", False),
         (os.path.join(home_dir, ".windsurf", "skills"), "windsurf", False),
+        (os.path.join(home_dir, ".codeium", "windsurf", "skills"), "windsurf", False),
+        (os.path.join(home_dir, ".cline", "skills"), "cline", False),
+        (os.path.join(home_dir, ".roo", "skills"), "roo", False),
+        (os.path.join(home_dir, ".kilocode", "skills"), "kilocode", False),
+        (os.path.join(home_dir, ".kiro", "skills"), "kiro", False),
+        (os.path.join(home_dir, ".goose", "skills"), "goose", False),
+        (os.path.join(home_dir, ".config", "goose", "skills"), "goose", False),
+        (os.path.join(home_dir, ".amp", "skills"), "amp", False),
+        (os.path.join(home_dir, ".config", "amp", "skills"), "amp", False),
+        (os.path.join(home_dir, ".continue", "skills"), "continue", False),
+        (os.path.join(home_dir, ".trae", "skills"), "trae", False),
+        (os.path.join(home_dir, ".aider", "skills"), "aider", False),
+        (os.path.join(home_dir, ".qwen", "skills"), "qwen", False),
         (os.path.join(home_dir, ".tincan", "skills"), "tincan", False),
     ]
-    # Plugin skill folders (e.g. ~/.gemini/config/plugins/<plugin>/skills)
+    # Plugin skill folders (e.g. ~/.gemini/config/plugins/<plugin>/skills, ~/.claude/plugins/*/skills)
     plugin_glob = os.path.join(home_dir, ".gemini", "config", "plugins", "*", "skills")
     for p in sorted(glob.glob(plugin_glob)):
         plugin_name = os.path.basename(os.path.dirname(p))
         candidates.append((p, f"plugin:{plugin_name}", True))
+
+    for claude_glob in (
+        os.path.join(home_dir, ".claude", "plugins", "*", "skills"),
+        os.path.join(home_dir, ".claude", "plugins", "*", "*", "skills"),
+    ):
+        for p in sorted(glob.glob(claude_glob)):
+            plugin_name = os.path.basename(os.path.dirname(p))
+            candidates.append((p, f"claude-plugin:{plugin_name}", True))
 
     if include_builtin:
         candidates.append((
@@ -123,7 +157,17 @@ def default_skill_roots(
     else:
         candidates = [c for c in candidates if not c[2]]
 
-    return [(p, src, builtin) for (p, src, builtin) in candidates if os.path.isdir(p)]
+    seen: set[str] = set()
+    existing: List[Tuple[str, str, bool]] = []
+    for p, src, builtin in candidates:
+        if not os.path.isdir(p):
+            continue
+        rp = os.path.realpath(p)
+        if rp in seen:
+            continue
+        seen.add(rp)
+        existing.append((p, src, builtin))
+    return existing
 
 
 def _strip_matching_quotes(value: str) -> str:
@@ -393,7 +437,7 @@ def _walk_root_for_skills(
         for entry in entries:
             name = entry.name
             # Skip hidden dirs during scans except well-known agent dirs
-            if name.startswith(".") and name not in (".agents", ".claude", ".gemini", ".cursor", ".codex", ".opencode", ".windsurf", ".tincan"):
+            if name.startswith(".") and name not in _ALLOWED_HIDDEN_HARNESS_DIRS:
                 continue
             try:
                 if not entry.is_dir(follow_symlinks=True):
@@ -467,10 +511,15 @@ def scan_local_skills(
     results.sort(key=lambda s: (s.is_builtin, s.name.lower(), s.source.lower()))
     elapsed_ms = round((time.monotonic() - t0) * 1000, 1)
 
+    harnesses: Dict[str, int] = {}
+    for s in results:
+        harnesses[s.source] = harnesses.get(s.source, 0) + 1
+
     return {
         "scanned_roots": [{"path": p, "source": src} for p, src, _, _ in scan_targets],
         "count": len(results),
         "elapsed_ms": elapsed_ms,
+        "harnesses": harnesses,
         "skills": [s.to_dict() for s in results],
     }
 

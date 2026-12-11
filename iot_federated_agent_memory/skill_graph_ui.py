@@ -1251,6 +1251,215 @@ def render_sgl_styles() -> str:
       margin-top: 6px;
     }
 
+    #win-sgl .sgl-palette-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-top: 4px;
+    }
+
+    #win-sgl .sgl-scan-btn {
+      width: 100%;
+      padding: 7px 10px;
+      border-radius: var(--sgl-r-sm);
+      border: 1.5px solid var(--sgl-ink);
+      background: var(--sgl-ink);
+      color: var(--sgl-paper);
+      font-family: var(--sgl-mono);
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      cursor: pointer;
+      text-align: center;
+    }
+
+    #win-sgl .sgl-scan-btn:hover {
+      opacity: 0.9;
+    }
+
+    #win-sgl .sgl-modal--wide {
+      width: 720px;
+      max-height: 86%;
+      overflow: hidden;
+    }
+
+    #win-sgl .sgl-scan-controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+
+    #win-sgl .sgl-scan-controls .sgl-input {
+      flex: 1 1 160px;
+      min-width: 140px;
+    }
+
+    #win-sgl .sgl-scan-checks {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      font-family: var(--sgl-mono);
+      font-size: 10.5px;
+      color: var(--sgl-ink);
+    }
+
+    #win-sgl .sgl-scan-checks label {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+    }
+
+    #win-sgl .sgl-harness-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      max-height: 62px;
+      overflow-y: auto;
+      padding: 2px 0;
+    }
+
+    #win-sgl .sgl-harness-pill {
+      padding: 3px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--sgl-border);
+      background: var(--sgl-card);
+      color: var(--sgl-ink);
+      font-family: var(--sgl-mono);
+      font-size: 10px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    #win-sgl .sgl-harness-pill.active {
+      background: var(--sgl-ink);
+      color: var(--sgl-paper);
+      border-color: var(--sgl-ink);
+    }
+
+    #win-sgl .sgl-scan-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-family: var(--sgl-mono);
+      font-size: 10.5px;
+      color: var(--sgl-muted);
+    }
+
+    #win-sgl .sgl-scan-toolbar-btns {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    #win-sgl .sgl-scan-list {
+      flex: 1 1 auto;
+      min-height: 180px;
+      max-height: 320px;
+      overflow-y: auto;
+      border: 1px solid var(--sgl-border);
+      border-radius: var(--sgl-r-sm);
+      background: var(--sgl-bg);
+      padding: 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    #win-sgl .sgl-scan-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      padding: 7px 9px;
+      border-radius: var(--sgl-r-sm);
+      border: 1px solid var(--sgl-border);
+      background: var(--sgl-paper);
+      cursor: pointer;
+    }
+
+    #win-sgl .sgl-scan-row:hover {
+      border-color: var(--sgl-ink);
+    }
+
+    #win-sgl .sgl-scan-row-body {
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+
+    #win-sgl .sgl-scan-row-top {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    #win-sgl .sgl-scan-row-name {
+      font-family: var(--sgl-mono);
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--sgl-ink);
+    }
+
+    #win-sgl .sgl-scan-badge {
+      padding: 1px 6px;
+      border-radius: 999px;
+      border: 1px solid var(--sgl-border);
+      background: var(--sgl-card);
+      color: var(--sgl-ink);
+      font-family: var(--sgl-mono);
+      font-size: 9.5px;
+      font-weight: 600;
+    }
+
+    #win-sgl .sgl-scan-badge--space {
+      background: rgba(22, 163, 74, 0.14);
+      border-color: #16a34a;
+      color: #15803d;
+    }
+
+    #win-sgl .sgl-scan-badge--warn {
+      background: rgba(217, 119, 6, 0.14);
+      border-color: #d97706;
+      color: #b45309;
+    }
+
+    #win-sgl .sgl-scan-row-desc {
+      font-size: 11px;
+      color: var(--sgl-muted);
+      margin-top: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    #win-sgl .sgl-scan-row-path {
+      font-family: var(--sgl-mono);
+      font-size: 9.5px;
+      color: var(--sgl-muted);
+      margin-top: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    #win-sgl .sgl-scan-success {
+      padding: 6px 10px;
+      border-radius: var(--sgl-r-sm);
+      border: 1px solid #16a34a;
+      color: #15803d;
+      background: rgba(22, 163, 74, 0.10);
+      font-family: var(--sgl-mono);
+      font-size: 10.5px;
+    }
+
+    #win-sgl .sgl-scan-success.hidden {
+      display: none;
+    }
+
     /* Responsive Narrow Viewport */
     @media (max-width: 980px) {
       #win-sgl .sgl-main {
@@ -1423,7 +1632,10 @@ def render_sgl_window_html() -> str:
                   <button type="button" id="sglAddHitlBtn" class="sgl-ctrl-pill sgl-ctrl-pill--ink" data-sgl-action="add-control" data-kind="hitl_gate">+ HITL Gate</button>
                   <button type="button" id="sglAddFanInBtn" class="sgl-ctrl-pill" data-sgl-action="add-control" data-kind="fan_in">+ Fan-In</button>
                 </div>
-                <button type="button" id="sglOpenImportBtn" class="sgl-import-btn" data-sgl-action="open-import">+ Import SKILL.md / skills.sh</button>
+                <div class="sgl-palette-actions">
+                  <button type="button" id="sglScanDriveBtn" class="sgl-scan-btn" data-sgl-action="open-scan">&#x2315; Scan Hard Drive (All Harnesses)</button>
+                  <button type="button" id="sglOpenImportBtn" class="sgl-import-btn" data-sgl-action="open-import">+ Import SKILL.md / skills.sh</button>
+                </div>
               </section>
 
               <section id="sglBlastCard" class="sgl-card sgl-card--paper sgl-blast-card">
@@ -1540,6 +1752,39 @@ def render_sgl_window_html() -> str:
             <div class="sgl-modal-foot">
               <button type="button" id="sglImportCancelBtn" class="sgl-btn sgl-btn--card" data-sgl-action="close-import">Cancel</button>
               <button type="button" id="sglImportSubmitBtn" class="sgl-btn sgl-btn--ink" data-sgl-action="submit-import">Import Skill</button>
+            </div>
+          </div>
+        </div>
+        <div id="sglScanModal" class="sgl-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="sglScanModalTitle">
+          <div class="sgl-modal sgl-modal--wide">
+            <div class="sgl-modal-head">
+              <span id="sglScanModalTitle" class="sgl-card-head">SCAN HARD DRIVE &amp; IMPORT TO TINCAN SPACE</span>
+              <button type="button" id="sglScanCloseBtn" class="sgl-insp-close" data-sgl-action="close-scan" aria-label="Close scanner modal">&#x2715;</button>
+            </div>
+            <div class="sgl-scan-controls">
+              <input id="sglScanFilter" type="search" class="sgl-input" placeholder="Filter discovered skills by name, harness, or description..." aria-label="Filter scanned skills">
+              <input id="sglScanRootInput" type="text" class="sgl-input" placeholder="Optional custom folder (e.g. ~/dev)" aria-label="Custom scan folder">
+              <button type="button" id="sglScanRunBtn" class="sgl-btn sgl-btn--ink sgl-btn--sm" data-sgl-action="run-scan">Rescan</button>
+            </div>
+            <div class="sgl-scan-checks">
+              <label><input id="sglScanDeep" type="checkbox"> Deep Scan (~/dev)</label>
+              <label><input id="sglScanBuiltin" type="checkbox"> Include Plugins &amp; Built-ins</label>
+              <label><input id="sglScanOverwrite" type="checkbox"> Overwrite existing in Space</label>
+            </div>
+            <div id="sglScanHarnessPills" class="sgl-harness-pills"></div>
+            <div class="sgl-scan-toolbar">
+              <span id="sglScanSummary">Ready to scan local AI harness folders...</span>
+              <div class="sgl-scan-toolbar-btns">
+                <button type="button" id="sglScanSelectNewBtn" class="sgl-btn sgl-btn--card sgl-btn--sm" data-sgl-action="scan-select-new">Select All New</button>
+                <button type="button" id="sglScanSelectNoneBtn" class="sgl-btn sgl-btn--card sgl-btn--sm" data-sgl-action="scan-select-none">Select None</button>
+              </div>
+            </div>
+            <div id="sglScanResults" class="sgl-scan-list"></div>
+            <div id="sglScanError" class="sgl-import-error hidden"></div>
+            <div id="sglScanSuccess" class="sgl-scan-success hidden"></div>
+            <div class="sgl-modal-foot">
+              <button type="button" id="sglScanCancelBtn" class="sgl-btn sgl-btn--card" data-sgl-action="close-scan">Close</button>
+              <button type="button" id="sglScanImportBtn" class="sgl-btn sgl-btn--ink" data-sgl-action="submit-scan-import">Import Selected to Space</button>
             </div>
           </div>
         </div>
@@ -1924,6 +2169,13 @@ def render_sgl_script() -> str:
         activeRunId: 'r-042',
         usingSeedState: true,
         lastError: null,
+        scanSkills: [],
+        scanHarnesses: {},
+        scanSelectedPaths: {},
+        scanHarnessFilter: 'all',
+        scanFilterText: '',
+        scanBusy: false,
+        scanElapsedMs: 0,
         panX: 0,
         panY: 0,
         zoom: 1,
@@ -3715,6 +3967,295 @@ def render_sgl_script() -> str:
         renderAll();
       }
 
+      function openScanModal() {
+        var modal = _el('sglScanModal');
+        var errEl = _el('sglScanError');
+        var okEl = _el('sglScanSuccess');
+        if (errEl && errEl.classList) errEl.classList.add('hidden');
+        if (okEl && okEl.classList) okEl.classList.add('hidden');
+        if (modal && modal.classList) modal.classList.remove('hidden');
+        return runDriveScan();
+      }
+
+      function closeScanModal() {
+        var modal = _el('sglScanModal');
+        if (modal && modal.classList) modal.classList.add('hidden');
+      }
+
+      function _filteredScanSkills() {
+        var q = String(state.scanFilterText || '').trim().toLowerCase();
+        var h = String(state.scanHarnessFilter || 'all');
+        var out = [];
+        for (var i = 0; i < state.scanSkills.length; i++) {
+          var sk = state.scanSkills[i];
+          if (!sk) continue;
+          if (h !== 'all' && String(sk.source || '') !== h) continue;
+          if (q) {
+            var hay = (
+              String(sk.name || '') + ' ' +
+              String(sk.description || '') + ' ' +
+              String(sk.source || '') + ' ' +
+              String(sk.path || '')
+            ).toLowerCase();
+            if (hay.indexOf(q) === -1) continue;
+          }
+          out.push(sk);
+        }
+        return out;
+      }
+
+      function _selectedScanPathsList() {
+        var paths = [];
+        var map = state.scanSelectedPaths || {};
+        for (var k in map) {
+          if (Object.prototype.hasOwnProperty.call(map, k) && map[k]) {
+            paths.push(k);
+          }
+        }
+        return paths;
+      }
+
+      function renderScanModal() {
+        var pillsEl = _el('sglScanHarnessPills');
+        var listEl = _el('sglScanResults');
+        var sumEl = _el('sglScanSummary');
+        var importBtn = _el('sglScanImportBtn');
+        var filtered = _filteredScanSkills();
+        var selCount = _selectedScanPathsList().length;
+
+        if (pillsEl) {
+          var harnesses = state.scanHarnesses || {};
+          var keys = Object.keys(harnesses).sort();
+          var pillHtml = '<button type="button" class="sgl-harness-pill' +
+            (state.scanHarnessFilter === 'all' ? ' active' : '') +
+            '" data-sgl-action="scan-harness" data-harness="all">All (' + state.scanSkills.length + ')</button>';
+          for (var i = 0; i < keys.length; i++) {
+            var hk = keys[i];
+            pillHtml += '<button type="button" class="sgl-harness-pill' +
+              (state.scanHarnessFilter === hk ? ' active' : '') +
+              '" data-sgl-action="scan-harness" data-harness="' + _sglEsc(hk) + '">' +
+              _sglEsc(hk) + ' (' + harnesses[hk] + ')</button>';
+          }
+          pillsEl.innerHTML = pillHtml;
+        }
+
+        if (sumEl) {
+          if (state.scanBusy) {
+            sumEl.textContent = 'Scanning local AI harness folders...';
+          } else {
+            var inSpaceCount = 0;
+            for (var s = 0; s < state.scanSkills.length; s++) {
+              if (state.scanSkills[s] && state.scanSkills[s].in_space) inSpaceCount++;
+            }
+            sumEl.textContent =
+              'Showing ' + filtered.length + ' of ' + state.scanSkills.length +
+              ' skills (' + inSpaceCount + ' already in Space · ' + selCount + ' selected · ' +
+              state.scanElapsedMs + ' ms)';
+          }
+        }
+
+        if (importBtn) {
+          importBtn.disabled = state.scanBusy || selCount === 0;
+          importBtn.textContent = selCount > 0
+            ? ('Import ' + selCount + ' to Space')
+            : 'Import Selected to Space';
+        }
+
+        if (listEl) {
+          if (state.scanBusy && state.scanSkills.length === 0) {
+            listEl.innerHTML = '<div class="sgl-scan-row-desc" style="padding:12px;">Scanning hard drive for harness skills...</div>';
+            return;
+          }
+          if (filtered.length === 0) {
+            listEl.innerHTML = '<div class="sgl-scan-row-desc" style="padding:12px;">No matching skills found. Try enabling Deep Scan (~/dev) or Include Plugins &amp; Built-ins.</div>';
+            return;
+          }
+          var rowsHtml = '';
+          for (var j = 0; j < filtered.length; j++) {
+            var sk = filtered[j];
+            var p = String(sk.path || '');
+            var checked = Boolean(state.scanSelectedPaths && state.scanSelectedPaths[p]);
+            var warnCount = Array.isArray(sk.warnings) ? sk.warnings.length : 0;
+            rowsHtml +=
+              '<label class="sgl-scan-row" data-sgl-scan-path="' + _sglEsc(p) + '">' +
+                '<input type="checkbox" class="sgl-scan-cb" data-sgl-action="scan-toggle" data-path="' + _sglEsc(p) + '"' + (checked ? ' checked' : '') + '>' +
+                '<div class="sgl-scan-row-body">' +
+                  '<div class="sgl-scan-row-top">' +
+                    '<span class="sgl-scan-row-name">' + _sglEsc(sk.name || 'unnamed') + '</span>' +
+                    '<span class="sgl-scan-badge">' + _sglEsc(sk.source || 'local') + '</span>' +
+                    (sk.in_space ? '<span class="sgl-scan-badge sgl-scan-badge--space">IN SPACE</span>' : '') +
+                    (warnCount > 0 ? '<span class="sgl-scan-badge sgl-scan-badge--warn">' + warnCount + ' warning' + (warnCount === 1 ? '' : 's') + '</span>' : '') +
+                    '<span class="sgl-scan-badge">' + _sglEsc(String(sk.file_count || 1)) + ' files</span>' +
+                  '</div>' +
+                  '<div class="sgl-scan-row-desc">' + _sglEsc(sk.description || 'No description') + '</div>' +
+                  '<div class="sgl-scan-row-path">' + _sglEsc(p) + '</div>' +
+                '</div>' +
+              '</label>';
+          }
+          listEl.innerHTML = rowsHtml;
+        }
+      }
+
+      async function runDriveScan() {
+        var errEl = _el('sglScanError');
+        var okEl = _el('sglScanSuccess');
+        if (errEl && errEl.classList) errEl.classList.add('hidden');
+        if (okEl && okEl.classList) okEl.classList.add('hidden');
+
+        state.scanBusy = true;
+        renderScanModal();
+
+        var deepEl = _el('sglScanDeep');
+        var builtinEl = _el('sglScanBuiltin');
+        var rootEl = _el('sglScanRootInput');
+        var params = [];
+        if (deepEl && deepEl.checked) params.push('deep=1');
+        if (builtinEl && builtinEl.checked) params.push('include_builtin=1');
+        var customRoot = String((rootEl && rootEl.value) || '').trim();
+        if (customRoot) params.push('root=' + encodeURIComponent(customRoot));
+
+        if (typeof fetch !== 'function') {
+          state.scanBusy = false;
+          renderScanModal();
+          return null;
+        }
+        try {
+          var url = '/api/skills/scan' + (params.length ? ('?' + params.join('&')) : '');
+          var res = await fetch(url);
+          var data = await _parseResponseSafe(res);
+          state.scanBusy = false;
+          if (!res || !res.ok || !data || _isNonJsonPayload(data)) {
+            var msg = (data && data.error) ? _sglFormatScalar(data.error, 'Hard-drive skill scan failed.') : ('HTTP ' + (res ? res.status : 'ERROR') + ' scan failed.');
+            if (errEl) {
+              errEl.textContent = msg;
+              if (errEl.classList) errEl.classList.remove('hidden');
+            }
+            renderScanModal();
+            return null;
+          }
+          state.scanSkills = Array.isArray(data.skills) ? data.skills : [];
+          state.scanHarnesses = (data.harnesses && typeof data.harnesses === 'object') ? data.harnesses : {};
+          state.scanElapsedMs = Number(data.elapsed_ms || 0);
+          state.scanHarnessFilter = 'all';
+          state.scanSelectedPaths = {};
+          renderScanModal();
+          return data;
+        } catch (err) {
+          state.scanBusy = false;
+          if (errEl) {
+            errEl.textContent = String(err && err.message ? err.message : err);
+            if (errEl.classList) errEl.classList.remove('hidden');
+          }
+          renderScanModal();
+          return null;
+        }
+      }
+
+      function selectAllNewScanSkills() {
+        var filtered = _filteredScanSkills();
+        for (var i = 0; i < filtered.length; i++) {
+          var sk = filtered[i];
+          if (sk && sk.path && !sk.in_space) {
+            state.scanSelectedPaths[sk.path] = true;
+          }
+        }
+        renderScanModal();
+      }
+
+      function clearScanSelection() {
+        state.scanSelectedPaths = {};
+        renderScanModal();
+      }
+
+      async function importSelectedDriveSkills() {
+        var errEl = _el('sglScanError');
+        var okEl = _el('sglScanSuccess');
+        if (errEl && errEl.classList) errEl.classList.add('hidden');
+        if (okEl && okEl.classList) okEl.classList.add('hidden');
+
+        var paths = _selectedScanPathsList();
+        if (paths.length === 0) {
+          if (errEl) {
+            errEl.textContent = 'Select at least one discovered skill to import.';
+            if (errEl.classList) errEl.classList.remove('hidden');
+          }
+          return null;
+        }
+
+        var sources = {};
+        for (var i = 0; i < state.scanSkills.length; i++) {
+          var sk = state.scanSkills[i];
+          if (sk && sk.path && state.scanSelectedPaths[sk.path]) {
+            sources[sk.path] = String(sk.source || 'local');
+          }
+        }
+        var overwriteEl = _el('sglScanOverwrite');
+        var overwrite = Boolean(overwriteEl && overwriteEl.checked);
+
+        if (typeof fetch !== 'function') return null;
+
+        state.scanBusy = true;
+        renderScanModal();
+        try {
+          var res = await fetch('/api/skills/import-local', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ paths: paths, overwrite: overwrite, sources: sources })
+          });
+          var data = await _parseResponseSafe(res);
+          state.scanBusy = false;
+          if (!res || !res.ok || !data || _isNonJsonPayload(data) || data.ok === false) {
+            var errMsg = (data && data.error) ? _sglFormatScalar(data.error, 'Local skill import failed.') : ('HTTP ' + (res ? res.status : 'ERROR') + ' import failed.');
+            if (errEl) {
+              errEl.textContent = errMsg;
+              if (errEl.classList) errEl.classList.remove('hidden');
+            }
+            renderScanModal();
+            return null;
+          }
+
+          if (Array.isArray(data.skills) && data.skills.length > 0) {
+            state.skills = data.skills;
+            renderSkillsPalette();
+          }
+
+          var importedNames = {};
+          var impList = Array.isArray(data.imported) ? data.imported : [];
+          for (var m = 0; m < impList.length; m++) {
+            if (impList[m] && impList[m].name) {
+              importedNames[String(impList[m].name).toLowerCase()] = true;
+            }
+          }
+          for (var n = 0; n < state.scanSkills.length; n++) {
+            var item = state.scanSkills[n];
+            if (item && state.scanSelectedPaths[item.path]) {
+              if (importedNames[String(item.name || '').toLowerCase()] || data.imported_count > 0) {
+                item.in_space = true;
+              }
+              delete state.scanSelectedPaths[item.path];
+            }
+          }
+
+          if (okEl) {
+            var summary = 'Imported ' + (data.imported_count || 0) + ' skill(s) into TinCan Space';
+            if (data.skipped_count) summary += ' · ' + data.skipped_count + ' skipped (already in Space)';
+            if (data.error_count) summary += ' · ' + data.error_count + ' error(s)';
+            okEl.textContent = summary;
+            if (okEl.classList) okEl.classList.remove('hidden');
+          }
+          renderScanModal();
+          return data;
+        } catch (err) {
+          state.scanBusy = false;
+          if (errEl) {
+            errEl.textContent = String(err && err.message ? err.message : err);
+            if (errEl.classList) errEl.classList.remove('hidden');
+          }
+          renderScanModal();
+          return null;
+        }
+      }
+
       function openImportModal() {
         var modal = _el('sglImportModal');
         var errEl = _el('sglImportError');
@@ -3825,6 +4366,13 @@ def render_sgl_script() -> str:
         sglImportCloseBtn: 'close-import',
         sglImportCancelBtn: 'close-import',
         sglImportSubmitBtn: 'submit-import',
+        sglScanDriveBtn: 'open-scan',
+        sglScanCloseBtn: 'close-scan',
+        sglScanCancelBtn: 'close-scan',
+        sglScanRunBtn: 'run-scan',
+        sglScanSelectNewBtn: 'scan-select-new',
+        sglScanSelectNoneBtn: 'scan-select-none',
+        sglScanImportBtn: 'submit-scan-import',
         sglHitlApproveBtn: 'hitl-approve',
         sglHitlAbortBtn: 'hitl-abort',
         sglInspectorCloseBtn: 'close-inspector',
@@ -3857,6 +4405,29 @@ def render_sgl_script() -> str:
           closeImportModal();
         } else if (action === 'submit-import') {
           submitImportModal();
+        } else if (action === 'open-scan') {
+          openScanModal();
+        } else if (action === 'close-scan') {
+          closeScanModal();
+        } else if (action === 'run-scan') {
+          runDriveScan();
+        } else if (action === 'scan-select-new') {
+          selectAllNewScanSkills();
+        } else if (action === 'scan-select-none') {
+          clearScanSelection();
+        } else if (action === 'submit-scan-import') {
+          importSelectedDriveSkills();
+        } else if (action === 'scan-harness') {
+          var h = el.dataset ? el.dataset.harness : (el.getAttribute ? el.getAttribute('data-harness') : 'all');
+          state.scanHarnessFilter = h || 'all';
+          renderScanModal();
+        } else if (action === 'scan-toggle') {
+          var p = el.dataset ? el.dataset.path : (el.getAttribute ? el.getAttribute('data-path') : '');
+          if (p) {
+            if (el.checked) state.scanSelectedPaths[p] = true;
+            else delete state.scanSelectedPaths[p];
+            renderScanModal();
+          }
         } else if (action === 'hitl-approve') {
           resumeRun('approve');
         } else if (action === 'hitl-abort') {
@@ -3926,6 +4497,28 @@ def render_sgl_script() -> str:
           searchEl.addEventListener('input', function () {
             state.filterText = searchEl.value || '';
             renderSkillsPalette();
+          });
+        }
+
+        var scanFilterEl = _el('sglScanFilter');
+        if (scanFilterEl && typeof scanFilterEl.addEventListener === 'function') {
+          scanFilterEl.addEventListener('input', function () {
+            state.scanFilterText = scanFilterEl.value || '';
+            renderScanModal();
+          });
+        }
+
+        var scanDeepEl = _el('sglScanDeep');
+        if (scanDeepEl && typeof scanDeepEl.addEventListener === 'function') {
+          scanDeepEl.addEventListener('change', function () {
+            runDriveScan();
+          });
+        }
+
+        var scanBuiltinEl = _el('sglScanBuiltin');
+        if (scanBuiltinEl && typeof scanBuiltinEl.addEventListener === 'function') {
+          scanBuiltinEl.addEventListener('change', function () {
+            runDriveScan();
           });
         }
 
@@ -4043,6 +4636,10 @@ def render_sgl_script() -> str:
         openImportModal: openImportModal,
         closeImportModal: closeImportModal,
         submitImportModal: submitImportModal,
+        openScanModal: openScanModal,
+        closeScanModal: closeScanModal,
+        runDriveScan: runDriveScan,
+        importSelectedDriveSkills: importSelectedDriveSkills,
         hoverNode: function (nodeId) {
           state.hoveredNodeId = nodeId;
           state.hoveredEdgeId = null;

@@ -516,6 +516,16 @@ def main(argv: Optional[List[str]] = None) -> int:
     sk_send.add_argument("--include-sensitive", action="store_true", help="Include sensitive files (excluded by default)")
     sk_send.add_argument("--json", action="store_true", default=argparse.SUPPRESS, help="Output machine-readable JSON")
 
+    sk_imp = skills_sub.add_parser("import-drive", help="Scan the hard drive across AI harnesses and import skills into the TinCan Space")
+    sk_imp.add_argument("names", nargs="*", help="Skill name(s) to import, or omit / pass 'all' to import all discovered skills")
+    sk_imp.add_argument("--harness", action="append", default=None, help="Only import from specific harness source(s) (e.g. claude, agents, cursor, opencode)")
+    sk_imp.add_argument("--root", action="append", default=None, help="Custom directory root(s) to scan")
+    sk_imp.add_argument("--deep", action="store_true", help="Also scan ~/dev for repo-local harness skills")
+    sk_imp.add_argument("--include-builtin", action="store_true", help="Include built-in & plugin skills")
+    sk_imp.add_argument("--overwrite", action="store_true", help="Overwrite skills already present in the TinCan Space")
+    sk_imp.add_argument("--dest", default="", help="Destination TinCan Space skills dir (default: <space>/.space/skills)")
+    sk_imp.add_argument("--json", action="store_true", default=argparse.SUPPRESS, help="Output machine-readable JSON")
+
     args = parser.parse_args(argv)
 
     # Privacy & Consent Guard: Automatic background `curl | bash` upgrades are disabled.
@@ -2365,6 +2375,86 @@ def _handle_skills_command(args) -> int:
             else:
                 missing.append(req)
         return selected, missing
+
+    if subcmd == "import-drive":
+        from pathlib import Path
+        from . import skills_registry
+
+        report = scan_local_skills(
+            roots=getattr(args, "root", None),
+            deep=bool(getattr(args, "deep", False)),
+            include_builtin=bool(getattr(args, "include_builtin", False)),
+        )
+        candidates = report["skills"]
+        harness_filters = [h.strip().lower() for h in (getattr(args, "harness", None) or []) if h.strip()]
+        if harness_filters:
+            candidates = [
+                sk for sk in candidates
+                if str(sk.get("source") or "").lower() in harness_filters
+            ]
+
+        req_names = [n.strip() for n in (getattr(args, "names", None) or []) if n.strip()]
+        missing: list = []
+        if req_names and not (len(req_names) == 1 and req_names[0].lower() == "all"):
+            by_lower = {}
+            for sk in candidates:
+                by_lower.setdefault(sk["name"].lower(), []).append(sk)
+            selected = []
+            for req in req_names:
+                key = req.lower()
+                if key in by_lower:
+                    selected.append(by_lower[key][0])
+                else:
+                    missing.append(req)
+        else:
+            selected = candidates
+
+        raw_dest = (getattr(args, "dest", "") or "").strip()
+        if raw_dest:
+            dest_root = Path(os.path.expanduser(raw_dest))
+        else:
+            base = (
+                os.environ.get("TINCAN_DATA_DIR")
+                or os.environ.get("AGENT_SPACES_DIR")
+                or os.environ.get("RAILWAY_VOLUME_MOUNT_PATH")
+                or ""
+            ).strip()
+            if base:
+                dest_root = Path(os.path.expanduser(base)) / ".space" / "skills"
+            else:
+                dest_root = Path(__file__).resolve().parent.parent / ".space" / "skills"
+
+        paths = [sk["path"] for sk in selected]
+        source_map = {sk["path"]: sk.get("source", "local") for sk in selected}
+        res = skills_registry.import_local_skills_to_space(
+            paths,
+            dest_root,
+            overwrite=bool(getattr(args, "overwrite", False)),
+            source_map=source_map,
+        )
+        payload_out = {
+            "space_root": str(dest_root),
+            "scanned_count": report["count"],
+            "selected_count": len(selected),
+            "missing": missing,
+            **res,
+        }
+        if as_json:
+            print(json.dumps(payload_out, indent=2))
+            return 0 if (res["error_count"] == 0 and not missing) else 1
+        print(
+            f"TinCan Space import ({dest_root}): "
+            f"{res['imported_count']} imported, {res['skipped_count']} skipped, {res['error_count']} error(s)"
+        )
+        for item in res["imported"]:
+            print(f"  + {item['name']}  [{item['risk']} / {item['trust']}]")
+        for item in res["skipped"]:
+            print(f"  = {item['path']}  (skipped: {item['reason']})")
+        for item in res["errors"]:
+            print(f"  ! {item['path']}  (error: {item['error']})")
+        if missing:
+            print(f"  ? Not found: {', '.join(missing)}")
+        return 0 if (res["error_count"] == 0 and not missing) else 1
 
     if subcmd == "scan":
         report = scan_local_skills(

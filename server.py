@@ -4725,6 +4725,23 @@ class MeshGatewayHandler(BaseHTTPRequestHandler):
                     max_depth=max_depth,
                     query=q,
                 )
+                try:
+                    reg = _get_skills_registry()
+                    space_skills_dir = _resolve_sgl_space_root() / "skills"
+                    existing_metas = reg.discover_skills(
+                        [_resolve_sgl_builtin_skills_dir(), space_skills_dir],
+                        contacts_path=_resolve_sgl_contacts_path(),
+                    )
+                    existing_names = {m.name.lower() for m in existing_metas}
+                    for sk in report.get("skills", []):
+                        sk_name = str(sk.get("name") or "").strip().lower()
+                        safe_name = reg._sanitize_registry_skill_name(
+                            sk.get("name") or os.path.basename(str(sk.get("path") or ""))
+                        ).lower()
+                        sk["in_space"] = (sk_name in existing_names) or (safe_name in existing_names)
+                    report["space_root"] = str(space_skills_dir)
+                except Exception:
+                    pass
                 self._send_private_json(report, 200)
             except Exception as exc:
                 self._send_private_json({"error": str(exc)}, 500)
@@ -4833,6 +4850,68 @@ class MeshGatewayHandler(BaseHTTPRequestHandler):
             return
         if not isinstance(payload, dict):
             self._send_json({"ok": False, "error": "JSON body must be an object"}, 400)
+            return
+
+        if parsed.path == "/api/skills/import-local":
+            if not self._drive_mirror_allowed():
+                self._send_private_json({
+                    "ok": False,
+                    "error": "Hard-drive skill import is only available when TinCan runs locally on this computer.",
+                    "available": False,
+                }, 403)
+                return
+            paths = payload.get("paths")
+            if not isinstance(paths, list) or not paths or not all(isinstance(p, str) and p.strip() for p in paths):
+                self._send_private_json({
+                    "ok": False,
+                    "error": "Provide at least one local skill directory path in 'paths'.",
+                }, 400)
+                return
+            try:
+                overwrite = _parse_bool(
+                    payload.get("overwrite", False),
+                    default=False,
+                    field_name="overwrite",
+                )
+                include_sensitive = _parse_bool(
+                    payload.get("include_sensitive", False),
+                    default=False,
+                    field_name="include_sensitive",
+                )
+            except ValueError as exc:
+                self._send_private_json({"ok": False, "error": str(exc)}, 400)
+                return
+            raw_sources = payload.get("sources")
+            source_map: Dict[str, str] = {}
+            if isinstance(raw_sources, dict):
+                for k, v in raw_sources.items():
+                    if isinstance(k, str) and isinstance(v, str):
+                        source_map[k] = v
+            try:
+                reg = _get_skills_registry()
+                dest_root = _resolve_sgl_space_root() / "skills"
+                contacts_path = _resolve_sgl_contacts_path()
+                result = reg.import_local_skills_to_space(
+                    paths,
+                    dest_root,
+                    overwrite=overwrite,
+                    include_sensitive=include_sensitive,
+                    source_map=source_map,
+                    contacts_path=contacts_path,
+                )
+                all_metas = reg.discover_skills(
+                    [_resolve_sgl_builtin_skills_dir(), dest_root],
+                    contacts_path=contacts_path,
+                )
+                status_code = 200 if result["imported_count"] > 0 or result["skipped_count"] > 0 else 400
+                self._send_private_json({
+                    "ok": result["error_count"] == 0 or result["imported_count"] > 0,
+                    "space_root": str(dest_root),
+                    **result,
+                    "skills": [m.to_dict() for m in all_metas],
+                }, status_code)
+            except Exception as exc:
+                self._send_private_json({"ok": False, "error": str(exc)}, 500)
             return
 
         if parsed.path == "/api/skills/import":
