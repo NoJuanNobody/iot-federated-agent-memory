@@ -1227,6 +1227,7 @@ def _node_studio_css() -> str:
     font-family: var(--ns-mono);
     font-size: 10.5px;
   }
+  .ns-hitl-box.hidden { display: none; }
   .ns-insp-type-banner {
     display: flex;
     align-items: center;
@@ -9385,75 +9386,136 @@ def _node_studio_js(initial_view: str) -> str:
     renderNodes();
   }
 
+  function _resolveActiveSglGraphId() {
+    if (state.sglActiveGraphId) return state.sglActiveGraphId;
+    const sel = $("nsSglGraphSelect");
+    const chosen = (sel && sel.value) || (state.sglGraphs && state.sglGraphs[0] && state.sglGraphs[0].id) || "loop:talk-feature-ship";
+    state.sglActiveGraphId = chosen;
+    return chosen;
+  }
+
+  function _setRightFootStatus(label) {
+    const el = $("nsRightFootStatus");
+    if (el) el.innerHTML = '<span class="ns-pill-dot"></span><span>' + escapeHtml(label) + '</span>';
+  }
+
+  function _applyRunStatesToCanvasNodes(run) {
+    if (!run || typeof run !== "object") return;
+    const nsMap = run.node_states || {};
+    const pausedId = run.paused_at_node || null;
+    state.nodes.forEach((n) => {
+      if (!n || !n.metadata) return;
+      if (pausedId && n.id === pausedId && run.status === "PAUSED_HITL") {
+        n.metadata.sglStatus = "PAUSED HITL";
+      } else if (nsMap[n.id]) {
+        const st = typeof nsMap[n.id] === "string" ? nsMap[n.id] : (nsMap[n.id].status || "DONE");
+        n.metadata.sglStatus = String(st).toUpperCase().replace(/_/g, " ");
+      } else if (run.status === "COMPLETED") {
+        if (n.morphingStatus === "sgl") n.metadata.sglStatus = "DONE";
+      } else if (run.status === "ABORTED") {
+        if (n.morphingStatus === "sgl" && n.metadata.sglStatus === "PAUSED HITL") n.metadata.sglStatus = "ABORTED";
+      }
+    });
+    renderNodes();
+  }
+
   async function planSglGraph() {
-    if (typeof fetch !== "function" || !state.sglActiveGraphId) return;
+    const graphId = _resolveActiveSglGraphId();
+    if (typeof fetch !== "function" || !graphId) return;
+    _setRightFootStatus("PLANNING...");
     try {
       const res = await fetch("/api/sgl/plan", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ graph_id: state.sglActiveGraphId, mutated_ids: [] })
+        body: JSON.stringify({ graph_id: graphId, mutated_ids: [] })
       });
-      if (res && res.ok) {
-        const data = await res.json();
-        if (data && data.plan) {
-          state.sglPlan = data.plan;
-          const dirtySet = {};
-          (data.plan.dirty_nodes || []).forEach((id) => { dirtySet[id] = true; });
-          const cacheSet = {};
-          (data.plan.cache_hits || []).forEach((id) => { cacheSet[id] = true; });
-          state.nodes.forEach((n) => {
-            if (n.morphingStatus === "sgl" && n.metadata) {
-              if (dirtySet[n.id]) n.metadata.sglStatus = "DIRTY";
-              else if (cacheSet[n.id]) n.metadata.sglStatus = "CACHE HIT";
-            }
-          });
-          renderNodes();
-        }
+      const data = await res.json();
+      if (res && res.ok && data && data.plan) {
+        state.sglPlan = data.plan;
+        const dirtySet = {};
+        (data.plan.dirty_nodes || []).forEach((id) => { dirtySet[id] = true; });
+        const cacheSet = {};
+        (data.plan.cache_hits || []).forEach((id) => { cacheSet[id] = true; });
+        state.nodes.forEach((n) => {
+          if (n.morphingStatus === "sgl" && n.metadata) {
+            if (dirtySet[n.id]) n.metadata.sglStatus = "DIRTY";
+            else if (cacheSet[n.id]) n.metadata.sglStatus = "CACHE HIT";
+          }
+        });
+        renderNodes();
+        const dCount = (data.plan.dirty_nodes || []).length;
+        const cCount = (data.plan.cache_hits || []).length;
+        _setRightFootStatus("PLAN OK · " + dCount + " DIRTY");
+        showToast("Plan ready (" + graphId + "): " + dCount + " dirty, " + cCount + " cached · Est. " + Number(data.plan.est_spend_tincan || 0).toFixed(1) + " $TINCAN", false);
+      } else {
+        _setRightFootStatus("PLAN ERR");
+        showToast((data && data.error) || "Plan failed", true);
       }
-    } catch (_e) {}
+    } catch (err) {
+      _setRightFootStatus("PLAN ERR");
+      showToast("Plan failed: " + (err && err.message ? err.message : err), true);
+    }
     renderRightBlastPanel();
   }
 
   async function runSglGraph() {
-    if (typeof fetch !== "function" || !state.sglActiveGraphId) return;
+    const graphId = _resolveActiveSglGraphId();
+    if (typeof fetch !== "function" || !graphId) return;
+    _setRightFootStatus("RUNNING...");
     try {
       const res = await fetch("/api/sgl/run", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ graph_id: state.sglActiveGraphId, budget_cap: 25.0 })
+        body: JSON.stringify({ graph_id: graphId, budget_cap: 25.0 })
       });
-      if (res && res.ok) {
-        const data = await res.json();
-        if (data && data.run) {
-          state.sglRun = data.run;
-          if (data.run.status === "PAUSED_HITL") {
-            toggleRightPanel(true);
-            showToast("Skill Graph Loop paused at HITL Gate (" + (data.run.paused_at_node || "gate") + ")", false);
-          } else {
-            showToast("Skill Graph Loop status: " + (data.run.status || "COMPLETED"), false);
-          }
+      const data = await res.json();
+      if (res && res.ok && data && data.run) {
+        state.sglRun = data.run;
+        _applyRunStatesToCanvasNodes(data.run);
+        _setRightFootStatus(String(data.run.status || "DONE").replace(/_/g, " "));
+        if (data.run.status === "PAUSED_HITL") {
+          toggleRightPanel(true);
+          showToast("Skill Graph Loop paused at HITL Gate (" + (data.run.paused_at_node || "gate") + ") — click Approve & Resume or Abort", false);
+        } else {
+          showToast("Skill Graph Loop finished: " + (data.run.status || "COMPLETED"), false);
         }
+      } else {
+        _setRightFootStatus("RUN ERR");
+        showToast((data && data.error) || "Run failed", true);
       }
-    } catch (_e) {}
+    } catch (err) {
+      _setRightFootStatus("RUN ERR");
+      showToast("Run failed: " + (err && err.message ? err.message : err), true);
+    }
     renderRightBlastPanel();
   }
 
   async function resumeSglRun(decision) {
-    if (typeof fetch !== "function" || !state.sglRun || !state.sglRun.run_id) return;
+    if (typeof fetch !== "function" || !state.sglRun || !state.sglRun.run_id) {
+      showToast("No paused HITL run to resume. Click ▶ Run Loop first.", true);
+      return;
+    }
+    _setRightFootStatus(decision === "abort" ? "ABORTING..." : "RESUMING...");
     try {
       const res = await fetch("/api/sgl/runs/" + encodeURIComponent(state.sglRun.run_id) + "/resume", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ decision: decision || "approve" })
       });
-      if (res && res.ok) {
-        const data = await res.json();
-        if (data && data.run) {
-          state.sglRun = data.run;
-          showToast("HITL decision applied: " + (data.run.status || decision), false);
-        }
+      const data = await res.json();
+      if (res && res.ok && data && data.run) {
+        state.sglRun = data.run;
+        _applyRunStatesToCanvasNodes(data.run);
+        _setRightFootStatus(String(data.run.status || decision).replace(/_/g, " "));
+        showToast("HITL decision applied: " + (data.run.status || decision), false);
+      } else {
+        _setRightFootStatus("RESUME ERR");
+        showToast((data && data.error) || "HITL resume failed", true);
       }
-    } catch (_e) {}
+    } catch (err) {
+      _setRightFootStatus("RESUME ERR");
+      showToast("HITL resume failed: " + (err && err.message ? err.message : err), true);
+    }
     renderRightBlastPanel();
   }
 
