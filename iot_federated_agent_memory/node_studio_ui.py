@@ -986,9 +986,9 @@ def _node_studio_css() -> str:
   .ns-right-drawer {
     position: absolute;
     right: 16px;
-    top: 16px;
-    bottom: 16px;
-    width: 364px;
+    top: 100px;
+    bottom: 164px;
+    width: 340px;
     max-width: calc(100% - 32px);
     z-index: 50;
     display: flex;
@@ -1003,10 +1003,35 @@ def _node_studio_css() -> str:
   .ns-right-drawer.hidden { display: none; }
 
   /* Merged Skill Graph Loop HUD, Nodes, Palette, Blast Radius & Inspector */
-  .ns-sgl-hud-row {
-    margin-top: 6px;
-    justify-content: flex-end;
-    flex-wrap: wrap;
+  .ns-sgl-hud-bar {
+    position: absolute;
+    top: 54px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 45;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 6px;
+    border-radius: 10px;
+    background: rgba(244, 248, 240, 0.90);
+    backdrop-filter: blur(8px);
+    border: var(--ns-hair-soft);
+    max-width: calc(100% - 32px);
+    flex-wrap: nowrap;
+    white-space: nowrap;
+    overflow-x: auto;
+  }
+  .ns-sgl-hud-bar .ns-hud-btn { flex: 0 0 auto; white-space: nowrap; }
+  .ns-sgl-hud-bar.hidden { display: none; }
+  html[data-theme="dark"] .ns-sgl-hud-bar,
+  body.tc-dark .ns-sgl-hud-bar {
+    background: rgba(14, 14, 14, 0.92);
+    border-color: #2e2e2e;
+  }
+  @media (max-width: 1280px) {
+    .ns-top-right-hud { max-width: calc(50% - 122px); }
+    .ns-top-right-hud .ns-hud-row { flex-wrap: wrap; justify-content: flex-end; }
   }
   .ns-hud-select {
     font-family: var(--ns-mono);
@@ -8253,6 +8278,13 @@ def _node_studio_js(initial_view: str) -> str:
     const libV = $("nsLibraryView");
     if (chatV) chatV.classList.toggle("hidden", view !== "conversation");
     if (libV) libV.classList.toggle("hidden", view !== "library");
+    const isEditor = view === "nodes";
+    const rightPill = $("nsRightPillWrap");
+    const rightDrawer = $("nsRightDrawer");
+    const sglBar = $("nsSglControlRow");
+    if (rightPill) rightPill.classList.toggle("hidden", !isEditor || !state.isRightCollapsed);
+    if (rightDrawer) rightDrawer.classList.toggle("hidden", !isEditor || state.isRightCollapsed);
+    if (sglBar) sglBar.classList.toggle("hidden", !isEditor);
     if (view === "conversation") renderConversationView();
     if (view === "library") renderLibraryViewGrid();
   }
@@ -11848,6 +11880,20 @@ def _render_studio_stage_markup(active_view: str) -> str:
     </div>
   </div>
 
+  <!-- Skill Graph Loop Control Bar (Centered Below View Switcher) -->
+  <div id="nsSglControlRow" class="ns-sgl-hud-bar" aria-label="Skill Graph Loop Controls">
+    <select id="nsSglGraphSelect" class="ns-hud-select" title="Select Skill Graph Loop" aria-label="Select Skill Graph Loop" onchange="window.TinCanNodeStudio.loadSglGraphIntoCanvas(this.value)">
+      <option value="loop:talk-feature-ship">loop:talk-feature-ship</option>
+    </select>
+    <button id="nsAddVerifyBtn" type="button" class="ns-hud-btn" title="Add Verify control node" onclick="window.TinCanNodeStudio.addSglControlNode('verify')"><span>+ Verify</span></button>
+    <button id="nsAddRepairBtn" type="button" class="ns-hud-btn" title="Add Repair cyclic node" onclick="window.TinCanNodeStudio.addSglControlNode('repair')"><span>+ Repair</span></button>
+    <button id="nsAddHitlBtn" type="button" class="ns-hud-btn" title="Add HITL Gate control node" onclick="window.TinCanNodeStudio.addSglControlNode('hitl_gate')"><span>+ HITL Gate</span></button>
+    <button id="nsAddFanInBtn" type="button" class="ns-hud-btn" title="Add Fan-In control node" onclick="window.TinCanNodeStudio.addSglControlNode('fan_in')"><span>+ Fan-In</span></button>
+    <button id="nsSglPlanBtn" type="button" class="ns-hud-btn" title="Compute Merkle blast radius plan" onclick="window.TinCanNodeStudio.planSglGraph()"><span>Plan</span></button>
+    <button id="nsSglRunBtn" type="button" class="ns-hud-btn" title="Run Skill Graph Loop" onclick="window.TinCanNodeStudio.runSglGraph()"><span>▶ Run</span></button>
+    <button id="nsRightDrawerToggleBtn" type="button" class="ns-hud-btn" title="Toggle Blast Radius &amp; Node Inspector" onclick="window.TinCanNodeStudio.toggleRightPanel()"><span>Inspector</span></button>
+  </div>
+
   <!-- Top-Right Floating HUD -->
   <div class="ns-top-right-hud">
     <div class="ns-hud-row">
@@ -11878,18 +11924,6 @@ def _render_studio_stage_markup(active_view: str) -> str:
         onclick="window.TinCanNodeStudio.toggleShortcutsPopover(true)">
         <span>Keys</span><span>[i]</span>
       </button>
-    </div>
-    <div id="nsSglControlRow" class="ns-hud-row ns-sgl-hud-row" aria-label="Skill Graph Loop Controls">
-      <select id="nsSglGraphSelect" class="ns-hud-select" title="Select Skill Graph Loop" aria-label="Select Skill Graph Loop" onchange="window.TinCanNodeStudio.loadSglGraphIntoCanvas(this.value)">
-        <option value="loop:talk-feature-ship">loop:talk-feature-ship</option>
-      </select>
-      <button id="nsAddVerifyBtn" type="button" class="ns-hud-btn" title="Add Verify control node" onclick="window.TinCanNodeStudio.addSglControlNode('verify')"><span>+ Verify</span></button>
-      <button id="nsAddRepairBtn" type="button" class="ns-hud-btn" title="Add Repair cyclic node" onclick="window.TinCanNodeStudio.addSglControlNode('repair')"><span>+ Repair</span></button>
-      <button id="nsAddHitlBtn" type="button" class="ns-hud-btn" title="Add HITL Gate control node" onclick="window.TinCanNodeStudio.addSglControlNode('hitl_gate')"><span>+ HITL Gate</span></button>
-      <button id="nsAddFanInBtn" type="button" class="ns-hud-btn" title="Add Fan-In control node" onclick="window.TinCanNodeStudio.addSglControlNode('fan_in')"><span>+ Fan-In</span></button>
-      <button id="nsSglPlanBtn" type="button" class="ns-hud-btn" title="Compute Merkle blast radius plan" onclick="window.TinCanNodeStudio.planSglGraph()"><span>Plan</span></button>
-      <button id="nsSglRunBtn" type="button" class="ns-hud-btn" title="Run Skill Graph Loop" onclick="window.TinCanNodeStudio.runSglGraph()"><span>▶ Run</span></button>
-      <button id="nsRightDrawerToggleBtn" type="button" class="ns-hud-btn" title="Toggle Blast Radius &amp; Node Inspector" onclick="window.TinCanNodeStudio.toggleRightPanel()"><span>Inspector</span></button>
     </div>
     <div id="nsCopyIndicator" class="ns-copy-indicator hidden">⌘/Ctrl held - click node to duplicate</div>
     <div id="nsNodeTransformPopover" class="ns-transform-popover hidden" role="dialog" aria-label="Node Media Transform">
