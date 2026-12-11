@@ -33,6 +33,8 @@ from .skill_scanner import (
     SENSITIVE_FILENAMES,
     _SECRET_PATTERNS,
     _collect_skill_files as _scanner_collect_skill_files,
+    _is_sensitive_file as _scanner_is_sensitive_file,
+    _safe_rel_path as _scanner_safe_rel_path,
 )
 from .tincan_core import (
     address_to_verify_key,
@@ -2611,6 +2613,122 @@ def import_local_skills_to_space(
     }
 
 
+def import_skill_bundle_to_space(
+    skills_payload: List[Dict[str, Any]],
+    dest_root: Path,
+    *,
+    overwrite: bool = False,
+    contacts_path: Optional[Path] = None,
+    pinned_keys: Optional[Dict[str, str]] = None,
+) -> Dict[str, Any]:
+    """Import a list of packed skill dicts (from ``pack_skill_dir`` or browser picker) into ``dest_root``."""
+    imported: List[Dict[str, Any]] = []
+    skipped: List[Dict[str, Any]] = []
+    errors: List[Dict[str, Any]] = []
+
+    dest_path = Path(dest_root)
+    dest_path.mkdir(parents=True, exist_ok=True)
+    dest_base = dest_path.resolve()
+
+    for idx, item in enumerate(skills_payload):
+        if not isinstance(item, dict):
+            errors.append({"index": idx, "error": "Skill entry must be an object"})
+            continue
+        raw_name = str(item.get("name") or f"imported-skill-{idx + 1}").strip()
+        origin = str(item.get("source") or item.get("harness") or "").strip() or None
+        files = item.get("files")
+        if not isinstance(files, list) or not files:
+            errors.append({"name": raw_name, "error": "Skill entry has no files"})
+            continue
+
+        try:
+            decoded_files: List[Tuple[str, bytes]] = []
+            skill_md_raw: Optional[str] = None
+            total_bytes = 0
+
+            for fentry in files:
+                if not isinstance(fentry, dict):
+                    raise ValueError("File entry must be an object")
+                rel = _scanner_safe_rel_path(str(fentry.get("rel_path") or ""))
+                parts = rel.split("/")
+                if any(part in IGNORED_SKILL_SUBDIRS for part in parts):
+                    continue
+                if _scanner_is_sensitive_file(rel):
+                    continue
+                enc = str(fentry.get("encoding") or "utf-8").lower()
+                content = fentry.get("content")
+                if not isinstance(content, str):
+                    raise ValueError(f"Invalid content for {rel}")
+                if enc == "base64":
+                    raw_bytes = base64.b64decode(content.encode("ascii"), validate=True)
+                elif enc == "utf-8":
+                    raw_bytes = content.encode("utf-8")
+                else:
+                    raise ValueError(f"Unsupported encoding {enc!r} for {rel}")
+                if len(raw_bytes) > MAX_SKILL_FILE_BYTES:
+                    continue
+                total_bytes += len(raw_bytes)
+                if total_bytes > MAX_SKILL_TOTAL_BYTES:
+                    raise ValueError(f"Skill exceeds {MAX_SKILL_TOTAL_BYTES} byte limit")
+                if rel.lower() == "skill.md":
+                    skill_md_raw = raw_bytes.decode("utf-8", errors="replace")
+                else:
+                    decoded_files.append((rel, raw_bytes))
+
+            if skill_md_raw is None:
+                raise ValueError("Skill bundle is missing SKILL.md")
+
+            skill_name, normalized_md = _normalize_skill_markdown_for_space(
+                skill_md_raw,
+                fallback_name=raw_name,
+                origin_harness=origin,
+            )
+
+            raw_target_dir = dest_base / skill_name
+            if raw_target_dir.is_symlink():
+                raise ValueError(f"Target skill directory must not be a symlink: {raw_target_dir}")
+            target_dir = raw_target_dir.resolve()
+            if not target_dir.is_relative_to(dest_base) or target_dir == dest_base:
+                raise ValueError(f"Target skill directory escapes destination root: {skill_name!r}")
+
+            if target_dir.exists():
+                if not target_dir.is_dir():
+                    raise ValueError(f"Target skill path exists and is not a directory: {target_dir}")
+                if not overwrite:
+                    skipped.append({"name": skill_name, "reason": f"Skill already exists in space: {skill_name}"})
+                    continue
+                shutil.rmtree(target_dir)
+
+            target_dir.mkdir(parents=True, exist_ok=True)
+            for rel, raw_bytes in decoded_files:
+                dst_file = (target_dir / rel).resolve()
+                if not dst_file.is_relative_to(target_dir):
+                    raise ValueError(f"Unsafe file target path: {rel}")
+                dst_file.parent.mkdir(parents=True, exist_ok=True)
+                dst_file.write_bytes(raw_bytes)
+
+            (target_dir / "SKILL.md").write_text(normalized_md, encoding="utf-8")
+
+            meta = _build_skill_meta(
+                target_dir,
+                source=_classify_source(dest_path),
+                contacts_path=contacts_path,
+                pinned_keys=pinned_keys,
+            )
+            imported.append(meta.to_dict())
+        except Exception as exc:
+            errors.append({"name": raw_name, "error": str(exc)})
+
+    return {
+        "imported": imported,
+        "skipped": skipped,
+        "errors": errors,
+        "imported_count": len(imported),
+        "skipped_count": len(skipped),
+        "error_count": len(errors),
+    }
+
+
 __all__ = [
     "SkillMeta",
     "SkillBundle",
@@ -2623,4 +2741,5 @@ __all__ = [
     "import_skill_markdown",
     "import_skill_directory",
     "import_local_skills_to_space",
+    "import_skill_bundle_to_space",
 ]

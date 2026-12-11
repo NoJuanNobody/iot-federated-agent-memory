@@ -222,3 +222,77 @@ def test_cli_skills_import_drive(tmp_path: Path) -> None:
     assert payload["imported_count"] == 1
     assert payload["imported"][0]["name"] == "cli-imported-skill"
     assert (dest_space / "cli-imported-skill" / "SKILL.md").is_file()
+
+
+def test_cli_skills_import_drive_remote_bundle(tmp_path: Path, monkeypatch) -> None:
+    import server as srv
+
+    src_root = tmp_path / "mac_harnesses"
+    _write_skill(
+        src_root,
+        "remote-sync-skill",
+        description="Synced to cloud TinCan Space",
+        extra_files={
+            "scripts/run.sh": "echo ok\n",
+            ".env": "SECRET_KEY=sk-proj-123456789012345678901234\n",
+        },
+    )
+    _write_skill(
+        src_root,
+        "plain-remote-skill",
+        description="No frontmatter remote skill",
+        raw_frontmatter=False,
+    )
+
+    monkeypatch.setenv("TINCAN_DATA_DIR", str(tmp_path / "remote_data"))
+    monkeypatch.setattr(srv, "_SHARED_SKILL_STORE", None)
+
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), srv.MeshGatewayHandler)
+    port = httpd.server_address[1]
+    thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+    thread.start()
+
+    try:
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            rc = tincan_cli.main([
+                "skills",
+                "import-drive",
+                "--root",
+                str(src_root),
+                "--remote",
+                "--remote-url",
+                f"http://127.0.0.1:{port}",
+                "--json",
+            ])
+        assert rc == 0
+        payload = json.loads(buf.getvalue())
+        assert payload["imported_count"] == 2
+        assert payload["error_count"] == 0
+
+        space_dir = tmp_path / "remote_data" / ".space" / "skills"
+        assert (space_dir / "remote-sync-skill" / "SKILL.md").is_file()
+        assert (space_dir / "remote-sync-skill" / "scripts" / "run.sh").is_file()
+        assert not (space_dir / "remote-sync-skill" / ".env").exists()
+        assert (space_dir / "plain-remote-skill" / "SKILL.md").is_file()
+
+        # Re-run without --overwrite -> both skipped cleanly
+        buf2 = io.StringIO()
+        with redirect_stdout(buf2):
+            rc2 = tincan_cli.main([
+                "skills",
+                "import-drive",
+                "--root",
+                str(src_root),
+                "--remote",
+                "--remote-url",
+                f"http://127.0.0.1:{port}",
+                "--json",
+            ])
+        assert rc2 == 0
+        payload2 = json.loads(buf2.getvalue())
+        assert payload2["imported_count"] == 0
+        assert payload2["skipped_count"] == 2
+    finally:
+        httpd.shutdown()
+        httpd.server_close()

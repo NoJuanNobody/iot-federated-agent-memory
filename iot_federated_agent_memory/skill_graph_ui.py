@@ -4126,6 +4126,9 @@ def render_sgl_script() -> str:
           state.scanBusy = false;
           if (!res || !res.ok || !data || _isNonJsonPayload(data)) {
             var msg = (data && data.error) ? _sglFormatScalar(data.error, 'Hard-drive skill scan failed.') : ('HTTP ' + (res ? res.status : 'ERROR') + ' scan failed.');
+            if (res && res.status === 403) {
+              msg += ' Run `tincan skills import-drive --remote` on your computer to scan all local AI harnesses and sync them into this Space.';
+            }
             if (errEl) {
               errEl.textContent = msg;
               if (errEl.classList) errEl.classList.remove('hidden');

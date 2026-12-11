@@ -524,6 +524,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     sk_imp.add_argument("--include-builtin", action="store_true", help="Include built-in & plugin skills")
     sk_imp.add_argument("--overwrite", action="store_true", help="Overwrite skills already present in the TinCan Space")
     sk_imp.add_argument("--dest", default="", help="Destination TinCan Space skills dir (default: <space>/.space/skills)")
+    sk_imp.add_argument("--remote", action="store_true", help="Push discovered local skills straight into the remote Railway/Relay TinCan Space")
+    sk_imp.add_argument("--remote-url", default="", help="Optional remote TinCan Space base URL (defaults to --relay)")
     sk_imp.add_argument("--json", action="store_true", default=argparse.SUPPRESS, help="Output machine-readable JSON")
 
     args = parser.parse_args(argv)
@@ -2409,6 +2411,100 @@ def _handle_skills_command(args) -> int:
         else:
             selected = candidates
 
+        use_remote = bool(getattr(args, "remote", False)) or bool((getattr(args, "remote_url", "") or "").strip())
+        overwrite_flag = bool(getattr(args, "overwrite", False))
+
+        if use_remote:
+            base_url = ((getattr(args, "remote_url", "") or "").strip() or args.relay).rstrip("/")
+            endpoint = base_url + "/api/skills/import-bundle"
+            packed_skills = []
+            pack_errors = []
+            for sk in selected:
+                try:
+                    packed_skills.append(
+                        pack_skill_dir(
+                            sk["path"],
+                            source=sk.get("source", "local"),
+                            include_sensitive=False,
+                        )
+                    )
+                except Exception as exc:
+                    pack_errors.append({"name": sk.get("name") or sk.get("path"), "error": str(exc)})
+
+            imported_all = []
+            skipped_all = []
+            errors_all = list(pack_errors)
+
+            # Chunk into batches (<= 15 skills or <= 4 MiB JSON per POST)
+            max_batch_bytes = 4 * 1024 * 1024
+            batch = []
+            batch_bytes = 0
+
+            def _flush_batch(items):
+                if not items:
+                    return
+                body_bytes = json.dumps({"skills": items, "overwrite": overwrite_flag}).encode("utf-8")
+                req = urllib.request.Request(
+                    endpoint,
+                    data=body_bytes,
+                    headers={"Content-Type": "application/json"},
+                    method="POST",
+                )
+                try:
+                    with urllib.request.urlopen(req, timeout=60) as resp:
+                        data = json.loads(resp.read().decode("utf-8"))
+                except urllib.error.HTTPError as exc:
+                    try:
+                        data = json.loads(exc.read().decode("utf-8", errors="replace"))
+                    except Exception:
+                        errors_all.append({"error": f"HTTP {exc.code}: {exc.reason}"})
+                        return
+                except Exception as exc:
+                    errors_all.append({"error": str(exc)})
+                    return
+                imported_all.extend(data.get("imported") or [])
+                skipped_all.extend(data.get("skipped") or [])
+                errors_all.extend(data.get("errors") or [])
+
+            for p_sk in packed_skills:
+                est = len(json.dumps(p_sk).encode("utf-8"))
+                if batch and (len(batch) >= 15 or batch_bytes + est > max_batch_bytes):
+                    _flush_batch(batch)
+                    batch = []
+                    batch_bytes = 0
+                batch.append(p_sk)
+                batch_bytes += est
+            _flush_batch(batch)
+
+            payload_out = {
+                "remote_url": base_url,
+                "scanned_count": report["count"],
+                "selected_count": len(selected),
+                "missing": missing,
+                "imported": imported_all,
+                "skipped": skipped_all,
+                "errors": errors_all,
+                "imported_count": len(imported_all),
+                "skipped_count": len(skipped_all),
+                "error_count": len(errors_all),
+            }
+            if as_json:
+                print(json.dumps(payload_out, indent=2))
+                return 0 if (len(errors_all) == 0 and not missing) else 1
+            print(
+                f"Remote TinCan Space sync ({base_url}): "
+                f"{len(imported_all)} imported, {len(skipped_all)} skipped, {len(errors_all)} error(s)"
+            )
+            for item in imported_all:
+                print(f"  + {item['name']}  [{item.get('risk', 'SAFE')} / {item.get('trust', 'UNVERIFIED')}]")
+            for item in skipped_all:
+                print(f"  = {item.get('name') or item.get('path')}  (skipped: {item.get('reason', 'exists')})")
+            for item in errors_all:
+                print(f"  ! {item.get('name') or item.get('path') or 'batch'}  (error: {item.get('error')})")
+            if missing:
+                print(f"  ? Not found: {', '.join(missing)}")
+            return 0 if (len(errors_all) == 0 and not missing) else 1
+
         raw_dest = (getattr(args, "dest", "") or "").strip()
         if raw_dest:
             dest_root = Path(os.path.expanduser(raw_dest))
@@ -2429,7 +2525,7 @@ def _handle_skills_command(args) -> int:
         res = skills_registry.import_local_skills_to_space(
             paths,
             dest_root,
-            overwrite=bool(getattr(args, "overwrite", False)),
+            overwrite=overwrite_flag,
             source_map=source_map,
         )
         payload_out = {

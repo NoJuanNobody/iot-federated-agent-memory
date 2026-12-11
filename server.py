@@ -4852,6 +4852,48 @@ class MeshGatewayHandler(BaseHTTPRequestHandler):
             self._send_json({"ok": False, "error": "JSON body must be an object"}, 400)
             return
 
+        if parsed.path == "/api/skills/import-bundle":
+            skills_list = payload.get("skills")
+            if not isinstance(skills_list, list) or not skills_list:
+                self._send_json({
+                    "ok": False,
+                    "error": "Provide a non-empty 'skills' list of packed skill bundles.",
+                }, 400)
+                return
+            try:
+                overwrite = _parse_bool(
+                    payload.get("overwrite", False),
+                    default=False,
+                    field_name="overwrite",
+                )
+            except ValueError as exc:
+                self._send_json({"ok": False, "error": str(exc)}, 400)
+                return
+            try:
+                reg = _get_skills_registry()
+                dest_root = _resolve_sgl_space_root() / "skills"
+                contacts_path = _resolve_sgl_contacts_path()
+                result = reg.import_skill_bundle_to_space(
+                    skills_list,
+                    dest_root,
+                    overwrite=overwrite,
+                    contacts_path=contacts_path,
+                )
+                all_metas = reg.discover_skills(
+                    [_resolve_sgl_builtin_skills_dir(), dest_root],
+                    contacts_path=contacts_path,
+                )
+                status_code = 200 if result["imported_count"] > 0 or result["skipped_count"] > 0 else 400
+                self._send_json({
+                    "ok": result["error_count"] == 0 or result["imported_count"] > 0,
+                    "space_root": str(dest_root),
+                    **result,
+                    "skills": [m.to_dict() for m in all_metas],
+                }, status_code)
+            except Exception as exc:
+                self._send_json({"ok": False, "error": str(exc)}, 500)
+            return
+
         if parsed.path == "/api/skills/import-local":
             if not self._drive_mirror_allowed():
                 self._send_private_json({
