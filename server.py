@@ -5213,6 +5213,21 @@ class MeshGatewayHandler(BaseHTTPRequestHandler):
                 self._send_json({"error": str(ve)}, 400)
             except Exception as e:
                 self._send_json({"error": str(e)}, 500)
+        elif parsed.path == "/api/desktop-state":
+            content_length = int(self.headers.get("Content-Length", 0))
+            post_data = self.rfile.read(content_length)
+            try:
+                from iot_federated_agent_memory.desktop_state import normalize_viewport
+
+                data = json.loads(post_data.decode("utf-8")) if post_data else {}
+                peer_id = str(data.get("peer_id") or "")
+                viewport = normalize_viewport(str(data.get("viewport") or "wide"))
+                saved = account_registry.save_desktop_state(peer_id, viewport, data.get("state") or {})
+                self._send_json({"status": "saved", "viewport": viewport, "state": saved}, 200)
+            except ValueError as ve:
+                self._send_json({"error": str(ve)}, 400)
+            except Exception as e:
+                self._send_json({"error": str(e)}, 400)
         elif parsed.path == "/api/model-prefs":
             content_length = int(self.headers.get("Content-Length", 0))
             post_data = self.rfile.read(content_length)
@@ -7425,6 +7440,16 @@ class MeshGatewayHandler(BaseHTTPRequestHandler):
                     prompt_chars = 0
                 telemetry["preflight"] = estimate_preflight(model_q, prompt_chars=prompt_chars, router=router)
             self._send_json(telemetry, 200)
+        elif parsed.path == "/api/desktop-state":
+            query = parse_qs(parsed.query)
+            peer_id = (query.get("peer_id") or [""])[0]
+            viewport = (query.get("viewport") or ["wide"])[0]
+            try:
+                state = account_registry.get_desktop_state(peer_id, viewport)
+            except ValueError as ve:
+                self._send_json({"error": str(ve)}, 400)
+                return
+            self._send_json({"peer_id": peer_id, "viewport": viewport, "state": state}, 200)
         elif parsed.path == "/api/model-prefs":
             from iot_federated_agent_memory.model_prefs import (
                 default_prefs_path,

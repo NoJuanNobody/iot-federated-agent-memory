@@ -146,6 +146,18 @@ class PeerAccountRegistry:
                 "CREATE INDEX IF NOT EXISTS idx_peer_links_account ON account_peer_links(account_peer_id)"
             )
 
+            cursor.execute(
+                """
+                CREATE TABLE IF NOT EXISTS desktop_states (
+                    peer_id TEXT NOT NULL,
+                    viewport TEXT NOT NULL,
+                    state_json TEXT NOT NULL,
+                    updated_at REAL NOT NULL,
+                    PRIMARY KEY (peer_id, viewport)
+                )
+                """
+            )
+
             # Idempotency log for every credit (purchase, ad reward, admin grant).
             # ref is unique, so one payment or one ad view can only ever credit once.
             cursor.execute(
@@ -421,6 +433,55 @@ class PeerAccountRegistry:
             )
             conn.commit()
         return self.get_account_by_peer(peer_id)
+
+    def get_desktop_state(self, peer_id: str, viewport: str) -> Optional[Dict]:
+        """Return the saved desktop layout for one peer and viewport."""
+        from iot_federated_agent_memory.desktop_state import normalize_peer_id, normalize_viewport
+
+        peer = normalize_peer_id(peer_id)
+        view = normalize_viewport(viewport)
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT state_json, updated_at FROM desktop_states WHERE peer_id = ? AND viewport = ?",
+                (peer, view),
+            ).fetchone()
+        if not row:
+            return None
+        try:
+            state = json.loads(row[0])
+        except (TypeError, json.JSONDecodeError):
+            return None
+        if isinstance(state, dict):
+            state["updatedAt"] = row[1]
+        return state
+
+    def save_desktop_state(self, peer_id: str, viewport: str, state: Dict) -> Dict:
+        """Upsert a normalized desktop layout for one peer and viewport."""
+        from iot_federated_agent_memory.desktop_state import (
+            normalize_desktop_state,
+            normalize_peer_id,
+            normalize_viewport,
+        )
+
+        peer = normalize_peer_id(peer_id)
+        view = normalize_viewport(viewport)
+        clean = normalize_desktop_state(state)
+        payload = json.dumps(clean, separators=(",", ":"))
+        now = time.time()
+        with self._connect() as conn:
+            conn.execute(
+                """
+                INSERT INTO desktop_states (peer_id, viewport, state_json, updated_at)
+                VALUES (?, ?, ?, ?)
+                ON CONFLICT(peer_id, viewport) DO UPDATE SET
+                    state_json = excluded.state_json,
+                    updated_at = excluded.updated_at
+                """,
+                (peer, view, payload, now),
+            )
+            conn.commit()
+        clean["updatedAt"] = now
+        return clean
 
     def get_economy_setting(self, key: str, default: Optional[str] = None) -> Optional[str]:
         """Read a persisted admin economy setting by key."""

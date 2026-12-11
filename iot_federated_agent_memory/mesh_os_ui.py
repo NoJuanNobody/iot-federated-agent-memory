@@ -3341,6 +3341,7 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
           document.body.classList.remove('tc-dragging-window');
           window.removeEventListener('mousemove', onMouseMove);
           window.removeEventListener('mouseup', onMouseUp);
+          if (typeof scheduleDesktopSave === 'function') scheduleDesktopSave();
         }
 
         window.addEventListener('mousemove', onMouseMove);
@@ -3450,6 +3451,7 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
                 }));
               } catch (err) {}
             }
+            if (typeof scheduleDesktopSave === 'function') scheduleDesktopSave();
             try { window.dispatchEvent(new Event('resize')); } catch (err) {}
           }
 
@@ -3470,6 +3472,7 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
           if (geomKey) {
             try { localStorage.removeItem(geomKey); } catch (err) {}
           }
+          if (typeof scheduleDesktopSave === 'function') scheduleDesktopSave();
           try { window.dispatchEvent(new Event('resize')); } catch (err) {}
         });
       }
@@ -3547,6 +3550,7 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
         }
       }
       syncDockIndicators();
+      if (typeof scheduleDesktopSave === 'function') scheduleDesktopSave();
     }
 
     const windowInstances = new Map();
@@ -3649,6 +3653,7 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
         }
       }
       syncDockIndicators();
+      if (typeof scheduleDesktopSave === 'function') scheduleDesktopSave();
     }
     window.closeWindowInstance = closeWindowInstance;
 
@@ -3741,6 +3746,7 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
       }
       bringToFront(winEl);
       syncDockIndicators();
+      if (typeof scheduleDesktopSave === 'function') scheduleDesktopSave();
       return winEl;
     }
     window.openWindowInstance = openWindowInstance;
@@ -3829,6 +3835,7 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
         }
       }
       syncDockIndicators();
+      if (typeof scheduleDesktopSave === 'function') scheduleDesktopSave();
     }
 
     function focusChatWindow(opts = null) {
@@ -3849,6 +3856,7 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
         syncTalkCallUi();
       }
       syncDockIndicators();
+      if (typeof scheduleDesktopSave === 'function') scheduleDesktopSave();
     }
     window.focusChatWindow = focusChatWindow;
 
@@ -3897,6 +3905,7 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
       win.style.display = 'none';
       win.classList.remove('window-focused');
       syncDockIndicators();
+      if (typeof scheduleDesktopSave === 'function') scheduleDesktopSave();
     }
 
     function maximizeWindow(winId) {
@@ -3911,6 +3920,7 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
       win.classList.toggle('maximized');
       bringToFront(win);
       syncDockIndicators();
+      if (typeof scheduleDesktopSave === 'function') scheduleDesktopSave();
     }
 
     const popoutWindowHandles = new Map();
@@ -3976,6 +3986,7 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
             if (body) body.style.height = '';
           }
         });
+        if (typeof scheduleDesktopSave === 'function') scheduleDesktopSave();
         return;
       }
 
@@ -4000,6 +4011,7 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
           w.style.width = 'calc(100vw - 20px)';
           top += 580;
         });
+        if (typeof scheduleDesktopSave === 'function') scheduleDesktopSave();
         return;
       }
 
@@ -4060,6 +4072,7 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
           }
         });
       }
+      if (typeof scheduleDesktopSave === 'function') scheduleDesktopSave();
     }
 
     function tileWindows() {
@@ -4079,6 +4092,180 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
       }
     });
     syncDockIndicators();
+
+    const DESKTOP_STATE_KEY = 'tincan_desktop_state_v1';
+    let desktopRestoring = false;
+    let desktopSaveTimer = null;
+
+    function desktopViewportBucket() {
+      return (window.innerWidth || 1280) < 768 ? 'narrow' : 'wide';
+    }
+
+    function readDesktopDoc() {
+      try {
+        const parsed = JSON.parse(localStorage.getItem(DESKTOP_STATE_KEY) || '{}');
+        return parsed && typeof parsed === 'object' ? parsed : {};
+      } catch (e) {
+        return {};
+      }
+    }
+
+    function captureDesktopSnapshot() {
+      const windows = {};
+      allWindows.forEach((id) => {
+        const w = document.getElementById(id);
+        if (!w) return;
+        const closed = w.style.display === 'none' || w.classList.contains('hidden');
+        windows[id] = {
+          open: !closed,
+          minimized: w.classList.contains('minimized'),
+          maximized: w.classList.contains('maximized'),
+          left: w.style.left || '',
+          top: w.style.top || '',
+          width: w.style.width || '',
+          height: w.style.height || '',
+          z: parseInt(w.style.zIndex || '0', 10) || 0,
+        };
+      });
+      const instances = [];
+      windowInstances.forEach((meta, instId) => {
+        const el = document.getElementById(instId);
+        if (!el || !meta) return;
+        instances.push({
+          base: meta.baseWinId,
+          opts: meta.opts || {},
+          left: el.style.left || '',
+          top: el.style.top || '',
+          width: el.style.width || '',
+          height: el.style.height || '',
+          z: parseInt(el.style.zIndex || '0', 10) || 0,
+        });
+      });
+      return {
+        v: 1,
+        layout: currentDesktopLayout || 'free',
+        windows: windows,
+        instances: instances.slice(0, 12),
+        savedAt: Date.now(),
+      };
+    }
+
+    function applyDesktopSnapshot(snap) {
+      if (!snap || !snap.windows || singleWindowParam) return;
+      desktopRestoring = true;
+      try {
+        if (snap.layout && snap.layout !== 'free' && snap.layout !== currentDesktopLayout) {
+          setDesktopLayout(snap.layout);
+        }
+        let maxZ = highestZ;
+        allWindows.forEach((id) => {
+          const st = snap.windows[id];
+          const w = document.getElementById(id);
+          if (!w || !st) return;
+          if (st.left) {
+            w.style.left = st.left;
+            w.style.right = 'auto';
+          }
+          if (st.top) w.style.top = st.top;
+          if (st.width) w.style.width = st.width;
+          if (st.height) w.style.height = st.height;
+          if (st.z) {
+            w.style.zIndex = String(st.z);
+            if (st.z > maxZ) maxZ = st.z;
+          }
+          w.classList.toggle('maximized', !!st.maximized);
+          if (st.open) {
+            w.classList.remove('hidden', 'minimized');
+            w.style.display = 'flex';
+          } else {
+            w.classList.add('hidden');
+            w.classList.toggle('minimized', !!st.minimized);
+            w.style.display = 'none';
+          }
+        });
+        highestZ = maxZ;
+        (snap.instances || []).forEach((inst) => {
+          if (!inst || !inst.base) return;
+          const el = openWindowInstance(inst.base, inst.opts || {});
+          if (!el) return;
+          if (inst.left) el.style.left = inst.left;
+          if (inst.top) el.style.top = inst.top;
+          if (inst.width) el.style.width = inst.width;
+          if (inst.height) el.style.height = inst.height;
+          if (inst.z) el.style.zIndex = String(inst.z);
+        });
+        syncDockIndicators();
+      } finally {
+        desktopRestoring = false;
+      }
+    }
+
+    function pushDesktopState(snapshot) {
+      const peer = (typeof myPeerId === 'string' && myPeerId) ? myPeerId : '';
+      if (!peer) return;
+      const body = JSON.stringify({
+        peer_id: peer,
+        viewport: desktopViewportBucket(),
+        state: snapshot,
+      });
+      try {
+        if (navigator.sendBeacon) {
+          const blob = new Blob([body], { type: 'application/json' });
+          if (navigator.sendBeacon('/api/desktop-state', blob)) return;
+        }
+      } catch (e) {}
+      fetch('/api/desktop-state', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: body,
+        keepalive: true,
+      }).catch(() => {});
+    }
+
+    function scheduleDesktopSave() {
+      if (desktopRestoring || singleWindowParam) return;
+      const bucket = desktopViewportBucket();
+      const doc = readDesktopDoc();
+      const snapshot = captureDesktopSnapshot();
+      doc[bucket] = snapshot;
+      doc.peer = (typeof myPeerId === 'string') ? myPeerId : '';
+      try { localStorage.setItem(DESKTOP_STATE_KEY, JSON.stringify(doc)); } catch (e) {}
+      if (desktopSaveTimer) clearTimeout(desktopSaveTimer);
+      desktopSaveTimer = setTimeout(() => pushDesktopState(snapshot), 500);
+    }
+    window.scheduleDesktopSave = scheduleDesktopSave;
+
+    if (!singleWindowParam) {
+      const cached = readDesktopDoc()[desktopViewportBucket()];
+      if (cached && cached.windows) applyDesktopSnapshot(cached);
+      const peer = (typeof myPeerId === 'string' && myPeerId) ? myPeerId : '';
+      if (peer) {
+        const bucket = desktopViewportBucket();
+        fetch('/api/desktop-state?peer_id=' + encodeURIComponent(peer) + '&viewport=' + bucket)
+          .then((r) => r.ok ? r.json() : null)
+          .then((data) => {
+            const remote = data && data.state;
+            if (!remote || !remote.windows) return;
+            const local = readDesktopDoc()[bucket];
+            const localAt = local && local.savedAt ? local.savedAt : 0;
+            if (!localAt || (remote.savedAt && remote.savedAt > localAt)) {
+              applyDesktopSnapshot(remote);
+              const doc = readDesktopDoc();
+              doc[bucket] = remote;
+              try { localStorage.setItem(DESKTOP_STATE_KEY, JSON.stringify(doc)); } catch (e) {}
+            }
+          })
+          .catch(() => {});
+      }
+      window.addEventListener('pagehide', () => {
+        if (desktopRestoring || singleWindowParam) return;
+        const snapshot = captureDesktopSnapshot();
+        const doc = readDesktopDoc();
+        doc[desktopViewportBucket()] = snapshot;
+        try { localStorage.setItem(DESKTOP_STATE_KEY, JSON.stringify(doc)); } catch (e) {}
+        pushDesktopState(snapshot);
+      });
+    }
 
     // Handle Pop-Out Single-Window Viewport Optimization
     if (singleWindowParam && allWindows.includes(singleWindowParam)) {
