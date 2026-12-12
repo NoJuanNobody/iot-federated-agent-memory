@@ -1311,3 +1311,686 @@ vm.runInNewContext(scriptCode, sandbox);
     assert res["legacyTxtHydrated"] is True
     assert res["refDownscaled"] is True
 
+
+def test_splat_preview_zoom_isolation_in_node_vm() -> None:
+    node_bin = shutil.which("node")
+    if not node_bin:
+        pytest.skip("node binary not available for JS runtime check")
+
+    html = render_node_studio_html()
+    script = _extract_inline_script(html)
+
+    vm_runner = r"""
+const vm = require("vm");
+
+function matchesSimple(el, part) {
+  if (!el || !el.tagName) return false;
+  let rest = part.trim();
+  if (!rest) return false;
+  const tokens = rest.match(/([#.][^#.[\]\s]+|[^#.[\]\s]+)/g) || [];
+  for (const tok of tokens) {
+    if (tok.startsWith("#")) {
+      if (el.id !== tok.slice(1)) return false;
+    } else if (tok.startsWith(".")) {
+      if (!el.classList || !el.classList.contains(tok.slice(1))) return false;
+    } else {
+      if (el.tagName.toLowerCase() !== tok.toLowerCase()) return false;
+    }
+  }
+  return tokens.length > 0;
+}
+
+function matchesSelector(el, selector) {
+  if (!selector || !el || !el.tagName) return false;
+  const groups = String(selector).split(",");
+  for (const raw of groups) {
+    const parts = raw.trim().split(/\s+/).filter(Boolean);
+    if (!parts.length) continue;
+    if (!matchesSimple(el, parts[parts.length - 1])) continue;
+    if (parts.length === 1) return true;
+    let cur = el.parentNode;
+    let idx = parts.length - 2;
+    while (cur && idx >= 0) {
+      if (matchesSimple(cur, parts[idx])) idx -= 1;
+      cur = cur.parentNode;
+    }
+    if (idx < 0) return true;
+  }
+  return false;
+}
+
+function toCamel(k) {
+  return String(k).replace(/-([a-z])/g, (_, ch) => ch.toUpperCase());
+}
+
+const VOID_TAGS = new Set(["img", "input", "br", "hr", "meta", "link", "source"]);
+
+function parseHtmlInto(parent, htmlStr) {
+  parent.children = [];
+  const str = String(htmlStr || "");
+  if (!str) return;
+  const stack = [parent];
+  const tagRe = /<\/?([a-zA-Z0-9-]+)([^>]*)>/g;
+  let m;
+  while ((m = tagRe.exec(str)) !== null) {
+    const full = m[0];
+    const tag = m[1].toLowerCase();
+    const attrsStr = m[2] || "";
+    if (full.startsWith("</")) {
+      for (let i = stack.length - 1; i >= 1; i--) {
+        if (stack[i].tagName.toLowerCase() === tag) {
+          stack.length = i;
+          break;
+        }
+      }
+      continue;
+    }
+    const child = makeEl("", tag.toUpperCase());
+    const attrRe = /([a-zA-Z0-9_-]+)(?:=(?:"([^"]*)"|'([^']*)'))?/g;
+    let am;
+    while ((am = attrRe.exec(attrsStr)) !== null) {
+      const k = am[1];
+      const v = am[2] !== undefined ? am[2] : (am[3] !== undefined ? am[3] : "");
+      if (k === "id") {
+        child.id = v;
+      } else if (k === "class") {
+        v.split(/\s+/).filter(Boolean).forEach((c) => child.classList.add(c));
+      } else if (k.startsWith("data-")) {
+        child.dataset[toCamel(k.slice(5))] = v;
+        child.attributes[k] = v;
+      } else {
+        child.attributes[k] = v;
+      }
+    }
+    stack[stack.length - 1].appendChild(child);
+    const selfClosing = attrsStr.trim().endsWith("/") || VOID_TAGS.has(tag);
+    if (!selfClosing) {
+      stack.push(child);
+    }
+  }
+}
+
+const docRoot = {
+  tagName: "#DOCUMENT",
+  parentNode: null,
+  children: [],
+  _listeners: {},
+  appendChild(child) {
+    child.parentNode = this;
+    if (this.children.indexOf(child) === -1) this.children.push(child);
+    return child;
+  },
+  addEventListener(type, fn, opts) {
+    const capture = typeof opts === "boolean" ? opts : Boolean(opts && opts.capture);
+    if (!this._listeners[type]) this._listeners[type] = [];
+    this._listeners[type].push({ fn, capture });
+  }
+};
+
+function makeEl(id, tagName) {
+  const classes = new Set();
+  if (
+    id === "nsNodeTransformPopover" ||
+    id === "nsImageLightboxModal" ||
+    id === "nsSplatViewerModal" ||
+    id === "nsSparkWebGLContainer" ||
+    id === "nsMeshViewerModal" ||
+    id === "nsCropOverlay" ||
+    id === "nsCropToolbar" ||
+    id === "nsCopyIndicator" ||
+    id === "nsResponseToast" ||
+    id === "nsFloatingTerminal" ||
+    id === "nsSlashRouterPopover" ||
+    id === "nsActiveSlashPill"
+  ) {
+    classes.add("hidden");
+  }
+  const styleProps = {};
+  let rawInnerHtml = "";
+  const el = {
+    id: id || "",
+    tagName: (tagName || "DIV").toUpperCase(),
+    textContent: "",
+    value: "",
+    src: "",
+    alt: "",
+    width: 440,
+    height: 164,
+    clientWidth: 440,
+    clientHeight: 164,
+    scrollHeight: 50,
+    disabled: false,
+    dataset: {},
+    attributes: {},
+    parentNode: null,
+    children: [],
+    _listeners: {},
+    get isConnected() {
+      let cur = el;
+      while (cur) {
+        if (cur === docRoot) return true;
+        cur = cur.parentNode;
+      }
+      return false;
+    },
+    get innerHTML() { return rawInnerHtml; },
+    set innerHTML(val) {
+      rawInnerHtml = String(val || "");
+      parseHtmlInto(el, rawInnerHtml);
+    },
+    style: new Proxy(styleProps, {
+      set(t, k, v) { t[k] = v; return true; },
+      get(t, k) {
+        if (k === "setProperty") return (prop, val) => { t[prop] = String(val); };
+        if (k === "getPropertyValue") return (prop) => t[prop] || "";
+        return t[k];
+      }
+    }),
+    classList: {
+      toggle(c, force) {
+        if (force === undefined) {
+          if (classes.has(c)) { classes.delete(c); return false; }
+          classes.add(c); return true;
+        }
+        if (force) classes.add(c); else classes.delete(c);
+        return !!force;
+      },
+      add(c) { classes.add(c); },
+      remove(c) { classes.delete(c); },
+      contains(c) { return classes.has(c); }
+    },
+    setAttribute(k, v) { el.attributes[k] = String(v); },
+    removeAttribute(k) { delete el.attributes[k]; },
+    addEventListener(type, fn, opts) {
+      const capture = typeof opts === "boolean" ? opts : Boolean(opts && opts.capture);
+      if (!el._listeners[type]) el._listeners[type] = [];
+      el._listeners[type].push({ fn, capture });
+    },
+    closest(sel) {
+      let cur = el;
+      while (cur && cur.tagName && cur !== docRoot) {
+        if (matchesSelector(cur, sel)) return cur;
+        cur = cur.parentNode;
+      }
+      return null;
+    },
+    querySelectorAll(sel) {
+      const res = [];
+      function walk(node) {
+        for (const ch of (node.children || [])) {
+          if (matchesSelector(ch, sel)) res.push(ch);
+          walk(ch);
+        }
+      }
+      walk(el);
+      return res;
+    },
+    appendChild(child) {
+      if (child.parentNode && child.parentNode !== el) {
+        child.parentNode.children = child.parentNode.children.filter((c) => c !== child);
+      }
+      child.parentNode = el;
+      if (el.children.indexOf(child) === -1) el.children.push(child);
+      return child;
+    },
+    removeChild(child) {
+      el.children = el.children.filter((c) => c !== child);
+      child.parentNode = null;
+      return child;
+    },
+    focus() {},
+    click() {},
+    getContext() {
+      return {
+        clearRect() {}, fillRect() {}, beginPath() {}, moveTo() {}, lineTo() {},
+        stroke() {}, arc() {}, fill() {}, drawImage() {},
+        fillStyle: "", strokeStyle: "", lineWidth: 1
+      };
+    },
+    getBoundingClientRect() {
+      return { left: 0, top: 0, width: 1200, height: 800 };
+    }
+  };
+  return el;
+}
+
+function dispatchDomEvent(targetEl, type, init) {
+  const path = [];
+  let cur = targetEl;
+  while (cur) {
+    path.push(cur);
+    cur = cur.parentNode;
+  }
+  const ev = Object.assign({
+    type,
+    target: targetEl,
+    currentTarget: targetEl,
+    bubbles: true,
+    cancelable: true,
+    defaultPrevented: false,
+    _propagationStopped: false,
+    _immediateStopped: false,
+    preventDefaultCalled: false,
+    stopPropagationCalled: false,
+    preventDefault() {
+      this.defaultPrevented = true;
+      this.preventDefaultCalled = true;
+    },
+    stopPropagation() {
+      this._propagationStopped = true;
+      this.stopPropagationCalled = true;
+    },
+    stopImmediatePropagation() {
+      this._propagationStopped = true;
+      this._immediateStopped = true;
+      this.stopPropagationCalled = true;
+    }
+  }, init || {});
+
+  // 1. Capture phase (root -> parent)
+  for (let i = path.length - 1; i >= 1; i--) {
+    if (ev._propagationStopped) break;
+    const node = path[i];
+    ev.currentTarget = node;
+    const list = ((node._listeners && node._listeners[type]) || []).filter((l) => l.capture);
+    for (const l of list) {
+      l.fn.call(node, ev);
+      if (ev._immediateStopped) break;
+    }
+  }
+
+  // 2. Target phase
+  if (!ev._propagationStopped) {
+    ev.currentTarget = targetEl;
+    const list = ((targetEl._listeners && targetEl._listeners[type]) || []).slice();
+    for (const l of list) {
+      l.fn.call(targetEl, ev);
+      if (ev._immediateStopped) break;
+    }
+  }
+
+  // 3. Bubble phase (parent -> root)
+  if (ev.bubbles !== false && !ev._propagationStopped) {
+    for (let i = 1; i < path.length; i++) {
+      if (ev._propagationStopped) break;
+      const node = path[i];
+      ev.currentTarget = node;
+      const list = ((node._listeners && node._listeners[type]) || []).filter((l) => !l.capture);
+      for (const l of list) {
+        l.fn.call(node, ev);
+        if (ev._immediateStopped) break;
+      }
+    }
+  }
+  return ev;
+}
+
+const elements = new Map();
+[
+  "nsStudioStage", "nsDotCanvas", "nsEmptyState", "nsCanvasWorld", "nsEdgesSvg", "nsNodesLayer",
+  "nsSelectionBox", "nsDropOverlay", "nsConversationView", "nsLibraryView", "nsLibraryViewGrid",
+  "nsCopyIndicator", "nsAutoLayoutBtn", "nsShortcutsBtn", "nsShortcutsPopover",
+  "nsUndoBtn", "nsRedoBtn", "nsSnapToggle", "nsSnapToggleState",
+  "nsNodeTransformPopover", "nsTransformNodeTitle", "nsTransformProbeMeta",
+  "nsTransformAspectSelect", "nsTransformAspectLockBtn", "nsTransformWidthInput",
+  "nsTransformHeightInput", "nsTransformFitSelect", "nsTransformFormatSelect",
+  "nsTransformQualityInput", "nsTransformQualityVal", "nsTransformApplyGraphBtn",
+  "nsTransformSaveCopyBtn", "nsTransformOverwriteBtn", "nsTransformExportBtn", "nsTransformCloseBtn",
+  "nsLeftPillWrap", "nsLeftDrawer", "nsAssetSearchInput", "nsLibAssetGrid",
+  "nsLibTemplateList", "nsNewTemplateBtn", "nsModePill", "nsConvPill", "nsBranchPill",
+  "nsApiBtn", "nsApiMenu", "nsApiGeminiStatus", "nsApiNanogptStatus", "nsApiSourceText",
+  "nsApiClearBtn", "nsGeminiKeyInput", "nsNanogptKeyInput", "nsModelBtn", "nsModelBtnLabel",
+  "nsModelMenu", "nsRefsStrip", "nsRefsRow", "nsPromptInput", "nsAttachTrigger", "nsFileInput",
+  "nsAspectWrap", "nsAspectSelect", "nsAspectVal", "nsResWrap", "nsResSelect", "nsResVal",
+  "nsThinkWrap", "nsThinkSelect", "nsThinkVal", "nsThoughtsBtn",
+  "nsSearchWrap", "nsSearchSelect", "nsSearchVal", "nsViaVal", "nsViaSelect", "nsRefCounter",
+  "nsActiveRunsCount", "nsGenerateBtn", "nsResponseToast",
+  "nsImageLightboxModal", "nsLightboxTitle", "nsLightboxMeta", "nsLightboxCounter",
+  "nsLightboxZoomBtn", "nsLightboxCropBtn", "nsLightboxUseRefBtn", "nsLightboxPopOutBtn",
+  "nsLightboxDownloadBtn", "nsLightboxCloseBtn", "nsLightboxStage", "nsLightboxPrevBtn",
+  "nsLightboxImg", "nsLightboxNextBtn", "nsLightboxStrip",
+  "nsCropOverlay", "nsCropGridCanvas", "nsCropBox", "nsCropToolbar", "nsCropAspectSelect",
+  "nsCropRatioInfo", "nsCropResetBtn", "nsCropApplyBtn",
+  "nsSplatViewerModal", "nsSplatModalTitle", "nsSplatModalMeta", "nsSplatModalCanvas",
+  "nsSplatViewerBadge", "nsSparkWebGLContainer", "nsSplatModeDepthBtn", "nsSplatModeConfBtn"
+].forEach((id) => elements.set(id, makeEl(id, id.endsWith("Canvas") ? "CANVAS" : "DIV")));
+
+// Wire real DOM hierarchy:
+// docRoot -> body -> nsStudioStage -> (nsDotCanvas -> nsCanvasWorld -> nsNodesLayer) & (nsSplatViewerModal -> modal -> viewport -> nsSparkWebGLContainer, nsSplatModalCanvas)
+const bodyEl = makeEl("body", "BODY");
+docRoot.appendChild(bodyEl);
+const studioStageEl = elements.get("nsStudioStage");
+bodyEl.appendChild(studioStageEl);
+
+const dotCanvasEl = elements.get("nsDotCanvas");
+const canvasWorldEl = elements.get("nsCanvasWorld");
+const nodesLayerEl = elements.get("nsNodesLayer");
+studioStageEl.appendChild(dotCanvasEl);
+dotCanvasEl.appendChild(elements.get("nsEmptyState"));
+dotCanvasEl.appendChild(canvasWorldEl);
+canvasWorldEl.appendChild(elements.get("nsEdgesSvg"));
+canvasWorldEl.appendChild(nodesLayerEl);
+
+const splatModalEl = elements.get("nsSplatViewerModal");
+const splatModalDialogEl = makeEl("", "DIV");
+splatModalDialogEl.classList.add("ns-splat-modal");
+const splatModalViewportEl = makeEl("", "DIV");
+splatModalViewportEl.classList.add("ns-splat-modal-viewport");
+const sparkModalContainerEl = elements.get("nsSparkWebGLContainer");
+sparkModalContainerEl.classList.add("ns-spark-webgl");
+const splatModalCanvasEl = elements.get("nsSplatModalCanvas");
+splatModalCanvasEl.width = 940;
+splatModalCanvasEl.height = 520;
+splatModalCanvasEl.clientWidth = 940;
+splatModalCanvasEl.clientHeight = 520;
+
+studioStageEl.appendChild(splatModalEl);
+splatModalEl.appendChild(splatModalDialogEl);
+splatModalDialogEl.appendChild(splatModalViewportEl);
+splatModalViewportEl.appendChild(elements.get("nsSplatViewerBadge"));
+splatModalViewportEl.appendChild(sparkModalContainerEl);
+splatModalViewportEl.appendChild(splatModalCanvasEl);
+
+// Instrument #nsSplatModalCanvas 2D context to observe drawn projection spread (black-box modal splat zoom signal)
+let modalCanvasFrames = [];
+splatModalCanvasEl.getContext = () => {
+  const frame = { maxSpreadX: 0, arcCount: 0 };
+  modalCanvasFrames.push(frame);
+  const recordX = (x) => {
+    const dx = Math.abs((Number(x) || 0) - 470);
+    if (dx > frame.maxSpreadX) frame.maxSpreadX = dx;
+  };
+  return {
+    clearRect() {}, fillRect() {}, beginPath() {}, stroke() {}, fill() {}, drawImage() {},
+    moveTo(x) { recordX(x); },
+    lineTo(x) { recordX(x); },
+    arc(x) {
+      frame.arcCount += 1;
+      recordX(x);
+    },
+    fillStyle: "", strokeStyle: "", lineWidth: 1
+  };
+};
+
+class MockResizeObserver {
+  constructor(cb) { this.cb = cb; }
+  observe(target) {
+    this.cb([{ target, contentRect: { width: target.clientWidth || 440, height: target.clientHeight || 164 } }]);
+  }
+  disconnect() {}
+}
+
+function findById(root, id) {
+  if (!root) return null;
+  if (root.id === id) return root;
+  for (const ch of (root.children || [])) {
+    const found = findById(ch, id);
+    if (found) return found;
+  }
+  return null;
+}
+
+const sandbox = {
+  console, Math, Number, String, Boolean, Array, Object, JSON, Set, Map, Promise, RegExp, Date,
+  URLSearchParams, encodeURIComponent, decodeURIComponent, parseInt, parseFloat, isNaN, isFinite,
+  setTimeout, clearTimeout, setInterval, clearInterval,
+  ResizeObserver: MockResizeObserver,
+  window: {
+    innerWidth: 1280,
+    innerHeight: 800,
+    devicePixelRatio: 1,
+    location: { href: "http://localhost:8013/nodes", search: "" },
+    addEventListener() {}
+  },
+  document: {
+    readyState: "complete",
+    body: bodyEl,
+    getElementById(id) { return elements.get(id) || findById(bodyEl, id); },
+    querySelectorAll(sel) { return bodyEl.querySelectorAll(sel); },
+    addEventListener(type, fn, opts) { docRoot.addEventListener(type, fn, opts); },
+    createElement(tag) { return makeEl("", tag); }
+  },
+  fetch() {
+    return Promise.resolve({ ok: true, status: 200, json: async () => ({ ok: true, graphs: [] }) });
+  }
+};
+sandbox.global = sandbox;
+sandbox.self = sandbox;
+
+const scriptCode = __SCRIPT_JSON__;
+vm.runInNewContext(scriptCode, sandbox);
+
+(async () => {
+  const api = sandbox.window.TinCanNodeStudio;
+  const st = api.getState();
+  const out = {};
+
+  // Spy listener on #nsStudioStage to verify stopPropagation blocks outer ancestor bubbling
+  let stageWheelReached = 0;
+  let stageGestureReached = 0;
+  studioStageEl.addEventListener("wheel", () => { stageWheelReached += 1; });
+  studioStageEl.addEventListener("gesturestart", () => { stageGestureReached += 1; });
+  studioStageEl.addEventListener("gesturechange", () => { stageGestureReached += 1; });
+
+  // Seed both a live SparkJS .spz node AND a 2D fallback splat node
+  st.nodes = [
+    {
+      id: "splat-live",
+      type: "ATLAS",
+      modality: "atlas",
+      morphingStatus: "omni",
+      omniKind: "splat",
+      label: "Live SPZ Splat",
+      x: 100, y: 100, width: 360, height: 348,
+      content: { spzUrl: "/worlds/shrine/refined.spz", vfsPath: "/worlds/shrine/refined.spz" },
+      metadata: { model: "worldlabs/atlas-v2", isRealSpz: true, spzRawUrl: "/worlds/shrine/refined.spz", vfsPath: "/worlds/shrine/refined.spz" },
+      filters: {}
+    },
+    {
+      id: "splat-fallback",
+      type: "ATLAS",
+      modality: "atlas",
+      morphingStatus: "omni",
+      omniKind: "atlas_pose",
+      label: "Fallback RGBD Splat",
+      x: 520, y: 100, width: 360, height: 348,
+      content: {},
+      metadata: { model: "worldlabs/atlas-v2" },
+      splatState: { mode: "rgb", frustums: true, yaw: 0.42, pitch: 0.24, zoom: 1.0 },
+      filters: {}
+    }
+  ];
+  st.zoom = 1.0;
+  st.panX = 12;
+  st.panY = -18;
+  api.selectAllNodes(); // calls renderNodes() -> renderSplatStageHtml() + mountAllSplatCanvases()
+
+  // Let async _loadSparkModules() rejection settle cleanly before attaching simulated Three.js renderer.domElement
+  await new Promise((r) => setTimeout(r, 20));
+
+  // =========================================================================
+  // Case A: Inline Live SparkJS Splat Card (.ns-spark-card-webgl inside .ns-splat-stage)
+  // =========================================================================
+  const sparkHost = nodesLayerEl.querySelectorAll(".ns-spark-card-webgl")[0];
+  out.caseA_hostFound = Boolean(sparkHost && sparkHost.closest(".ns-splat-stage") && sparkHost.closest("#nsDotCanvas"));
+
+  // Simulate Three.js WebGLRenderer domElement (<canvas>) + OrbitControls wheel listener (preventDefault ONLY, no stopPropagation)
+  const sparkWebglCanvas = makeEl("", "CANVAS");
+  sparkHost.appendChild(sparkWebglCanvas);
+  let inlineOrbitWheelCount = 0;
+  let inlineOrbitPinchCount = 0;
+  sparkWebglCanvas.addEventListener("wheel", (ev) => {
+    ev.preventDefault();
+    if (ev.ctrlKey) inlineOrbitPinchCount += 1;
+    else inlineOrbitWheelCount += 1;
+  }, { passive: false });
+
+  const zoomBeforeA = st.zoom, panXBeforeA = st.panX, panYBeforeA = st.panY;
+  const evA_wheel = dispatchDomEvent(sparkWebglCanvas, "wheel", { deltaY: -120, deltaX: 0, ctrlKey: false, clientX: 250, clientY: 220 });
+  const evA_pinch = dispatchDomEvent(sparkWebglCanvas, "wheel", { deltaY: -40, deltaX: 0, ctrlKey: true, clientX: 250, clientY: 220 });
+  const evA_gestStart = dispatchDomEvent(sparkWebglCanvas, "gesturestart", { scale: 1.0 });
+  const evA_gestChg = dispatchDomEvent(sparkWebglCanvas, "gesturechange", { scale: 1.25 });
+
+  out.caseA_orbitWheelReceived = inlineOrbitWheelCount === 1;
+  out.caseA_orbitPinchReceived = inlineOrbitPinchCount === 1;
+  out.caseA_wheelPreventedAndStopped = evA_wheel.preventDefaultCalled && evA_wheel.stopPropagationCalled;
+  out.caseA_pinchPreventedAndStopped = evA_pinch.preventDefaultCalled && evA_pinch.stopPropagationCalled;
+  out.caseA_gesturePreventedAndStopped = evA_gestStart.preventDefaultCalled && evA_gestStart.stopPropagationCalled && evA_gestChg.preventDefaultCalled && evA_gestChg.stopPropagationCalled;
+  out.caseA_canvasUnchanged = st.zoom === zoomBeforeA && st.panX === panXBeforeA && st.panY === panYBeforeA;
+
+  // =========================================================================
+  // Case B: Inline 2D Fallback Splat Canvas (.ns-splat-canvas inside .ns-splat-stage)
+  // =========================================================================
+  const fallbackCanvas = nodesLayerEl.querySelectorAll(".ns-splat-canvas")[0];
+  const fallbackNode = st.nodes.find((n) => n.id === "splat-fallback");
+  const splatZoom0 = fallbackNode.splatState.zoom;
+
+  const evB_wheel = dispatchDomEvent(fallbackCanvas, "wheel", { deltaY: -120, deltaX: 0, ctrlKey: false, clientX: 650, clientY: 220 });
+  const splatZoomAfterWheel = fallbackNode.splatState.zoom;
+  const evB_pinch = dispatchDomEvent(fallbackCanvas, "wheel", { deltaY: -35, deltaX: 0, ctrlKey: true, clientX: 650, clientY: 220 });
+  const splatZoomAfterPinch = fallbackNode.splatState.zoom;
+
+  out.caseB_splatWheelZoomed = splatZoomAfterWheel > splatZoom0;
+  out.caseB_splatPinchZoomed = splatZoomAfterPinch > splatZoomAfterWheel;
+  out.caseB_preventedAndStopped = evB_wheel.preventDefaultCalled && evB_wheel.stopPropagationCalled && evB_pinch.preventDefaultCalled && evB_pinch.stopPropagationCalled;
+  out.caseB_canvasUnchanged = st.zoom === zoomBeforeA && st.panX === panXBeforeA && st.panY === panYBeforeA;
+
+  // =========================================================================
+  // Case C: Modal Splat Viewer (#nsSparkWebGLContainer, #nsSplatModalCanvas, #nsSplatViewerModal)
+  // =========================================================================
+  // C1. Live WebGL Modal Viewer (#nsSparkWebGLContainer)
+  api.openSplatViewer("splat-live");
+  await new Promise((r) => setTimeout(r, 20));
+  const modalWebglCanvas = makeEl("", "CANVAS");
+  sparkModalContainerEl.appendChild(modalWebglCanvas);
+  let modalOrbitWheelCount = 0;
+  let modalOrbitPinchCount = 0;
+  modalWebglCanvas.addEventListener("wheel", (ev) => {
+    ev.preventDefault();
+    if (ev.ctrlKey) modalOrbitPinchCount += 1;
+    else modalOrbitWheelCount += 1;
+  }, { passive: false });
+
+  const evC1_wheel = dispatchDomEvent(modalWebglCanvas, "wheel", { deltaY: -100, deltaX: 0, ctrlKey: false, clientX: 500, clientY: 400 });
+  const evC1_pinch = dispatchDomEvent(modalWebglCanvas, "wheel", { deltaY: -30, deltaX: 0, ctrlKey: true, clientX: 500, clientY: 400 });
+  const evC1_gestStart = dispatchDomEvent(modalWebglCanvas, "gesturestart", { scale: 1.0 });
+  const evC1_gestChg = dispatchDomEvent(modalWebglCanvas, "gesturechange", { scale: 1.2 });
+  const evC1_backdropWheel = dispatchDomEvent(splatModalEl, "wheel", { deltaY: -80, deltaX: 0, ctrlKey: false, clientX: 100, clientY: 100 });
+
+  out.caseC1_modalOpen = !splatModalEl.classList.contains("hidden");
+  out.caseC1_orbitReceived = modalOrbitWheelCount === 1 && modalOrbitPinchCount === 1;
+  out.caseC1_preventedAndStopped =
+    evC1_wheel.preventDefaultCalled && evC1_wheel.stopPropagationCalled &&
+    evC1_pinch.preventDefaultCalled && evC1_pinch.stopPropagationCalled &&
+    evC1_gestStart.preventDefaultCalled && evC1_gestStart.stopPropagationCalled &&
+    evC1_gestChg.preventDefaultCalled && evC1_gestChg.stopPropagationCalled &&
+    evC1_backdropWheel.preventDefaultCalled && evC1_backdropWheel.stopPropagationCalled;
+  out.caseC1_canvasUnchanged = st.zoom === zoomBeforeA && st.panX === panXBeforeA && st.panY === panYBeforeA;
+
+  // C2. Direct #nsDotCanvas wheel dispatch while #nsSplatViewerModal is open
+  const splatLeakedToStageBeforeC2 = stageWheelReached + stageGestureReached;
+  const evC2_directModalOpen = dispatchDomEvent(dotCanvasEl, "wheel", { deltaY: -120, deltaX: 40, ctrlKey: false, clientX: 200, clientY: 200 });
+  out.caseC2_directOpenModalBlocked =
+    evC2_directModalOpen.preventDefaultCalled &&
+    st.zoom === zoomBeforeA && st.panX === panXBeforeA && st.panY === panYBeforeA;
+  stageWheelReached = 0;
+  stageGestureReached = 0;
+
+  // C3. Fallback 2D Modal Canvas (#nsSplatModalCanvas)
+  api.closeSplatViewer();
+  modalCanvasFrames = [];
+  api.openSplatViewer("splat-fallback");
+  const initialModalSpread = modalCanvasFrames.length ? modalCanvasFrames[modalCanvasFrames.length - 1].maxSpreadX : 0;
+
+  const evC3_wheel = dispatchDomEvent(splatModalCanvasEl, "wheel", { deltaY: -120, deltaX: 0, ctrlKey: false, clientX: 500, clientY: 400 });
+  const afterWheelModalSpread = modalCanvasFrames.length ? modalCanvasFrames[modalCanvasFrames.length - 1].maxSpreadX : 0;
+  const evC3_pinch = dispatchDomEvent(splatModalCanvasEl, "wheel", { deltaY: -40, deltaX: 0, ctrlKey: true, clientX: 500, clientY: 400 });
+  const afterPinchModalSpread = modalCanvasFrames.length ? modalCanvasFrames[modalCanvasFrames.length - 1].maxSpreadX : 0;
+  const evC3_gest = dispatchDomEvent(splatModalCanvasEl, "gesturechange", { scale: 1.3 });
+
+  out.caseC3_modalSplatZoomed = initialModalSpread > 0 && afterWheelModalSpread > initialModalSpread && afterPinchModalSpread > afterWheelModalSpread;
+  out.caseC3_preventedAndStopped =
+    evC3_wheel.preventDefaultCalled && evC3_wheel.stopPropagationCalled &&
+    evC3_pinch.preventDefaultCalled && evC3_pinch.stopPropagationCalled &&
+    evC3_gest.preventDefaultCalled && evC3_gest.stopPropagationCalled;
+  out.caseC3_canvasUnchanged = st.zoom === zoomBeforeA && st.panX === panXBeforeA && st.panY === panYBeforeA;
+
+  // C4. Close modal, then directly invoke #nsDotCanvas wheel handler with a target matching .ns-spark-card-webgl / .ns-splat-stage
+  api.closeSplatViewer();
+  out.caseC4_modalClosed = splatModalEl.classList.contains("hidden");
+  const dotCanvasWheelListeners = (dotCanvasEl._listeners.wheel || []).slice();
+  const fakeSplatEv = {
+    deltaY: -120,
+    deltaX: 0,
+    ctrlKey: true,
+    clientX: 300,
+    clientY: 300,
+    target: sparkWebglCanvas,
+    preventDefaultCalled: false,
+    preventDefault() { this.preventDefaultCalled = true; }
+  };
+  dotCanvasWheelListeners.forEach((l) => l.fn.call(dotCanvasEl, fakeSplatEv));
+  out.caseC4_closestGuardBlocked =
+    fakeSplatEv.preventDefaultCalled &&
+    st.zoom === zoomBeforeA && st.panX === panXBeforeA && st.panY === panYBeforeA;
+
+  out.noSplatLeakedToStage = splatLeakedToStageBeforeC2 === 0 && stageWheelReached === 0 && stageGestureReached === 0;
+
+  // =========================================================================
+  // Case D: Control / Non-Splat Canvas Zoom Preserved
+  // =========================================================================
+  const zoomBeforeD = st.zoom;
+  const evD_wheel = dispatchDomEvent(dotCanvasEl, "wheel", { deltaY: -120, deltaX: 0, ctrlKey: false, clientX: 600, clientY: 400 });
+  const zoomAfterDWheel = st.zoom;
+  const evD_pinch = dispatchDomEvent(dotCanvasEl, "wheel", { deltaY: -40, deltaX: 0, ctrlKey: true, clientX: 600, clientY: 400 });
+  const zoomAfterDPinch = st.zoom;
+
+  out.caseD_wheelZoomedCanvas = evD_wheel.preventDefaultCalled && zoomAfterDWheel > zoomBeforeD;
+  out.caseD_pinchZoomedCanvas = evD_pinch.preventDefaultCalled && zoomAfterDPinch > zoomAfterDWheel;
+
+  console.log(JSON.stringify(out));
+})();
+""".replace("__SCRIPT_JSON__", json.dumps(script))
+
+    run_res = subprocess.run(
+        [node_bin, "-e", vm_runner],
+        text=True,
+        capture_output=True,
+        check=False,
+    )
+    assert run_res.returncode == 0, f"Node VM runtime failed: {run_res.stderr}"
+    res = json.loads(run_res.stdout.strip())
+
+    # Case A assertions
+    assert res["caseA_hostFound"] is True
+    assert res["caseA_orbitWheelReceived"] is True
+    assert res["caseA_orbitPinchReceived"] is True
+    assert res["caseA_wheelPreventedAndStopped"] is True
+    assert res["caseA_pinchPreventedAndStopped"] is True
+    assert res["caseA_gesturePreventedAndStopped"] is True
+    assert res["caseA_canvasUnchanged"] is True
+
+    # Case B assertions
+    assert res["caseB_splatWheelZoomed"] is True
+    assert res["caseB_splatPinchZoomed"] is True
+    assert res["caseB_preventedAndStopped"] is True
+    assert res["caseB_canvasUnchanged"] is True
+
+    # Case C assertions
+    assert res["caseC1_modalOpen"] is True
+    assert res["caseC1_orbitReceived"] is True
+    assert res["caseC1_preventedAndStopped"] is True
+    assert res["caseC1_canvasUnchanged"] is True
+    assert res["caseC2_directOpenModalBlocked"] is True
+    assert res["caseC3_modalSplatZoomed"] is True
+    assert res["caseC3_preventedAndStopped"] is True
+    assert res["caseC3_canvasUnchanged"] is True
+    assert res["caseC4_modalClosed"] is True
+    assert res["caseC4_closestGuardBlocked"] is True
+    assert res["noSplatLeakedToStage"] is True
+
+    # Case D assertions
+    assert res["caseD_wheelZoomedCanvas"] is True
+    assert res["caseD_pinchZoomedCanvas"] is True
+
+

@@ -7190,12 +7190,25 @@ def _node_studio_js(initial_view: str) -> str:
     });
   }
 
+  function _bindSplatWheelIsolation(el) {
+    if (!el || typeof el.addEventListener !== "function" || el._splatWheelIsolated) return;
+    el._splatWheelIsolated = true;
+    const stopBubbleZoom = (ev) => {
+      if (ev && typeof ev.preventDefault === "function") ev.preventDefault();
+      if (ev && typeof ev.stopPropagation === "function") ev.stopPropagation();
+    };
+    el.addEventListener("wheel", stopBubbleZoom, { passive: false });
+    el.addEventListener("gesturestart", stopBubbleZoom, { passive: false });
+    el.addEventListener("gesturechange", stopBubbleZoom, { passive: false });
+  }
+
   async function mountInlineSparkCard(hostEl, node, spzUrl, pathHint) {
     if (!hostEl || !node || !spzUrl || typeof window === "undefined") return;
     const nid = node.id;
     _disposeInlineSparkEntry(nid);
     const entry = { host: hostEl, spzUrl: spzUrl, disposed: false, rafId: null, renderer: null, resizeObs: null };
     _sparkCardViewers.set(nid, entry);
+    _bindSplatWheelIsolation(hostEl);
     hostEl.addEventListener("dblclick", (ev) => {
       ev.stopPropagation();
       openSplatViewer(nid);
@@ -7272,9 +7285,17 @@ def _node_studio_js(initial_view: str) -> str:
     if (!document || typeof document.querySelectorAll !== "function") return;
     disposeStaleInlineSparkViewers();
 
+    const stages = document.querySelectorAll(".ns-splat-stage");
+    if (stages && stages.forEach) {
+      stages.forEach((stageEl) => {
+        _bindSplatWheelIsolation(stageEl);
+      });
+    }
+
     const liveHosts = document.querySelectorAll(".ns-spark-card-webgl");
     if (liveHosts && liveHosts.forEach) {
       liveHosts.forEach((hostEl) => {
+        _bindSplatWheelIsolation(hostEl);
         if (hostEl._sparkCardMounted) return;
         hostEl._sparkCardMounted = true;
         const nid = hostEl.dataset && hostEl.dataset.splatNodeId;
@@ -7300,6 +7321,7 @@ def _node_studio_js(initial_view: str) -> str:
 
       if (!canvasEl._splatBound) {
         canvasEl._splatBound = true;
+        _bindSplatWheelIsolation(canvasEl);
         let dragging = false;
         let lastX = 0, lastY = 0;
         canvasEl.addEventListener("mousedown", (ev) => {
@@ -7320,8 +7342,8 @@ def _node_studio_js(initial_view: str) -> str:
         });
         window.addEventListener("mouseup", () => { dragging = false; });
         canvasEl.addEventListener("wheel", (ev) => {
-          ev.preventDefault();
-          ev.stopPropagation();
+          if (ev && typeof ev.preventDefault === "function") ev.preventDefault();
+          if (ev && typeof ev.stopPropagation === "function") ev.stopPropagation();
           const factor = _wheelZoomFactor(ev, 0.0014, 0.004);
           node.splatState.zoom = Math.max(0.45, Math.min(2.8, Number((node.splatState.zoom * factor).toFixed(4))));
           drawSplatSceneOnCanvas(canvasEl, node, node.splatState);
@@ -7398,6 +7420,7 @@ def _node_studio_js(initial_view: str) -> str:
     const badge = $("nsSplatViewerBadge");
     const fallbackCanvas = $("nsSplatModalCanvas");
     if (!host || !spzUrl) return false;
+    _bindSplatWheelIsolation(host);
     disposeSparkWebGLViewer();
     if (fallbackCanvas) fallbackCanvas.classList.add("hidden");
     host.classList.remove("hidden");
@@ -7615,6 +7638,7 @@ def _node_studio_js(initial_view: str) -> str:
     const canvasEl = $("nsSplatModalCanvas");
     if (!canvasEl || canvasEl._modalBound) return;
     canvasEl._modalBound = true;
+    _bindSplatWheelIsolation(canvasEl);
     let dragging = false;
     let lastX = 0, lastY = 0;
     canvasEl.addEventListener("mousedown", (ev) => {
@@ -7640,7 +7664,8 @@ def _node_studio_js(initial_view: str) -> str:
     });
     window.addEventListener("mouseup", () => { dragging = false; });
     canvasEl.addEventListener("wheel", (ev) => {
-      ev.preventDefault();
+      if (ev && typeof ev.preventDefault === "function") ev.preventDefault();
+      if (ev && typeof ev.stopPropagation === "function") ev.stopPropagation();
       modalSplatState.autoOrbit = false;
       const factor = _wheelZoomFactor(ev, 0.0014, 0.004);
       modalSplatState.zoom = Math.max(0.4, Math.min(3.5, Number((modalSplatState.zoom * factor).toFixed(4))));
@@ -10656,13 +10681,30 @@ def _node_studio_js(initial_view: str) -> str:
         }).catch(() => {});
     }
 
+    const splatModalEl = $("nsSplatViewerModal");
+    if (splatModalEl) {
+      _bindSplatWheelIsolation(splatModalEl);
+    }
+
     const canvas = $("nsDotCanvas");
     if (canvas) {
       canvas.addEventListener("wheel", (ev) => {
-        const scrollTarget = ev.target && ev.target.closest
+        const splatModal = $("nsSplatViewerModal");
+        if (splatModal && splatModal.classList && !splatModal.classList.contains("hidden")) {
+          if (ev && typeof ev.preventDefault === "function") ev.preventDefault();
+          return;
+        }
+        const scrollTarget = ev && ev.target && typeof ev.target.closest === "function"
           ? ev.target.closest(".ns-msg-body, .ns-text-body, .ns-omni-box, .ns-chat-feed, .ns-lib-grid, .ns-popover, .ns-floating-terminal, .ns-model-menu, .ns-api-menu, .ns-graphs-popover, .ns-skill-palette-list, .ns-insp-skill-reader, .ns-insp-textarea, .ns-right-drawer, .ns-left-drawer")
           : null;
         if (scrollTarget && scrollTarget.scrollHeight > scrollTarget.clientHeight + 2) {
+          return;
+        }
+        const splatTarget = ev && ev.target && typeof ev.target.closest === "function"
+          ? ev.target.closest(".ns-splat-stage, .ns-spark-card-webgl, .ns-splat-canvas, #nsSparkWebGLContainer, #nsSplatViewerModal")
+          : null;
+        if (splatTarget) {
+          if (ev && typeof ev.preventDefault === "function") ev.preventDefault();
           return;
         }
         ev.preventDefault();
