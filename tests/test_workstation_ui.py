@@ -689,7 +689,7 @@ vm.runInNewContext(code, sandbox);
 
   await api.selectContextItem('space', 'file', '/models3d/statue.glb');
   assert.ok(document.getElementById('wsMediaModelViewer').src.includes('/api/space/file?raw=1'));
-  assert.strictEqual(document.getElementById('wsMediaMeshCanvas').classList.contains('hidden'), false);
+  assert.strictEqual(document.getElementById('wsMediaMeshCanvas').classList.contains('hidden'), true);
 
   // 3. Aspect ratio & crop math
   const dims = api.computeAspectDimensions(1600, 900, 'w', 800, 'original', 'original');

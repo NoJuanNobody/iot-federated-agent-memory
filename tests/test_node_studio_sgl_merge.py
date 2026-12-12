@@ -202,3 +202,193 @@ def test_atlas_splat_never_fakes_torii_gate_when_live_key_and_reads_space_vfs_ur
     assert res_up["mime_type"] == "image/jpeg"
     assert res_up["filename"] == "room_big.jpg"
     assert res_up["preview_data_url"].startswith("data:image/jpeg;base64,")
+
+
+def test_existing_3d_splat_and_mesh_from_space_assets_render_live_without_wireframe_or_torii() -> None:
+    import shutil
+
+    node_bin = shutil.which("node")
+    if not node_bin:
+        return
+
+    html = node_studio_ui.render_node_studio_html()
+    scripts = re.findall(r"<script[^>]*>([\s\S]*?)</script>", html)
+    script = max(scripts, key=len)
+
+    harness = f"""
+const elements = new Map();
+function makeEl(id, tag) {{
+  const el = {{
+    id: id || "",
+    tagName: (tag || "DIV").toUpperCase(),
+    textContent: "",
+    innerHTML: "",
+    value: "",
+    dataset: {{}},
+    style: {{}},
+    attributes: {{}},
+    children: [],
+    _classes: new Set(["hidden"]),
+    classList: {{
+      toggle(c, force) {{
+        if (force === undefined) {{
+          if (el._classes.has(c)) {{ el._classes.delete(c); return false; }}
+          el._classes.add(c); return true;
+        }}
+        if (force) el._classes.add(c); else el._classes.delete(c);
+        return !!force;
+      }},
+      add(c) {{ el._classes.add(c); }},
+      remove(c) {{ el._classes.delete(c); }},
+      contains(c) {{ return el._classes.has(c); }}
+    }},
+    setAttribute(k, v) {{ el.attributes[k] = String(v); }},
+    getAttribute(k) {{ return el.attributes[k]; }},
+    appendChild(child) {{ el.children.push(child); child.parentNode = el; return child; }},
+    removeChild(child) {{ el.children = el.children.filter((c) => c !== child); }},
+    addEventListener() {{}},
+    querySelectorAll() {{ return []; }},
+    getBoundingClientRect() {{ return {{ left: 0, top: 0, width: 1200, height: 800 }}; }}
+  }};
+  return el;
+}}
+
+[
+  "nsDotCanvas", "nsEmptyState", "nsCanvasWorld", "nsEdgesSvg", "nsNodesLayer",
+  "nsLibAssetGrid", "nsLibAssetCount", "nsPillCount", "nsLibraryViewGrid",
+  "nsChatFeed", "nsChatHeaderMeta", "nsInspectorBody", "nsInspNodeKindCount",
+  "nsSplatViewerModal", "nsSplatModalTitle", "nsSplatModalMeta",
+  "nsSplatModalCanvas", "nsSplatViewerBadge", "nsSparkWebGLContainer",
+  "nsSplatModeDepthBtn", "nsSplatModeConfBtn",
+  "nsMeshViewerModal", "nsMeshModalTitle", "nsMeshModalMeta",
+  "nsMeshModalViewport", "nsMeshModalBadge", "nsMeshModalWireCanvas",
+  "nsMeshModalAutoRotateBtn", "nsMeshModalAnimBtn"
+].forEach((id) => elements.set(id, makeEl(id)));
+
+global.window = {{
+  innerWidth: 1280,
+  innerHeight: 800,
+  location: {{ href: "http://localhost:8013/nodes", search: "" }},
+  addEventListener() {{}}
+}};
+global.document = {{
+  readyState: "complete",
+  getElementById(id) {{ return elements.get(id) || null; }},
+  querySelectorAll() {{ return []; }},
+  addEventListener() {{}},
+  createElement(tag) {{ return makeEl("", tag); }},
+  head: {{ appendChild() {{}} }},
+  body: {{ appendChild() {{}}, removeChild() {{}} }}
+}};
+global.fetch = (url) => {{
+  if (String(url).startsWith("/api/space/assets")) {{
+    return Promise.resolve({{
+      ok: true,
+      json: async () => ({{
+        ok: true,
+        assets: [
+          {{
+            id: "sp-room-splat",
+            name: "living_room_scan",
+            filename: "living_room_scan.spz",
+            path: "/worlds/room_01/living_room_scan.spz",
+            ext: ".spz",
+            tag: "3D Splat",
+            kind: "splat",
+            size_bytes: 4194304,
+            url: "/api/space/file?raw=1&scope=user&owner_id=tester&path=%2Fworlds%2Froom_01%2Fliving_room_scan.spz",
+            from_space: true
+          }},
+          {{
+            id: "sp-rover-mesh",
+            name: "telemetry_rover",
+            filename: "telemetry_rover.glb",
+            path: "/models3d/telemetry_rover.glb",
+            ext: ".glb",
+            tag: "3D Mesh",
+            kind: "mesh3d",
+            size_bytes: 1048576,
+            url: "/api/space/file?raw=1&scope=user&owner_id=tester&path=%2Fmodels3d%2Ftelemetry_rover.glb",
+            from_space: true
+          }}
+        ]
+      }})
+    }});
+  }}
+  return Promise.resolve({{ ok: true, json: async () => ({{ ok: true }}) }});
+}};
+
+{script}
+
+(async () => {{
+  const api = window.TinCanNodeStudio;
+  await api.loadSpaceAssets();
+
+  // 1. Click existing 3D Splat from 3D Assets (Space)
+  api.addSpaceAssetNode("sp-room-splat");
+  const splatNode = api.getState().nodes[api.getState().nodes.length - 1];
+  const splatNodesHtml = elements.get("nsNodesLayer").innerHTML;
+
+  api.openSplatViewer(splatNode.id);
+  const splatModalCanvasHidden = elements.get("nsSplatModalCanvas").classList.contains("hidden");
+  const sparkContainerVisible = !elements.get("nsSparkWebGLContainer").classList.contains("hidden");
+  const splatModalTitle = elements.get("nsSplatModalTitle").textContent;
+  const splatModalMeta = elements.get("nsSplatModalMeta").textContent;
+
+  // 2. Click existing 3D Mesh from 3D Assets (Space)
+  api.addSpaceAssetNode("sp-rover-mesh");
+  const meshNode = api.getState().nodes[api.getState().nodes.length - 1];
+  const allNodesHtml = elements.get("nsNodesLayer").innerHTML;
+
+  api.openMeshViewer(meshNode.id);
+  const meshModalWireHidden = elements.get("nsMeshModalWireCanvas").classList.contains("is-hidden");
+  const meshModalMv = elements.get("nsMeshModalViewport").children.find((c) => c.tagName === "MODEL-VIEWER");
+  const meshModalMvSrc = meshModalMv ? meshModalMv.getAttribute("src") : "";
+
+  console.log(JSON.stringify({{
+    splatMorph: splatNode.morphingStatus,
+    splatOmniKind: splatNode.omniKind,
+    splatIsRealSpz: splatNode.metadata.isRealSpz,
+    splatRawUrl: splatNode.metadata.spzRawUrl,
+    splatHasLiveSparkCard: splatNodesHtml.includes("ns-spark-card-webgl"),
+    splatHasFallbackCanvas: splatNodesHtml.includes("ns-splat-canvas"),
+    splatModalCanvasHidden,
+    sparkContainerVisible,
+    splatModalTitle,
+    splatModalMeta,
+    meshMorph: meshNode.morphingStatus,
+    meshGlbRawUrl: meshNode.content.glbRawUrl,
+    meshHasModelViewer: allNodesHtml.includes("<model-viewer"),
+    meshHasWireCanvas: allNodesHtml.includes("ns-mesh-wire-canvas"),
+    meshHasWireframeLabel: allNodesHtml.includes("WIREFRAME PREVIEW"),
+    meshModalWireHidden,
+    meshModalMvSrc
+  }}));
+}})();
+"""
+    proc = subprocess.run([node_bin, "-e", harness], text=True, capture_output=True, check=False)
+    assert proc.returncode == 0, f"Node runtime failed: {proc.stderr}"
+    res = json.loads(proc.stdout.strip())
+
+    # 3D Splat assertions: real Spark WebGL preview, no Torii gate, no wireframe/fallback canvas
+    assert res["splatMorph"] == "omni"
+    assert res["splatOmniKind"] == "splat"
+    assert res["splatIsRealSpz"] is True
+    assert "living_room_scan.spz" in res["splatRawUrl"]
+    assert res["splatHasLiveSparkCard"] is True
+    assert res["splatHasFallbackCanvas"] is False
+    assert res["splatModalCanvasHidden"] is True
+    assert res["sparkContainerVisible"] is True
+    assert "torii" not in res["splatModalTitle"].lower()
+    assert "torii" not in res["splatModalMeta"].lower()
+    assert "living_room_scan.spz" in res["splatModalMeta"]
+
+    # 3D Mesh assertions: real model-viewer preview, no wireframe canvas or label
+    assert res["meshMorph"] == "mesh3d"
+    assert "telemetry_rover.glb" in res["meshGlbRawUrl"]
+    assert res["meshHasModelViewer"] is True
+    assert res["meshHasWireCanvas"] is False
+    assert res["meshHasWireframeLabel"] is False
+    assert res["meshModalWireHidden"] is True
+    assert "telemetry_rover.glb" in res["meshModalMvSrc"]
+

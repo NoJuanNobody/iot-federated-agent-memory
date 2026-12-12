@@ -3053,6 +3053,32 @@ def _node_studio_css() -> str:
     z-index: 2;
   }
   .ns-spark-webgl.hidden { display: none; }
+  .ns-spark-card-webgl {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    background: #05070a;
+    z-index: 1;
+    cursor: grab;
+  }
+  .ns-spark-card-webgl:active { cursor: grabbing; }
+  .ns-splat-loading-msg,
+  .ns-mesh-loading-msg {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 12px;
+    text-align: center;
+    font-family: var(--ns-mono);
+    font-size: 10px;
+    color: #cbd5e1;
+    pointer-events: none;
+    z-index: 1;
+  }
+  .ns-mesh-loading-msg.is-hidden { display: none; }
   .ns-splat-modal-badge {
     position: absolute;
     top: 10px;
@@ -4953,9 +4979,36 @@ def _node_studio_js(initial_view: str) -> str:
     return parts.length ? parts.join(" ") : "none";
   }
 
+  function _getSpzSrcForNode(node) {
+    if (!node) return "";
+    const meta = node.metadata || {};
+    const c = node.content || {};
+    if (meta.spzRawUrl && typeof meta.spzRawUrl === "string") return meta.spzRawUrl;
+    if (c.spzRawUrl && typeof c.spzRawUrl === "string") return c.spzRawUrl;
+    if (c.spzUrl && typeof c.spzUrl === "string") return c.spzUrl;
+    if (c.spzB64 && typeof c.spzB64 === "string") {
+      if (node._spzBlobUrl && node._spzBlobSourceB64 === c.spzB64) {
+        return node._spzBlobUrl;
+      }
+      try {
+        if (typeof Blob !== "undefined" && typeof URL !== "undefined" && typeof URL.createObjectURL === "function") {
+          const bytes = _decodeBase64Bytes(c.spzB64);
+          if (bytes.byteLength > 0) {
+            const blob = new Blob([bytes], { type: "application/octet-stream" });
+            node._spzBlobUrl = URL.createObjectURL(blob);
+            node._spzBlobSourceB64 = c.spzB64;
+            return node._spzBlobUrl;
+          }
+        }
+      } catch (_e) {}
+    }
+    return "";
+  }
+
   function renderSplatStageHtml(node) {
     const nid = escapeHtml(node.id);
     const meta = node.metadata || {};
+    const c = node.content || {};
     const sMode = (node.splatState && node.splatState.mode) || "rgb";
     const showFrustums = !node.splatState || node.splatState.frustums !== false;
     const inViews = meta.inputViewCount ? Number(meta.inputViewCount) : 0;
@@ -4968,24 +5021,41 @@ def _node_studio_js(initial_view: str) -> str:
         '</div>'
       );
     }
+    const spzUrl = (jobStatus !== "RUNNING") ? _getSpzSrcForNode(node) : "";
+    const hasRealSpz = Boolean(spzUrl);
+    if (hasRealSpz) {
+      const mb = meta.spzSizeBytes ? (" (" + (meta.spzSizeBytes / (1024 * 1024)).toFixed(1) + " MB)") : "";
+      const vfsPath = meta.vfsPath || c.vfsPath || "";
+      return (
+        '<div class="ns-splat-stage ns-splat-stage--live" onmousedown="event.stopPropagation()">' +
+        '<div class="ns-spark-card-webgl" data-splat-node-id="' + nid + '" data-spz-url="' + escapeHtml(spzUrl) + '" data-spz-path="' + escapeHtml(vfsPath) + '">' +
+        '<div class="ns-splat-loading-msg">⟳ LOADING 3D SPLAT...</div>' +
+        "</div>" +
+        '<div class="ns-splat-hud-top">' +
+        '<span class="ns-splat-hud-tag">' + escapeHtml("● LIVE 3D SPLAT" + mb) + "</span>" +
+        '<span class="ns-splat-hud-tag">DRAG TO ORBIT</span>' +
+        "</div>" +
+        '<div class="ns-splat-toolbar">' +
+        '<div class="ns-splat-btn-group"></div>' +
+        '<button type="button" class="ns-splat-btn is-primary" onclick="event.stopPropagation();window.TinCanNodeStudio.openSplatViewer(\'' + nid + '\')">⤢ Spark WebGL 3D Splat</button>' +
+        "</div>" +
+        "</div>"
+      );
+    }
     let hudTag = "POSED RGBD PREVIEW · DRAG TO ORBIT";
     if (jobStatus === "RUNNING") {
       const elapsed = meta.startedAt ? Math.max(1, Math.round((Date.now() - meta.startedAt) / 1000)) : 0;
       const est = meta.estimatedSeconds || 35;
       hudTag = "⟳ WORLD LABS GPU RUNNING (" + elapsed + "s / ~" + est + "s)";
-    } else if (meta.isRealSpz) {
-      const mb = meta.spzSizeBytes ? (meta.spzSizeBytes / (1024 * 1024)).toFixed(1) + " MB" : ".SPZ";
-      hudTag = "● LIVE WORLD LABS .SPZ (" + mb + ") · OPEN SPARK WEBGL";
     } else if (inViews > 0) {
       hudTag = inViews + " INPUT PHOTO" + (inViews === 1 ? "" : "S") + " · PREVIEW (CLICK BUILD 3D SPLAT)";
     }
-    const viewBtnLabel = meta.isRealSpz ? "⤢ Spark WebGL 3D Splat" : "⤢ View 3D Splat";
     return (
       '<div class="ns-splat-stage" onmousedown="event.stopPropagation()">' +
       '<canvas id="nsSplatCanvas-' + nid + '" class="ns-splat-canvas" data-splat-node-id="' + nid + '" width="440" height="164"></canvas>' +
       '<div class="ns-splat-hud-top">' +
       '<span class="ns-splat-hud-tag">' + escapeHtml(hudTag) + "</span>" +
-      '<span class="ns-splat-hud-tag">' + escapeHtml(meta.isRealSpz ? "SPARK WEBGL READY" : "RUB CAM · 1280×720") + "</span>" +
+      '<span class="ns-splat-hud-tag">RUB CAM · 1280×720</span>' +
       "</div>" +
       '<div class="ns-splat-toolbar">' +
       '<div class="ns-splat-btn-group">' +
@@ -4993,7 +5063,7 @@ def _node_studio_js(initial_view: str) -> str:
       '<button type="button" class="ns-splat-btn' + (sMode === "depth" ? " is-active" : "") + '" onclick="event.stopPropagation();window.TinCanNodeStudio.setNodeSplatMode(\'' + nid + '\',\'depth\')">Depth .EXR</button>' +
       '<button type="button" class="ns-splat-btn' + (showFrustums ? " is-active" : "") + '" onclick="event.stopPropagation();window.TinCanNodeStudio.toggleNodeFrustums(\'' + nid + '\')">14 Frustums</button>' +
       "</div>" +
-      '<button type="button" class="ns-splat-btn is-primary" onclick="event.stopPropagation();window.TinCanNodeStudio.openSplatViewer(\'' + nid + '\')">' + viewBtnLabel + "</button>" +
+      '<button type="button" class="ns-splat-btn is-primary" onclick="event.stopPropagation();window.TinCanNodeStudio.openSplatViewer(\'' + nid + '\')">⤢ View 3D Splat</button>' +
       "</div>" +
       "</div>"
     );
@@ -5240,14 +5310,26 @@ def _node_studio_js(initial_view: str) -> str:
       try { URL.revokeObjectURL(node._audioBlobUrl); } catch (_e) {}
       node._audioBlobUrl = "";
     }
+    if (node._spzBlobUrl && typeof URL !== "undefined" && typeof URL.revokeObjectURL === "function") {
+      try { URL.revokeObjectURL(node._spzBlobUrl); } catch (_e) {}
+      node._spzBlobUrl = "";
+      node._spzBlobSourceB64 = "";
+    }
     _revokeNodeGlbBlobUrl(node);
   }
 
   function _getGlbSrcForNode(node) {
-    if (!node || !node.content) return "";
-    const c = node.content;
+    if (!node) return "";
+    const c = node.content || {};
+    const meta = node.metadata || {};
     if (c.glbRawUrl && typeof c.glbRawUrl === "string") {
       return c.glbRawUrl;
+    }
+    if (c.meshUrl && typeof c.meshUrl === "string") {
+      return c.meshUrl;
+    }
+    if (meta.glbRawUrl && typeof meta.glbRawUrl === "string") {
+      return meta.glbRawUrl;
     }
     if (c.glbB64 && typeof c.glbB64 === "string") {
       if (node._glbBlobUrl && node._glbBlobSourceB64 === c.glbB64) {
@@ -5377,6 +5459,10 @@ def _node_studio_js(initial_view: str) -> str:
          (animPlaying ? "❚❚ Pause Anim" : "▶ Play Anim") + "</button>")
       : "";
 
+    const stageInnerHtml = glbSrc
+      ? (modelViewerHtml + '<div class="ns-mesh-loading-msg">⟳ LOADING 3D MESH...</div>')
+      : '<canvas class="ns-mesh-wire-canvas" data-mesh-node-id="' + nid + '" width="300" height="164"></canvas>';
+
     return (
       '<div class="ns-omni-card">' +
       '<div class="ns-omni-top-row">' +
@@ -5384,8 +5470,7 @@ def _node_studio_js(initial_view: str) -> str:
       '<span class="' + statusCls + '">' + escapeHtml(statusText) + "</span>" +
       "</div>" +
       '<div class="ns-mesh-stage" data-mesh-node-id="' + nid + '" onmousedown="event.stopPropagation()">' +
-      modelViewerHtml +
-      '<canvas class="ns-mesh-wire-canvas" data-mesh-node-id="' + nid + '" width="300" height="164"></canvas>' +
+      stageInnerHtml +
       '<span class="ns-mesh-stage-hud">' + escapeHtml(stageHudText) + "</span>" +
       '<button type="button" class="ns-mesh-inspect-btn" onclick="event.stopPropagation();window.TinCanNodeStudio.openMeshViewer(\'' + nid + '\')">⤢ Inspect 3D</button>' +
       "</div>" +
@@ -7045,14 +7130,169 @@ def _node_studio_js(initial_view: str) -> str:
            state._showcaseNodes["showcase-4"];
   }
 
+  let _sparkModulesPromise = null;
+  function _loadSparkModules() {
+    if (_sparkModulesPromise) return _sparkModulesPromise;
+    _sparkModulesPromise = Promise.all([
+      import("https://esm.sh/three@0.174.0"),
+      import("https://esm.sh/three@0.174.0/examples/jsm/controls/OrbitControls.js"),
+      import("https://esm.sh/@sparkjsdev/spark@0.1.10?deps=three@0.174.0")
+    ]).then(([THREE, ctrlMod, sparkMod]) => ({
+      THREE: THREE,
+      OrbitControls: ctrlMod.OrbitControls,
+      SparkRenderer: sparkMod.SparkRenderer,
+      SplatMesh: sparkMod.SplatMesh,
+      sparkMod: sparkMod
+    })).catch((err) => {
+      _sparkModulesPromise = null;
+      throw err;
+    });
+    return _sparkModulesPromise;
+  }
+
+  function _inferSparkFileType(sparkMod, pathOrUrl) {
+    const ft = sparkMod && sparkMod.SplatFileType;
+    if (!ft) return undefined;
+    const s = String(pathOrUrl || "").toLowerCase();
+    if (/\.ply(\b|$|&|\?)/i.test(s) && ft.PLY !== undefined) return ft.PLY;
+    if (/\.ksplat(\b|$|&|\?)/i.test(s) && ft.KSPLAT !== undefined) return ft.KSPLAT;
+    if (/\.splat(\b|$|&|\?)/i.test(s) && ft.SPLAT !== undefined) return ft.SPLAT;
+    if (ft.SPZ !== undefined) return ft.SPZ;
+    return undefined;
+  }
+
+  const _sparkCardViewers = new Map();
+
+  function _disposeInlineSparkEntry(nid) {
+    const entry = _sparkCardViewers.get(nid);
+    if (!entry) return;
+    entry.disposed = true;
+    try {
+      if (entry.rafId && typeof window !== "undefined" && typeof window.cancelAnimationFrame === "function") {
+        window.cancelAnimationFrame(entry.rafId);
+      }
+      if (entry.resizeObs && typeof entry.resizeObs.disconnect === "function") {
+        entry.resizeObs.disconnect();
+      }
+      if (entry.renderer && typeof entry.renderer.dispose === "function") {
+        entry.renderer.dispose();
+      }
+    } catch (_e) {}
+    _sparkCardViewers.delete(nid);
+  }
+
+  function disposeStaleInlineSparkViewers() {
+    Array.from(_sparkCardViewers.keys()).forEach((nid) => {
+      const entry = _sparkCardViewers.get(nid);
+      if (!entry || !entry.host || entry.host.isConnected === false) {
+        _disposeInlineSparkEntry(nid);
+      }
+    });
+  }
+
+  async function mountInlineSparkCard(hostEl, node, spzUrl, pathHint) {
+    if (!hostEl || !node || !spzUrl || typeof window === "undefined") return;
+    const nid = node.id;
+    _disposeInlineSparkEntry(nid);
+    const entry = { host: hostEl, spzUrl: spzUrl, disposed: false, rafId: null, renderer: null, resizeObs: null };
+    _sparkCardViewers.set(nid, entry);
+    hostEl.addEventListener("dblclick", (ev) => {
+      ev.stopPropagation();
+      openSplatViewer(nid);
+    });
+    try {
+      const mods = await _loadSparkModules();
+      if (entry.disposed || hostEl.isConnected === false) return;
+      const THREE = mods.THREE;
+      const OrbitControls = mods.OrbitControls;
+      const SparkRenderer = mods.SparkRenderer;
+      const SplatMesh = mods.SplatMesh;
+      const w = hostEl.clientWidth || 320;
+      const h = hostEl.clientHeight || 164;
+      const renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(w, h);
+      hostEl.innerHTML = "";
+      hostEl.appendChild(renderer.domElement);
+
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x05070a);
+      const camera = new THREE.PerspectiveCamera(60, w / h, 0.05, 500);
+      camera.position.set(0, 0.8, 2.2);
+
+      const spark = new SparkRenderer({ renderer: renderer });
+      scene.add(spark);
+
+      const meshOpts = { url: spzUrl };
+      const ft = _inferSparkFileType(mods.sparkMod, pathHint || spzUrl);
+      if (ft !== undefined) meshOpts.fileType = ft;
+      const splatMesh = new SplatMesh(meshOpts);
+      scene.add(splatMesh);
+
+      const controls = new OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.target.set(0, 0.25, -1.0);
+      controls.update();
+
+      entry.renderer = renderer;
+      if (typeof ResizeObserver === "function") {
+        const ro = new ResizeObserver(() => {
+          if (entry.disposed) return;
+          const nw = hostEl.clientWidth || 320;
+          const nh = hostEl.clientHeight || 164;
+          camera.aspect = nw / nh;
+          camera.updateProjectionMatrix();
+          renderer.setSize(nw, nh);
+        });
+        try { ro.observe(hostEl); } catch (_e) {}
+        entry.resizeObs = ro;
+      }
+
+      if (splatMesh && splatMesh.initialized && typeof splatMesh.initialized.then === "function") {
+        splatMesh.initialized.catch((err) => {
+          if (entry.disposed) return;
+          hostEl.innerHTML = '<div class="ns-splat-loading-msg">✕ Unable to decode 3D splat (' + escapeHtml(String((err && err.message) || "load error")) + ")</div>";
+        });
+      }
+
+      function tick() {
+        if (entry.disposed || _sparkCardViewers.get(nid) !== entry) return;
+        controls.update();
+        renderer.render(scene, camera);
+        entry.rafId = window.requestAnimationFrame(tick);
+      }
+      tick();
+    } catch (err) {
+      if (entry.disposed) return;
+      hostEl.innerHTML = '<div class="ns-splat-loading-msg">✕ WebGL 3D Splat viewer unavailable (' + escapeHtml(String((err && err.message) || "offline")) + ")</div>";
+    }
+  }
+
   function mountAllSplatCanvases() {
     if (!document || typeof document.querySelectorAll !== "function") return;
+    disposeStaleInlineSparkViewers();
+
+    const liveHosts = document.querySelectorAll(".ns-spark-card-webgl");
+    if (liveHosts && liveHosts.forEach) {
+      liveHosts.forEach((hostEl) => {
+        if (hostEl._sparkCardMounted) return;
+        hostEl._sparkCardMounted = true;
+        const nid = hostEl.dataset && hostEl.dataset.splatNodeId;
+        const node = _resolveSplatNode(nid);
+        const spzUrl = (hostEl.dataset && hostEl.dataset.spzUrl) || _getSpzSrcForNode(node);
+        const pathHint = (hostEl.dataset && hostEl.dataset.spzPath) || (node && node.metadata && node.metadata.vfsPath) || "";
+        if (node && spzUrl) {
+          mountInlineSparkCard(hostEl, node, spzUrl, pathHint);
+        }
+      });
+    }
+
     const canvases = document.querySelectorAll(".ns-splat-canvas");
     if (!canvases || !canvases.forEach) return;
     canvases.forEach((canvasEl) => {
       const nid = canvasEl.dataset && canvasEl.dataset.splatNodeId;
       const node = _resolveSplatNode(nid);
-      if (!node) return;
+      if (!node || _getSpzSrcForNode(node)) return;
       if (!node.splatState) {
         node.splatState = { mode: "rgb", frustums: true, yaw: 0.42, pitch: 0.24, zoom: 1.0 };
       }
@@ -7153,24 +7393,25 @@ def _node_studio_js(initial_view: str) -> str:
     _sparkViewerCtx = null;
   }
 
-  async function mountSparkWebGLViewer(spzUrl) {
+  async function mountSparkWebGLViewer(spzUrl, pathHint) {
     const host = $("nsSparkWebGLContainer");
     const badge = $("nsSplatViewerBadge");
     const fallbackCanvas = $("nsSplatModalCanvas");
     if (!host || !spzUrl) return false;
     disposeSparkWebGLViewer();
+    if (fallbackCanvas) fallbackCanvas.classList.add("hidden");
     host.classList.remove("hidden");
+    host.innerHTML = '<div class="ns-splat-loading-msg">⟳ LOADING REAL 3D SPLAT IN SPARK WEBGL...</div>';
     if (badge) {
       badge.textContent = "⟳ LOADING REAL .SPZ IN SPARK WEBGL...";
       badge.classList.add("is-live");
     }
     try {
-      const THREE = await import("https://esm.sh/three@0.174.0");
-      const ctrlMod = await import("https://esm.sh/three@0.174.0/examples/jsm/controls/OrbitControls.js");
-      const sparkMod = await import("https://esm.sh/@sparkjsdev/spark@0.1.10?deps=three@0.174.0");
-      const OrbitControls = ctrlMod.OrbitControls;
-      const SparkRenderer = sparkMod.SparkRenderer;
-      const SplatMesh = sparkMod.SplatMesh;
+      const mods = await _loadSparkModules();
+      const THREE = mods.THREE;
+      const OrbitControls = mods.OrbitControls;
+      const SparkRenderer = mods.SparkRenderer;
+      const SplatMesh = mods.SplatMesh;
 
       const w = host.clientWidth || 940;
       const h = host.clientHeight || 520;
@@ -7188,7 +7429,10 @@ def _node_studio_js(initial_view: str) -> str:
       const spark = new SparkRenderer({ renderer: renderer });
       scene.add(spark);
 
-      const splatMesh = new SplatMesh({ url: spzUrl });
+      const meshOpts = { url: spzUrl };
+      const ft = _inferSparkFileType(mods.sparkMod, pathHint || spzUrl);
+      if (ft !== undefined) meshOpts.fileType = ft;
+      const splatMesh = new SplatMesh(meshOpts);
       scene.add(splatMesh);
 
       const controls = new OrbitControls(camera, renderer.domElement);
@@ -7198,12 +7442,21 @@ def _node_studio_js(initial_view: str) -> str:
 
       if (fallbackCanvas) fallbackCanvas.classList.add("hidden");
       if (badge) {
-        badge.textContent = "● REAL WORLD LABS .SPZ · SPARK WEBGL (60fps)";
+        badge.textContent = "● LIVE 3D SPLAT · SPARK WEBGL (60fps)";
         badge.classList.add("is-live");
       }
 
       const ctx = { renderer, scene, camera, controls, splatMesh, rafId: null };
       _sparkViewerCtx = ctx;
+      if (splatMesh && splatMesh.initialized && typeof splatMesh.initialized.then === "function") {
+        splatMesh.initialized.catch((err) => {
+          if (_sparkViewerCtx !== ctx) return;
+          if (badge) {
+            badge.textContent = "✕ FAILED TO DECODE 3D SPLAT (" + String((err && err.message) || "load error") + ")";
+            badge.classList.remove("is-live");
+          }
+        });
+      }
       function tick() {
         if (_sparkViewerCtx !== ctx) return;
         controls.update();
@@ -7214,9 +7467,13 @@ def _node_studio_js(initial_view: str) -> str:
       return true;
     } catch (err) {
       disposeSparkWebGLViewer();
-      if (fallbackCanvas) fallbackCanvas.classList.remove("hidden");
+      if (fallbackCanvas) fallbackCanvas.classList.add("hidden");
+      if (host) {
+        host.classList.remove("hidden");
+        host.innerHTML = '<div class="ns-splat-loading-msg">✕ Unable to load Spark WebGL 3D Splat viewer (' + escapeHtml(String((err && err.message) || "WebGL unavailable")) + ")</div>";
+      }
       if (badge) {
-        badge.textContent = "◐ WEBGL FALLBACK PREVIEW (" + String((err && err.message) || "WebGL unavailable") + ")";
+        badge.textContent = "✕ SPARK WEBGL UNAVAILABLE (" + String((err && err.message) || "WebGL unavailable") + ")";
         badge.classList.remove("is-live");
       }
       return false;
@@ -7228,6 +7485,7 @@ def _node_studio_js(initial_view: str) -> str:
     if (!node) return;
     modalSplatState.activeNodeId = node.id;
     const meta = node.metadata || {};
+    const c = node.content || {};
     if (node.splatState) {
       modalSplatState.mode = node.splatState.mode || "rgb";
       modalSplatState.frustums = node.splatState.frustums !== false;
@@ -7239,18 +7497,28 @@ def _node_studio_js(initial_view: str) -> str:
     const metaEl = $("nsSplatModalMeta");
     const badge = $("nsSplatViewerBadge");
     const fallbackCanvas = $("nsSplatModalCanvas");
+    const depthBtn = $("nsSplatModeDepthBtn");
+    const confBtn = $("nsSplatModeConfBtn");
+    const spzUrl = _getSpzSrcForNode(node);
+    const vfsPath = meta.vfsPath || c.vfsPath || (node.label ? (node.label + ".spz") : "world_splat.spz");
     if (titleEl) {
       titleEl.textContent = "3D GAUSSIAN SPLAT VIEWER (.SPZ) · " + (meta.prompt || node.label || node.id);
     }
     if (metaEl) {
       const szText = meta.spzSizeBytes ? (" · " + (meta.spzSizeBytes / (1024 * 1024)).toFixed(2) + " MB") : "";
-      metaEl.textContent = (meta.vfsPath || "/worlds/torii_3e78434c/refinedSplats_2000000.spz") +
-        szText + " · Drag to Orbit / Scroll to Zoom / Shift+Drag Pan";
+      metaEl.textContent = vfsPath + szText + " · Drag to Orbit / Scroll to Zoom / Shift+Drag Pan";
     }
     if (modal) modal.classList.remove("hidden");
     disposeSparkWebGLViewer();
-    if (meta.isRealSpz && meta.spzRawUrl && typeof window !== "undefined") {
-      mountSparkWebGLViewer(meta.spzRawUrl);
+    if (depthBtn) depthBtn.classList.toggle("hidden", Boolean(spzUrl));
+    if (confBtn) confBtn.classList.toggle("hidden", Boolean(spzUrl));
+    if (spzUrl && typeof window !== "undefined") {
+      if (fallbackCanvas) fallbackCanvas.classList.add("hidden");
+      if (modalSplatState.rafId && typeof window.cancelAnimationFrame === "function") {
+        window.cancelAnimationFrame(modalSplatState.rafId);
+        modalSplatState.rafId = null;
+      }
+      mountSparkWebGLViewer(spzUrl, vfsPath);
     } else {
       if (fallbackCanvas) fallbackCanvas.classList.remove("hidden");
       if (badge) {
@@ -7531,6 +7799,8 @@ def _node_studio_js(initial_view: str) -> str:
             if (stage && typeof stage.querySelector === "function") {
               const wire = stage.querySelector(".ns-mesh-wire-canvas");
               if (wire) wire.classList.add("is-hidden");
+              const loadMsg = stage.querySelector(".ns-mesh-loading-msg");
+              if (loadMsg) loadMsg.classList.add("is-hidden");
             }
           });
         });
@@ -7627,20 +7897,17 @@ def _node_studio_js(initial_view: str) -> str:
       try { modalMeshState.viewerEl.parentNode.removeChild(modalMeshState.viewerEl); } catch (_e) {}
       modalMeshState.viewerEl = null;
     }
-    if (wireCanvas) wireCanvas.classList.remove("is-hidden");
-    if (badge) {
-      badge.classList.remove("is-live");
-      badge.textContent = glbSrc ? "⟳ LOADING INTERACTIVE .GLB..." : "◐ ISOMETRIC WIREFRAME PREVIEW";
-    }
-
-    bindModalMeshWireCanvasEvents();
     if (modalMeshState.rafId && typeof window.cancelAnimationFrame === "function") {
       window.cancelAnimationFrame(modalMeshState.rafId);
       modalMeshState.rafId = null;
     }
-    renderModalMeshWireFrame();
 
     if (glbSrc && viewport) {
+      if (wireCanvas) wireCanvas.classList.add("is-hidden");
+      if (badge) {
+        badge.classList.remove("is-live");
+        badge.textContent = "⟳ LOADING INTERACTIVE .GLB...";
+      }
       const mv = document.createElement("model-viewer");
       mv.className = "ns-mesh-modal-model-viewer";
       mv.setAttribute("src", glbSrc);
@@ -7669,9 +7936,17 @@ def _node_studio_js(initial_view: str) -> str:
       ensureModelViewer().catch(() => {
         if (badge) {
           badge.classList.remove("is-live");
-          badge.textContent = "◐ ISOMETRIC WIREFRAME PREVIEW (OFFLINE)";
+          badge.textContent = "✕ 3D MESH VIEWER UNAVAILABLE (OFFLINE)";
         }
       });
+    } else {
+      if (wireCanvas) wireCanvas.classList.remove("is-hidden");
+      if (badge) {
+        badge.classList.remove("is-live");
+        badge.textContent = "◐ ISOMETRIC WIREFRAME PREVIEW";
+      }
+      bindModalMeshWireCanvasEvents();
+      renderModalMeshWireFrame();
     }
   }
 
@@ -8422,9 +8697,9 @@ def _node_studio_js(initial_view: str) -> str:
       } else if (mod === "audio") {
         preview = '<span>♪ AUDIO · ' + escapeHtml(String(c.kind || meta.audioKind || "WAV").toUpperCase()) + "</span>";
       } else if (mod === "3d") {
-        preview = '<span>◆ 3D .GLB' + (c.rigged ? " · RIGGED" : "") + "</span>";
+        preview = '<button type="button" class="ns-card-action-btn" style="cursor:pointer;" onclick="event.stopPropagation();window.TinCanNodeStudio.openMeshViewer(\'' + nid + '\')">◆ 3D .GLB' + (c.rigged ? " · RIGGED" : "") + ' · ⤢ Preview</button>';
       } else if (mod === "atlas") {
-        preview = '<span>❖ 3D SPLAT (.SPZ)</span>';
+        preview = '<button type="button" class="ns-card-action-btn" style="cursor:pointer;" onclick="event.stopPropagation();window.TinCanNodeStudio.openSplatViewer(\'' + nid + '\')">❖ 3D SPLAT (.SPZ) · ⤢ Preview</button>';
       } else {
         preview = '<span>' + escapeHtml(_modalityDisplayLabel(mod)) + "</span>";
       }
@@ -9246,16 +9521,22 @@ def _node_studio_js(initial_view: str) -> str:
     });
     (state.nodes || []).forEach((n) => {
       if (!n || !n.content) return;
-      const url = n.content.imageUrl || n.content.videoUrl || n.content.audioUrl || n.content.meshUrl || n.content.spzUrl;
+      const spzUrl = _getSpzSrcForNode(n);
+      const glbUrl = _getGlbSrcForNode(n);
+      const url = spzUrl || glbUrl || n.content.imageUrl || n.content.videoUrl || n.content.audioUrl;
       if (!url) return;
       const aid = "sess-" + n.id;
       if (seen[aid]) return;
       seen[aid] = true;
+      const kind = spzUrl ? "splat" : (glbUrl ? "mesh3d" : (n.morphingStatus || "image"));
+      const tag = spzUrl ? "3D Splat" : (glbUrl ? "3D Mesh" : (n.morphingStatus || n.type || "ASSET").toUpperCase());
       combined.push({
         id: aid,
         name: n.label || n.id,
-        tag: (n.morphingStatus || n.type || "ASSET").toUpperCase(),
-        kind: n.morphingStatus || "image",
+        tag: tag,
+        kind: kind,
+        path: (n.metadata && n.metadata.vfsPath) || (n.content && n.content.vfsPath) || "",
+        size_bytes: (n.metadata && n.metadata.spzSizeBytes) || 0,
         url: url,
         from_space: true
       });
@@ -9292,32 +9573,104 @@ def _node_studio_js(initial_view: str) -> str:
     const asset = pool.find((a) => a.id === assetId);
     if (!asset) return;
     pushUndoSnapshot();
-    const isImg = asset.kind === "image";
-    const isVid = asset.kind === "video";
-    const isAud = asset.kind === "audio";
-    const isMesh = asset.kind === "mesh3d" || asset.kind === "splat";
-    const pos = _computeSmartNodePosition([], 280, isImg ? 256 : 190);
+    const extLow = String(asset.ext || asset.path || asset.url || "").toLowerCase();
+    const isSplat = asset.kind === "splat" || /\.(spz|ply)(\b|$|&|\?)/i.test(extLow);
+    const isMesh = !isSplat && (asset.kind === "mesh3d" || /\.(glb|gltf|obj)(\b|$|&|\?)/i.test(extLow));
+    const isImg = !isSplat && !isMesh && asset.kind === "image";
+    const isVid = !isSplat && !isMesh && asset.kind === "video";
+    const isAud = !isSplat && !isMesh && asset.kind === "audio";
+    const nodeW = isSplat ? 360 : (isMesh ? 320 : 280);
+    const nodeH = isSplat ? 340 : (isMesh ? 326 : (isImg ? 256 : 190));
+    const pos = _computeSmartNodePosition([], nodeW, nodeH);
     const newId = "sp-asset-" + Date.now().toString(36);
-    const content = isImg ? { imageUrl: asset.url } :
-      (isVid ? { videoUrl: asset.url } :
-      (isAud ? { audioUrl: asset.url } :
-      (isMesh ? { meshUrl: asset.url, text: asset.name + " (" + asset.tag + ") from TinCan Space" } : { text: asset.name })));
-    state.nodes.push({
-      id: newId,
-      type: asset.kind || "asset",
-      label: asset.name,
-      x: pos.x,
-      y: pos.y,
-      morphingStatus: isImg ? "image" : (isVid ? "video" : (isAud ? "audio" : (isMesh ? "mesh3d" : "text"))),
-      width: 280,
-      height: isImg ? 256 : 190,
-      aspectLocked: false,
-      content: content,
-      metadata: { prompt: asset.name, model: "TinCan Space (" + asset.tag + ")", vfsPath: asset.path || "" },
-      filters: {}
-    });
+
+    if (isSplat) {
+      state.nodes.push({
+        id: newId,
+        type: "GENERATED",
+        label: asset.name,
+        x: pos.x,
+        y: pos.y,
+        morphingStatus: "omni",
+        omniKind: "splat",
+        modality: "atlas",
+        width: nodeW,
+        height: nodeH,
+        aspectLocked: false,
+        content: {
+          spzUrl: asset.url,
+          spzRawUrl: asset.url,
+          vfsPath: asset.path || "",
+          text: asset.name + " (" + asset.tag + ") from TinCan Space"
+        },
+        metadata: {
+          prompt: asset.name,
+          model: "worldlabs/atlas-v2",
+          vfsPath: asset.path || "",
+          spzRawUrl: asset.url,
+          spzSizeBytes: asset.size_bytes || 0,
+          isRealSpz: true,
+          simulated: false,
+          jobStatus: "DONE"
+        },
+        splatState: { mode: "rgb", frustums: false, yaw: 0.42, pitch: 0.24, zoom: 1.0 },
+        filters: {}
+      });
+    } else if (isMesh) {
+      state.nodes.push({
+        id: newId,
+        type: "GENERATED",
+        label: asset.name,
+        x: pos.x,
+        y: pos.y,
+        morphingStatus: "mesh3d",
+        omniKind: "3d",
+        modality: "3d",
+        width: nodeW,
+        height: nodeH,
+        aspectLocked: false,
+        content: {
+          glbRawUrl: asset.url,
+          meshUrl: asset.url,
+          glbPath: asset.path || "",
+          vfsPath: asset.path || "",
+          text: asset.name + " (" + asset.tag + ") from TinCan Space"
+        },
+        metadata: {
+          prompt: asset.name,
+          model: "TinCan Space (" + asset.tag + ")",
+          vfsPath: asset.path || "",
+          glbRawUrl: asset.url,
+          isExistingAsset: true,
+          jobStatus: "DONE"
+        },
+        filters: {}
+      });
+    } else {
+      const content = isImg ? { imageUrl: asset.url } :
+        (isVid ? { videoUrl: asset.url } :
+        (isAud ? { audioUrl: asset.url } : { text: asset.name }));
+      state.nodes.push({
+        id: newId,
+        type: asset.kind || "asset",
+        label: asset.name,
+        x: pos.x,
+        y: pos.y,
+        morphingStatus: isImg ? "image" : (isVid ? "video" : (isAud ? "audio" : "text")),
+        width: nodeW,
+        height: nodeH,
+        aspectLocked: false,
+        content: content,
+        metadata: { prompt: asset.name, model: "TinCan Space (" + asset.tag + ")", vfsPath: asset.path || "" },
+        filters: {}
+      });
+    }
     state.selectedIds = [newId];
-    renderNodes();
+    if (state.view !== "nodes") {
+      focusNodeOnCanvas(newId);
+    } else {
+      renderNodes();
+    }
   }
 
   async function loadSkillsPalette() {
@@ -12628,8 +12981,8 @@ def _render_studio_stage_markup(active_view: str) -> str:
     <div class="ns-splat-modal">
       <div class="ns-splat-modal-head">
         <div>
-          <div id="nsSplatModalTitle" class="ns-splat-modal-title">3D GAUSSIAN SPLAT VIEWER (.SPZ) · Lake Ashi Torii Shrine 360°</div>
-          <div id="nsSplatModalMeta" class="ns-splat-modal-sub">/worlds/torii_3e78434c/refinedSplats_2000000.spz · 2,000,000 Splats · RUB Cam fx=893.4 fy=893.9 · Drag to Orbit / Scroll to Zoom / WASD Flythrough</div>
+          <div id="nsSplatModalTitle" class="ns-splat-modal-title">3D GAUSSIAN SPLAT VIEWER (.SPZ)</div>
+          <div id="nsSplatModalMeta" class="ns-splat-modal-sub">Select a 3D Splat (.spz) asset · Drag to Orbit / Scroll to Zoom / Shift+Drag Pan</div>
         </div>
         <div class="ns-splat-modal-actions">
           <button id="nsSplatModeRgbBtn" type="button" class="ns-splat-btn" onclick="window.TinCanNodeStudio.setModalSplatMode('rgb')">3D Splats (.SPZ)</button>
@@ -12670,8 +13023,8 @@ def _render_studio_stage_markup(active_view: str) -> str:
         </div>
       </div>
       <div id="nsMeshModalViewport" class="ns-mesh-modal-viewport">
-        <div id="nsMeshModalBadge" class="ns-splat-modal-badge">◐ ISOMETRIC WIREFRAME PREVIEW</div>
-        <canvas id="nsMeshModalWireCanvas" class="ns-mesh-wire-canvas" width="940" height="460"></canvas>
+        <div id="nsMeshModalBadge" class="ns-splat-modal-badge">⟳ LOADING 3D MESH...</div>
+        <canvas id="nsMeshModalWireCanvas" class="ns-mesh-wire-canvas is-hidden" width="940" height="460"></canvas>
       </div>
       <div class="ns-splat-modal-foot">
         <span>Hyper3D Rodin v2.5 · PBR .GLB Interactive Inspector (@google/model-viewer + Wireframe Fallback)</span>

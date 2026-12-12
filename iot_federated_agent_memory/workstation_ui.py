@@ -2835,17 +2835,12 @@ __ARENA_MENTIONS_JS__
             if (audio) audio.src = rawUrl;
             drawWaveformCanvas(probe && probe.waveform_peaks);
           } else if (modality === 'model3d' || modality === 'vector') {
-            if (/\.glb$/i.test(path) && mv) {
+            if (/\.(glb|gltf)$/i.test(path) && mv) {
               mv.setAttribute('src', rawUrl);
               mv.src = rawUrl;
               mv.classList.remove('hidden');
-              if (window.customElements && window.customElements.get('model-viewer')) {
-                if (meshCanvas) meshCanvas.classList.add('hidden');
-              } else {
-                if (meshCanvas) {
-                  meshCanvas.classList.remove('hidden');
-                  drawWireframeMeshCanvas(probe, path);
-                }
+              if (meshCanvas) meshCanvas.classList.add('hidden');
+              if (!(window.customElements && window.customElements.get('model-viewer'))) {
                 ensureModelViewer().then(() => {
                   if (mv && state.selectedPath === path) {
                     mv.classList.remove('hidden');
