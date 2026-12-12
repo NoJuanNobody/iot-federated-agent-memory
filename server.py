@@ -1080,6 +1080,59 @@ def _atlas_health(ai_router: Any = None) -> Dict[str, Any]:
     }
 
 
+def _normalize_atlas_image_bytes(
+    file_bytes: bytes,
+    filename: str,
+    mime_type: str,
+    *,
+    max_dim: int = 1600,
+) -> Tuple[bytes, str, str, Optional[str]]:
+    """Decode iPhone HEIC/HEIF or oversized photos into EXIF-oriented RGB JPEG + 280px preview data URL."""
+    lower_name = (filename or "").lower()
+    lower_mime = (mime_type or "").lower()
+    is_heic = (
+        lower_name.endswith((".heic", ".heif"))
+        or "heic" in lower_mime
+        or "heif" in lower_mime
+        or (len(file_bytes) >= 12 and file_bytes[4:8] == b"ftyp" and any(b in file_bytes[8:16] for b in (b"heic", b"heix", b"hevc", b"mif1", b"msf1")))
+    )
+    preview_url: Optional[str] = None
+    try:
+        from PIL import Image, ImageOps
+        try:
+            import pillow_heif
+            pillow_heif.register_heif_opener()
+        except Exception:
+            pass
+        img = Image.open(io.BytesIO(file_bytes))
+        img = ImageOps.exif_transpose(img)
+        if img.mode not in ("RGB", "L"):
+            img = img.convert("RGB")
+        elif img.mode == "L":
+            img = img.convert("RGB")
+
+        # Generate lightweight 280px preview thumbnail for the browser UI
+        thumb = img.copy()
+        thumb.thumbnail((280, 280))
+        t_buf = io.BytesIO()
+        thumb.save(t_buf, format="JPEG", quality=76)
+        preview_url = "data:image/jpeg;base64," + base64.b64encode(t_buf.getvalue()).decode("ascii")
+
+        needs_convert = is_heic or lower_mime not in ("image/jpeg", "image/jpg", "image/png") or max(img.size) > max_dim
+        if needs_convert:
+            if max(img.size) > max_dim:
+                img.thumbnail((max_dim, max_dim))
+            out_buf = io.BytesIO()
+            img.save(out_buf, format="JPEG", quality=88, optimize=True)
+            stem = os.path.splitext(filename or "view")[0] or "view"
+            return out_buf.getvalue(), f"{stem}.jpg", "image/jpeg", preview_url
+        return file_bytes, filename, mime_type, preview_url
+    except Exception:
+        if is_heic:
+            raise ValueError(f"Could not decode HEIC/HEIF photo '{filename}'. Convert to JPEG/PNG or ensure pillow-heif is installed.")
+        return file_bytes, filename, mime_type, preview_url
+
+
 def _atlas_upload_asset(data: Dict[str, Any], ai_router: Any = None) -> Tuple[int, Dict[str, Any]]:
     if not isinstance(data, dict):
         return 400, {"ok": False, "error": "Payload must be a JSON object"}
@@ -1118,6 +1171,15 @@ def _atlas_upload_asset(data: Dict[str, Any], ai_router: Any = None) -> Tuple[in
     if not mime_type:
         mime_type = guess_mime_type(filename or "input.jpg") or "image/jpeg"
 
+    preview_url: Optional[str] = None
+    if mime_type.startswith("image/") or (filename or "").lower().endswith((".heic", ".heif", ".jpg", ".jpeg", ".png", ".webp")):
+        try:
+            file_bytes, filename, mime_type, preview_url = _normalize_atlas_image_bytes(
+                file_bytes, filename, mime_type
+            )
+        except ValueError as err:
+            return 422, {"ok": False, "error": str(err)}
+
     if rtr is not None and hasattr(rtr, "upload_atlas_asset"):
         res = dict(rtr.upload_atlas_asset(file_bytes, mime_type=mime_type, filename=filename))
     else:
@@ -1135,6 +1197,8 @@ def _atlas_upload_asset(data: Dict[str, Any], ai_router: Any = None) -> Tuple[in
     res.setdefault("filename", filename)
     res.setdefault("mime_type", mime_type)
     res.setdefault("size_bytes", len(file_bytes))
+    if preview_url:
+        res["preview_data_url"] = preview_url
     if vfs_path:
         res["vfs_path"] = vfs_path
     return (200 if res.get("ok") else 400), res
@@ -1949,11 +2013,21 @@ def _omni_route(
                 ref_type = str(ref.get("type") or "image").lower()
                 if ref_type not in ("image", ""):
                     continue
+                pre_asset_id = str(ref.get("asset_id") or ref.get("assetId") or "").strip()
                 b64_val = str(ref.get("base64") or ref.get("data_b64") or "").strip()
                 url_val = str(ref.get("url") or "").strip()
                 vfs_ref = str(ref.get("vfs_path") or ref.get("vfsPath") or "").strip()
                 mime_val = str(ref.get("mimeType") or ref.get("mime_type") or "image/jpeg").strip()
                 fname_val = str(ref.get("name") or ref.get("filename") or f"view_{idx}.jpg").strip()
+                if pre_asset_id:
+                    uploaded_assets.append({
+                        "filename": fname_val,
+                        "asset_id": pre_asset_id,
+                        "mime_type": mime_val,
+                        "simulated": False,
+                    })
+                    atlas_frames.append({"imageAsset": {"assetId": pre_asset_id}})
+                    continue
                 if not b64_val and url_val.startswith("data:") and ";base64," in url_val:
                     b64_val = url_val.split(";base64,", 1)[1]
 

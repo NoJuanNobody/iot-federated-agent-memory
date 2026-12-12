@@ -100,7 +100,7 @@ RUN npm install -g --no-audit --no-fund \
 
 WORKDIR /app
 
-RUN pip install --no-cache-dir pynacl cryptography "webauthn==3.0.1" "pillow>=10.4.0" playwright \
+RUN pip install --no-cache-dir pynacl cryptography "webauthn==3.0.1" "pillow>=10.4.0" "pillow-heif>=0.18.0" playwright \
  && python3 -m playwright install --with-deps chromium \
  && rm -rf /var/lib/apt/lists/*
 

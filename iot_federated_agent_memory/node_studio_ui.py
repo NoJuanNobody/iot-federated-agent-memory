@@ -6037,11 +6037,12 @@ def _node_studio_js(initial_view: str) -> str:
         }
       }
     }
-    // Attach multi-view photos for Atlas Splat reconstruction
+    // Attach multi-view photos for Atlas Splat reconstruction (avoid storing huge raw HEIC base64 on the graph node)
     if (parsed.modality === "atlas" && imageRefs.length > 0) {
-      spawned.content.imageUrl = imageRefs[0].url || (imageRefs[0].base64 ? ("data:" + (imageRefs[0].mimeType || "image/jpeg") + ";base64," + imageRefs[0].base64) : "");
-      spawned.content.referenceImages = imageRefs.map((r) => r.url || (r.base64 ? ("data:" + (r.mimeType || "image/jpeg") + ";base64," + r.base64) : "")).filter(Boolean);
       spawned.metadata.inputViewCount = imageRefs.length;
+      spawned.metadata.jobStatus = "RUNNING";
+      spawned.metadata.startedAt = Date.now();
+      spawned.metadata.vfsPath = "Uploading " + imageRefs.length + " photo(s) to World Labs Atlas...";
     }
 
     state.nodes.push(spawned);
@@ -6059,6 +6060,89 @@ def _node_studio_js(initial_view: str) -> str:
 
     if (typeof fetch === "function") {
       try {
+        // For Atlas 3D Splat: upload each photo individually to /api/atlas/assets/upload
+        // so 14 large iPhone HEIC/JPEG photos never hit 413 Payload Too Large and get HEIC->JPEG converted!
+        let refsToSend = multiRefs;
+        if (parsed.modality === "atlas" && imageRefs.length > 0) {
+          const preUploaded = [];
+          const previewThumbs = [];
+          const uploadErrors = [];
+          for (let i = 0; i < imageRefs.length; i++) {
+            const ref = imageRefs[i];
+            if (ref.asset_id || ref.assetId) {
+              preUploaded.push({
+                type: "image",
+                name: ref.name || ("view_" + (i + 1) + ".jpg"),
+                mimeType: ref.mimeType || "image/jpeg",
+                asset_id: ref.asset_id || ref.assetId
+              });
+              continue;
+            }
+            showToast("Uploading photo " + (i + 1) + " / " + imageRefs.length + " to World Labs Atlas...", false);
+            const upBody = {
+              filename: ref.name || ("view_" + (i + 1) + ".jpg"),
+              mime_type: ref.mimeType || "image/jpeg",
+              scope: tgt.scope,
+              owner_id: tgt.owner_id
+            };
+            const b64 = ref.base64 || _extractDataUrlBase64(ref.url);
+            if (b64) {
+              upBody.data_b64 = b64;
+            } else if (ref.vfsPath) {
+              upBody.vfs_path = ref.vfsPath;
+            } else if (ref.url && ref.url.indexOf("/api/space/file") === 0) {
+              const qp = new URLSearchParams(ref.url.split("?")[1] || "");
+              if (qp.get("path")) upBody.vfs_path = qp.get("path");
+            }
+            if (!upBody.data_b64 && !upBody.vfs_path) {
+              preUploaded.push(ref);
+              continue;
+            }
+            const upRes = await fetch("/api/atlas/assets/upload", {
+              method: "POST",
+              headers: headers,
+              body: JSON.stringify(upBody)
+            });
+            let upData = null;
+            try { upData = await upRes.json(); } catch (_e) {}
+            const aid = upData && (upData.asset_id || upData.id);
+            if (upRes && upRes.ok && aid) {
+              preUploaded.push({
+                type: "image",
+                name: (upData && upData.filename) || upBody.filename,
+                mimeType: (upData && upData.mime_type) || "image/jpeg",
+                asset_id: aid
+              });
+              if (upData.preview_data_url) {
+                previewThumbs.push(upData.preview_data_url);
+                // Replace broken HEIC thumbnail in References strip with real JPEG preview!
+                const matchingRef = state.references.find((r) => r && (r.id === ref.id || r.name === ref.name));
+                if (matchingRef) {
+                  matchingRef.url = upData.preview_data_url;
+                  matchingRef.asset_id = aid;
+                }
+              }
+            } else {
+              uploadErrors.push((upBody.filename || "photo") + ": " + ((upData && upData.error) || ("HTTP " + (upRes ? upRes.status : "ERR"))));
+            }
+          }
+          if (previewThumbs.length > 0) {
+            spawned.content.imageUrl = previewThumbs[0];
+            spawned.content.referenceImages = previewThumbs;
+            renderReferencesStrip();
+          }
+          if (preUploaded.length === 0 && uploadErrors.length > 0) {
+            spawned.metadata.jobStatus = "ERROR";
+            spawned.metadata.jobError = "Photo upload failed: " + uploadErrors.slice(0, 3).join("; ");
+            showToast(spawned.metadata.jobError, true);
+            renderNodes();
+            renderPromptIslandStatus();
+            return spawned;
+          }
+          refsToSend = preUploaded;
+          showToast("Uploaded " + preUploaded.length + " photos — posing cameras & building 3D Splat...", false);
+        }
+
         let res = await fetch("/api/omni/route", {
           method: "POST",
           headers: headers,
@@ -6072,7 +6156,7 @@ def _node_studio_js(initial_view: str) -> str:
             scope: tgt.scope,
             owner_id: tgt.owner_id,
             selectedNodeIds: parentIds,
-            references: multiRefs,
+            references: refsToSend,
             posed_frames: inheritedPosedFrames.length ? inheritedPosedFrames : undefined,
             splat_asset_id: inheritedSplatAssetId || undefined
           })
@@ -6274,8 +6358,11 @@ def _node_studio_js(initial_view: str) -> str:
           }
           spawned.metadata.jobStatus = "SUCCEEDED";
         }
-      } catch (_err) {
-        // Offline / local simulation keeps spawned DAG card
+      } catch (err) {
+        const msg = "Request failed: " + String((err && err.message) || err || "Network error");
+        spawned.metadata.jobStatus = "ERROR";
+        spawned.metadata.jobError = msg;
+        showToast(msg, true);
       }
     }
 

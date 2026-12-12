@@ -166,3 +166,39 @@ def test_atlas_splat_never_fakes_torii_gate_when_live_key_and_reads_space_vfs_ur
     assert res1["result"]["simulated"] is False
     assert res1["result"]["input_frame_count"] == 2
     assert len(uploaded) == 2
+
+    # 3. With pre-uploaded asset_id references (1-by-1 upload flow -> zero 413!) -> skips re-upload and runs live splat!
+    uploaded.clear()
+    code2, res2 = srv._omni_route(
+        {
+            "command": "/atlas splat my room",
+            "scope": "user",
+            "owner_id": "roomtester",
+            "references": [
+                {"type": "image", "name": "IMG_8021.jpg", "asset_id": "pre_wlt_1"},
+                {"type": "image", "name": "IMG_8022.jpg", "asset_id": "pre_wlt_2"},
+            ],
+        },
+        ai_router=fake_router,
+    )
+    assert code2 == 200
+    assert res2["ok"] is True
+    assert res2["async"] is True
+    assert res2["result"]["input_frame_count"] == 2
+    assert len(uploaded) == 0  # Already uploaded 1-by-1!
+
+    # 4. _atlas_upload_asset resizes oversized images and returns preview_data_url
+    import base64, io
+    from PIL import Image
+
+    im = Image.new("RGB", (2000, 1000), color=(40, 120, 80))
+    buf = io.BytesIO()
+    im.save(buf, format="PNG")
+    st_up, res_up = srv._atlas_upload_asset(
+        {"data_b64": base64.b64encode(buf.getvalue()).decode("ascii"), "filename": "room_big.png", "mime_type": "image/png"},
+        ai_router=fake_router,
+    )
+    assert st_up == 200
+    assert res_up["mime_type"] == "image/jpeg"
+    assert res_up["filename"] == "room_big.jpg"
+    assert res_up["preview_data_url"].startswith("data:image/jpeg;base64,")
