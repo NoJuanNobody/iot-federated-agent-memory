@@ -56,6 +56,10 @@ SHELL_CSS = r"""
     .tcsh.is-tui .tcsh-tui { display: flex; flex-direction: column; }
     .tcsh-scroll { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; cursor: text; background: #000000; }
 
+    /* Seamless embedded mode inside #win-terminal (no nested rounded frame or duplicate bar) */
+    .tcsh.tcsh--seamless { border: 0 !important; border-radius: 0 !important; }
+    .tcsh.tcsh--seamless .tcsh-bar { display: none; }
+
     /* Welcome / 2x2 starter cards */
     .tcsh-welcome { flex-shrink: 0; margin: auto; width: 100%; max-width: 720px; text-align: center; padding: 14px 16px;
       display: flex; flex-direction: column; align-items: center; gap: 16px; }
@@ -827,6 +831,11 @@ SHELL_JS = r"""
           (el.closest && el.closest('#idePanel'))
         );
         if (isCompact) el.classList.add('tcsh--compact');
+        const isSeamless = Boolean(
+          opts.seamless ||
+          el.getAttribute('data-shell-seamless') === '1'
+        );
+        if (isSeamless) el.classList.add('tcsh--seamless');
 
         const paletteHtml = TC_PALETTE_GROUPS.map((g) => (
           '<div class="tcsh-pal-group"><div class="tcsh-pal-label">' + termEsc(g.label) + '</div>' +
@@ -916,6 +925,9 @@ SHELL_JS = r"""
         const syncBtn = el.querySelector('[data-act="sync"]');
         const shellBtn = el.querySelector('[data-act="shell"]');
         const stopBtn = el.querySelector('[data-act="stop"]');
+        const clearBtn = el.querySelector('[data-act="clear"]');
+        const tabsWrap = el.querySelector('.tcsh-tabs');
+        const tabBtns = Array.from(el.querySelectorAll('.tcsh-tab'));
         const history = [];
         let hIdx = 0;
         let tuiState = null;
@@ -928,7 +940,7 @@ SHELL_JS = r"""
 
         function updateView() {
           const hasEntries = log.children.length > 0;
-          el.querySelectorAll('.tcsh-tab').forEach((b) => {
+          tabBtns.forEach((b) => {
             const on = b.getAttribute('data-tab') === activeTab;
             b.classList.toggle('is-active', on);
             b.setAttribute('aria-selected', on ? 'true' : 'false');
@@ -1282,12 +1294,29 @@ SHELL_JS = r"""
         }
 
         el.querySelector('form').addEventListener('submit', (ev) => { ev.preventDefault(); submit(); });
-        el.querySelector('[data-act="clear"]').addEventListener('click', clear);
+        if (clearBtn) clearBtn.addEventListener('click', clear);
         if (resetLink) resetLink.addEventListener('click', clear);
         if (slashBtn) slashBtn.addEventListener('click', () => togglePalette());
-        el.querySelectorAll('.tcsh-tab').forEach((btn) => btn.addEventListener('click', () => {
+        tabBtns.forEach((btn) => btn.addEventListener('click', () => {
           switchTab(btn.getAttribute('data-tab'));
         }));
+        if (isSeamless && typeof document !== 'undefined' && typeof document.getElementById === 'function') {
+          const tabsSlot = document.getElementById('termTopTabsSlot');
+          const tuiSlot = document.getElementById('termTopTuiSlot');
+          const rightSlot = document.getElementById('termTopRightSlot');
+          if (tabsSlot && tabsWrap) { tabsSlot.innerHTML = ''; tabsSlot.appendChild(tabsWrap); }
+          if (tuiSlot) {
+            tuiSlot.innerHTML = '';
+            if (syncBtn) tuiSlot.appendChild(syncBtn);
+            if (shellBtn) tuiSlot.appendChild(shellBtn);
+            if (stopBtn) tuiSlot.appendChild(stopBtn);
+          }
+          if (rightSlot) {
+            rightSlot.innerHTML = '';
+            if (clearBtn) rightSlot.appendChild(clearBtn);
+            if (pill) rightSlot.appendChild(pill);
+          }
+        }
         el.querySelectorAll('[data-starter]').forEach((card) => card.addEventListener('click', () => {
           const kind = card.getAttribute('data-starter');
           if (kind === 'create') prefillInput('/image ', 'Describe what you want to create — e.g. architectural concrete pavilion in morning mist');

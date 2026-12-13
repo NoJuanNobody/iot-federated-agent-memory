@@ -508,6 +508,45 @@ CELADON_HEAD = r"""
       background: #171717 !important;
       color: #f5f5f5 !important;
       border: 1px solid #333333 !important;
+      border-radius: 9999px;
+      padding: 2px 10px;
+      font-size: 11px;
+    }
+    #win-terminal .tc-term-top .tcsh-tabs {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      padding: 2px;
+      background: #000000 !important;
+      border: 1px solid #2c2c2c !important;
+      border-radius: 9999px;
+    }
+    #win-terminal .tc-term-top .tcsh-tab {
+      background: transparent !important;
+      color: #9e9e9e !important;
+      border: 0 !important;
+      padding: 2px 10px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    #win-terminal .tc-term-top .tcsh-tab:hover {
+      background: #141414 !important;
+      color: #ffffff !important;
+    }
+    #win-terminal .tc-term-top .tcsh-tab.is-active {
+      background: #ffffff !important;
+      color: #000000 !important;
+    }
+    #win-terminal .tc-term-top .tcsh-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 9px;
+      border: 1px solid #ffffff !important;
+      border-radius: 9999px;
+      background: #000000 !important;
+      color: #ffffff !important;
+      font-size: 10px;
+      font-weight: 600;
     }
     #win-terminal .tc-term-top button span { color: inherit !important; }
     #win-terminal .tc-term-top button:hover,

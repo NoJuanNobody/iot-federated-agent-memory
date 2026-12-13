@@ -1592,11 +1592,16 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
       <!--TC_TITLEBAR {"id": "win-terminal", "title": "Terminal", "meta_html": "<span id=\"aeonikHeaderClock\">--:--</span> <span id=\"aeonikHeaderCwd\" class=\"hidden sm:inline\">~/space</span>", "extra_controls_html": "<a href=\"/fono\" target=\"_blank\" class=\"tc-ctl\" title=\"Open the Fono mobile controller\">Fono</a>"}-->
       <!-- The terminal is just the terminal: install card top-left, the shell/TUI below taking the rest. Files live in Space. -->
       <div class="window-body tc-term-body p-0 font-mono text-xs border-b border-black bg-[#ecf1e6]" style="display: flex; flex-direction: column; height: min(680px, calc(100vh - 120px)); overflow: hidden;">
-        <div class="tc-term-top px-3 py-1.5 flex items-center justify-between gap-2 border-b border-black/20" style="flex: 0 0 auto; position: relative; z-index: 30;">
-          <span class="tc-term-crumb font-mono text-[11px]">~/space</span>
-          <div class="flex items-center gap-1.5 text-[11px]">
+        <div class="tc-term-top px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 border-b border-black/20" style="flex: 0 0 auto; position: relative; z-index: 30;">
+          <div class="flex flex-wrap items-center gap-2 min-w-0">
+            <span class="tc-term-crumb font-mono text-[11px]">~/space</span>
+            <div id="termTopTabsSlot" class="inline-flex items-center"></div>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
+            <div id="termTopTuiSlot" class="inline-flex items-center gap-1.5"></div>
             <button type="button" onclick="toggleWindow('win-agentspace')" class="px-2.5 py-0.5 rounded-full border font-medium transition" title="Open Workstation Files">Files</button>
             <button type="button" id="termToolsBtn" aria-expanded="false" aria-controls="termToolsDrawer" onclick="toggleTermToolsDrawer()" class="px-2.5 py-0.5 rounded-full border font-medium transition" title="Harnesses, Quick Setup &amp; Space Tools">Tools ▾</button>
+            <div id="termTopRightSlot" class="inline-flex items-center gap-1.5"></div>
           </div>
           <div id="termToolsDrawer" class="tc-term-tools-drawer hidden" role="dialog" aria-label="Terminal Tools and Coding Harnesses">
             <div class="tc-term-tools-sec">
@@ -1621,8 +1626,8 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
             </div>
           </div>
         </div>
-        <div class="px-3 py-2" style="flex: 1 1 auto; min-height: 0;">
-          <div id="termShellMount" data-tc-shell-mount data-shell-title="Shell" style="height: 100%;"></div>
+        <div class="p-0" style="flex: 1 1 auto; min-height: 0;">
+          <div id="termShellMount" data-tc-shell-mount data-shell-seamless="1" data-shell-title="Shell" style="height: 100%;"></div>
         </div>
       </div>
 
