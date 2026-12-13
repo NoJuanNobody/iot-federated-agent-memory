@@ -8256,6 +8256,64 @@ class MeshGatewayHandler(BaseHTTPRequestHandler):
                 self._send_json({"status": "error", "error": str(ve)}, 400)
             except Exception as e:
                 self._send_json({"status": "error", "error": str(e), "output": f"Error: {e}", "lines": [f"Error: {e}"]}, 500)
+        elif parsed.path in (
+            "/api/harness/v1/chat/completions",
+            "/api/harness/openrouter/v1/chat/completions",
+            "/api/harness/nanogpt/v1/chat/completions",
+        ):
+            client_ip = (self.client_address[0] if self.client_address else "")
+            if client_ip not in ("127.0.0.1", "::1", "localhost"):
+                self._send_json({"error": {"message": "Harness proxy is loopback-only"}}, 403)
+                return
+            content_length = int(self.headers.get("Content-Length", 0))
+            post_data = self.rfile.read(content_length) if content_length > 0 else b"{}"
+            try:
+                from iot_federated_agent_memory.harness_models import resolve_upstream_target
+                import urllib.request as _ureq
+                import urllib.error as _uerr
+
+                payload = json.loads(post_data.decode("utf-8"))
+                prov = (
+                    "openrouter" if "/openrouter/" in parsed.path
+                    else ("nanogpt" if "/nanogpt/" in parsed.path else None)
+                )
+                upstream_url, api_key, clean_model = resolve_upstream_target(prov, str(payload.get("model") or ""))
+                if not api_key:
+                    self._send_json({"error": {"message": f"Provider API key not configured on server for {prov or 'default'}"}}, 503)
+                    return
+                payload["model"] = clean_model
+                req_body = json.dumps(payload).encode("utf-8")
+                req_headers = {
+                    "Content-Type": "application/json",
+                    "Authorization": f"Bearer {api_key}",
+                    "HTTP-Referer": "https://tincan.mesh",
+                    "X-Title": "TinCan Mesh OS Harness",
+                }
+                req = _ureq.Request(upstream_url, data=req_body, headers=req_headers, method="POST")
+                is_stream = bool(payload.get("stream"))
+                with _ureq.urlopen(req, timeout=120) as resp:
+                    ctype = resp.headers.get("Content-Type") or ("text/event-stream" if is_stream else "application/json")
+                    self.send_response(resp.status)
+                    self.send_header("Content-Type", ctype)
+                    self.send_header("Cache-Control", "no-cache")
+                    self.end_headers()
+                    if is_stream:
+                        while True:
+                            chunk = resp.read(1024)
+                            if not chunk:
+                                break
+                            self.wfile.write(chunk)
+                            self.wfile.flush()
+                    else:
+                        self.wfile.write(resp.read())
+            except _uerr.HTTPError as he:
+                err_body = he.read()
+                self.send_response(he.code)
+                self.send_header("Content-Type", "application/json")
+                self.end_headers()
+                self.wfile.write(err_body or json.dumps({"error": {"message": str(he)}}).encode("utf-8"))
+            except Exception as e:
+                self._send_json({"error": {"message": str(e)}}, 502)
         elif parsed.path == "/api/os/command":
             content_length = int(self.headers.get("Content-Length", 0))
             post_data = self.rfile.read(content_length) if content_length > 0 else b""
@@ -10023,6 +10081,18 @@ class MeshGatewayHandler(BaseHTTPRequestHandler):
                 stop_ev.set()
                 pump_thread.join(timeout=1.0)
             return
+        elif parsed.path in (
+            "/api/harness/v1/models",
+            "/api/harness/openrouter/v1/models",
+            "/api/harness/nanogpt/v1/models",
+        ):
+            from iot_federated_agent_memory.harness_models import format_openai_models_list
+
+            prov = (
+                "openrouter" if "/openrouter/" in parsed.path
+                else ("nanogpt" if "/nanogpt/" in parsed.path else None)
+            )
+            self._send_json(format_openai_models_list(ai_router=router, provider=prov), 200)
         elif parsed.path == "/api/os/poll":
             from iot_federated_agent_memory.os_bridge import get_os_bridge
 

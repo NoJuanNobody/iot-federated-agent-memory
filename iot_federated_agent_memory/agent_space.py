@@ -2329,34 +2329,17 @@ def prepare_harness_sandbox_env(
     extra_env: Optional[Dict[str, str]] = None,
     *,
     scrub_secrets: bool = False,
+    ai_router: Optional[Any] = None,
 ) -> Dict[str, str]:
-    """Build an isolated sandbox env keeping HOME, TMPDIR, CODEX_HOME, OpenCode config, and `tincan-gen` ready."""
+    """Build an isolated sandbox env keeping HOME, TMPDIR, CODEX_HOME, OpenCode/Codex full model catalogs, and `tincan-gen` ready."""
     sandbox_home = os.path.join(cache_dir, "home")
     sandbox_tmp = os.path.join(cache_dir, "tmp")
     codex_home = os.path.join(sandbox_home, ".codex")
     opencode_cfg_dir = os.path.join(sandbox_home, ".config", "opencode")
+    tincan_meta_dir = os.path.join(tmpdir, ".tincan")
     os.makedirs(sandbox_tmp, exist_ok=True)
     os.makedirs(codex_home, exist_ok=True)
     os.makedirs(opencode_cfg_dir, exist_ok=True)
-    if os.environ.get("OPENROUTER_API_KEY") and not scrub_secrets:
-        with open(os.path.join(opencode_cfg_dir, "opencode.json"), "w", encoding="utf-8") as ocf:
-            json.dump(
-                {
-                    "provider": {
-                        "openrouter": {
-                            "options": {
-                                "baseURL": "https://openrouter.ai/api/v1",
-                                "apiKey": "{env:OPENROUTER_API_KEY}",
-                            },
-                            "models": {
-                                "openai/gpt-4o-mini": {"name": "GPT-4o Mini"},
-                                "anthropic/claude-sonnet-5.5": {"name": "Claude Sonnet 5.5"},
-                            },
-                        }
-                    }
-                },
-                ocf,
-            )
     sandbox_env = build_toolchain_env(tmpdir, cache_dir)
     bin_dir = _install_sandbox_gen_cli(cache_dir)
     sandbox_env["PATH"] = bin_dir + os.pathsep + sandbox_env.get("PATH", "")
@@ -2366,11 +2349,26 @@ def prepare_harness_sandbox_env(
     sandbox_env["TEMP"] = sandbox_tmp
     sandbox_env["CODEX_HOME"] = codex_home
     if not sandbox_env.get("TINCAN_LOCAL_URL"):
-        local_url = os.environ.get("TINCAN_LOCAL_URL")
+        local_url = (extra_env or {}).get("TINCAN_LOCAL_URL") or os.environ.get("TINCAN_LOCAL_URL")
         if not local_url:
             port = os.environ.get("TINCAN_PORT") or os.environ.get("PORT") or "8765"
             local_url = f"http://127.0.0.1:{port}"
         sandbox_env["TINCAN_LOCAL_URL"] = local_url
+    try:
+        from .harness_models import write_harness_model_configs
+
+        cfg_info = write_harness_model_configs(
+            opencode_cfg_dir=opencode_cfg_dir,
+            codex_home=codex_home,
+            tincan_meta_dir=tincan_meta_dir,
+            ai_router=ai_router,
+            local_url=sandbox_env["TINCAN_LOCAL_URL"],
+            scrub_secrets=scrub_secrets,
+        )
+        if cfg_info.get("catalog_path"):
+            sandbox_env["TINCAN_MODELS_CATALOG_FILE"] = str(cfg_info["catalog_path"])
+    except Exception:
+        pass
     for key in HARNESS_AUTH_ENV_KEYS:
         if scrub_secrets and key in PTY_SCRUBBED_SECRET_KEYS:
             continue
@@ -2385,6 +2383,11 @@ def prepare_harness_sandbox_env(
     if scrub_secrets:
         for secret_key in PTY_SCRUBBED_SECRET_KEYS:
             sandbox_env.pop(secret_key, None)
+        # Route OpenAI-compatible harnesses through TinCan's zero-secret local proxy so all provider models work
+        local_v1 = sandbox_env["TINCAN_LOCAL_URL"].rstrip("/") + "/api/harness/v1"
+        sandbox_env.setdefault("OPENAI_BASE_URL", local_v1)
+        sandbox_env.setdefault("OPENAI_API_BASE", local_v1)
+        sandbox_env.setdefault("OPENAI_API_KEY", "tincan-sandbox-proxy")
     sandbox_env.setdefault("IS_SANDBOX", "1")
     return sandbox_env
 

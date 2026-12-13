@@ -128,6 +128,7 @@ class PTYSession:
         active_file: Optional[str] = None,
         cols: int = 100,
         rows: int = 30,
+        ai_router: Optional[Any] = None,
     ) -> None:
         self.session_id = session_id
         self.app_id = app_id
@@ -158,6 +159,7 @@ class PTYSession:
             self.cache_dir,
             extra_env=extra_env,
             scrub_secrets=True,
+            ai_router=ai_router,
         )
         for secret_key in PTY_SCRUBBED_SECRET_KEYS:
             env.pop(secret_key, None)
@@ -488,6 +490,7 @@ class PTYSessionManager:
                 active_file=active_file,
                 cols=cols,
                 rows=rows,
+                ai_router=ai_router,
             )
             self._sessions[sid] = sess
             return sess
