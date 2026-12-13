@@ -841,6 +841,7 @@ def _workstation_css() -> str:
         }
         #win-workstation .ws-omni-terminal-head {
           display: flex;
+          flex-wrap: wrap;
           align-items: center;
           justify-content: space-between;
           gap: 8px;
@@ -851,6 +852,55 @@ def _workstation_css() -> str:
           font-weight: 700;
           letter-spacing: 0.06em;
           text-transform: uppercase;
+        }
+        #win-workstation .ws-omni-terminal-head-right {
+          display: inline-flex;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: 8px;
+          min-width: 0;
+        }
+        #win-workstation .ws-omni-term-btn {
+          appearance: none;
+          background: #0c0c0c;
+          color: #f5f5f5;
+          border: 1px solid #3a3a3a;
+          border-radius: 6px;
+          padding: 2px 8px;
+          font-family: var(--ws-mono);
+          font-size: 9.5px;
+          font-weight: 700;
+          letter-spacing: 0.03em;
+          line-height: 1.4;
+          text-transform: none;
+          cursor: pointer;
+          transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+        }
+        #win-workstation .ws-omni-term-btn:hover {
+          background: #ffffff;
+          color: #000000;
+          border-color: #ffffff;
+        }
+        #win-workstation .ws-omni-term-btn:focus-visible {
+          outline: 2px solid #ffffff;
+          outline-offset: 2px;
+        }
+        #win-workstation .ws-omni-terminal-hint {
+          color: #a3a3a3;
+          font-family: var(--ws-mono);
+          font-size: 10px;
+          line-height: 1.4;
+          padding-bottom: 4px;
+          border-bottom: 1px dashed #242424;
+        }
+        #win-workstation .ws-omni-terminal-hint code {
+          background: #171717;
+          color: #f5f5f5;
+          border: 1px solid #2e2e2e;
+          border-radius: 4px;
+          padding: 0 4px;
+          font-family: var(--ws-mono);
+          font-size: 9.5px;
         }
         #win-workstation .ws-omni-terminal-log {
           margin: 0;
@@ -1410,6 +1460,39 @@ def _workstation_css() -> str:
           background: #000000 !important;
           color: #f5f5f5 !important;
           border: 1.5px solid #ffffff !important;
+        }
+        html[data-theme="dark"] #win-workstation .ws-omni-terminal-head,
+        body.tc-dark #win-workstation .ws-omni-terminal-head {
+          border-bottom-color: #2e2e2e !important;
+          color: #a3a3a3 !important;
+        }
+        html[data-theme="dark"] #win-workstation .ws-omni-term-btn,
+        body.tc-dark #win-workstation .ws-omni-term-btn {
+          background: #0c0c0c !important;
+          color: #f5f5f5 !important;
+          border-color: #3a3a3a !important;
+        }
+        html[data-theme="dark"] #win-workstation .ws-omni-term-btn:hover,
+        body.tc-dark #win-workstation .ws-omni-term-btn:hover {
+          background: #ffffff !important;
+          color: #000000 !important;
+          border-color: #ffffff !important;
+        }
+        html[data-theme="dark"] #win-workstation .ws-omni-term-btn:focus-visible,
+        body.tc-dark #win-workstation .ws-omni-term-btn:focus-visible {
+          outline: 2px solid #ffffff !important;
+          outline-offset: 2px;
+        }
+        html[data-theme="dark"] #win-workstation .ws-omni-terminal-hint,
+        body.tc-dark #win-workstation .ws-omni-terminal-hint {
+          color: #a3a3a3 !important;
+          border-bottom-color: #242424 !important;
+        }
+        html[data-theme="dark"] #win-workstation .ws-omni-terminal-hint code,
+        body.tc-dark #win-workstation .ws-omni-terminal-hint code {
+          background: #171717 !important;
+          color: #f5f5f5 !important;
+          border-color: #2e2e2e !important;
         }
         html[data-theme="dark"] #win-workstation .ws-atlas-subject-box,
         body.tc-dark #win-workstation .ws-atlas-subject-box,
@@ -6323,12 +6406,16 @@ def render_workstation_window_html() -> str:
               </div>
             </section>
 
-            <!-- Pitch-Black (#000000) Terminal · Slash Router & Atlas Operation Trace (/api/omni/route) -->
+            <!-- Pitch-Black (#000000) Terminal · Activity & Slash Trace (/api/omni/route) -->
             <section id="wsOmniTraceConsole" class="ws-omni-terminal" aria-label="Slash Router and Atlas Operation Trace">
               <div class="ws-omni-terminal-head">
-                <span>● ● ● TERMINAL · SLASH ROUTER &amp; ATLAS OPERATION TRACE (/api/omni/route)</span>
-                <span>Ready to Apply -&gt; .space</span>
+                <span>● ● ● Activity &amp; Slash Trace</span>
+                <div class="ws-omni-terminal-head-right">
+                  <span>Ready · /api/omni/route</span>
+                  <button id="wsOpenFullTerminalBtn" type="button" class="ws-omni-term-btn" onclick="if(typeof toggleWindow==='function')toggleWindow('win-terminal')">Open Full Terminal ↗</button>
+                </div>
               </div>
+              <div class="ws-omni-terminal-hint">Run any tool above or type <code>/image</code>, <code>/3d</code>, <code>/atlas</code> to see live steps here.</div>
               <pre id="wsOmniTraceLog" class="ws-omni-terminal-log">you@tincan:~/space$ </pre>
             </section>
 

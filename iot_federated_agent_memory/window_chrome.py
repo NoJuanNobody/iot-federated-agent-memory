@@ -497,18 +497,78 @@ CELADON_HEAD = r"""
       border-color: #ffffff !important;
     }
     #win-terminal .tc-term-top {
+      position: relative;
+      z-index: 30;
       background: #0c0c0c !important;
       border-bottom: 1px solid #2e2e2e !important;
       color: #a3a3a3 !important;
     }
-    #win-terminal .tc-term-top span { color: #a3a3a3 !important; }
+    #win-terminal .tc-term-top .tc-term-crumb { color: #a3a3a3 !important; }
     #win-terminal .tc-term-top button {
       background: #171717 !important;
       color: #f5f5f5 !important;
-      border-color: #333333 !important;
+      border: 1px solid #333333 !important;
     }
-    #win-terminal .tc-term-top button:first-of-type,
-    #win-terminal .tc-term-top button:hover {
+    #win-terminal .tc-term-top button span { color: inherit !important; }
+    #win-terminal .tc-term-top button:hover,
+    #win-terminal .tc-term-top button.is-open,
+    #win-terminal .tc-term-top #termHarnessBar button:first-of-type {
+      background: #ffffff !important;
+      color: #000000 !important;
+      border-color: #ffffff !important;
+    }
+    #win-terminal .tc-term-top button:focus-visible,
+    #win-terminal .tc-term-tools-drawer button:focus-visible {
+      outline: 2px solid #ffffff !important;
+      outline-offset: 2px;
+    }
+    #win-terminal .tc-term-tools-drawer {
+      display: block;
+      position: absolute;
+      top: calc(100% + 4px);
+      right: 12px;
+      width: min(340px, calc(100% - 24px));
+      max-height: 440px;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      z-index: 40;
+      background: #0c0c0c !important;
+      color: #f5f5f5 !important;
+      border: 1.5px solid #ffffff !important;
+      border-radius: 12px !important;
+      padding: 12px;
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.85);
+    }
+    #win-terminal .tc-term-tools-drawer.hidden { display: none !important; }
+    #win-terminal .tc-term-tools-sec { margin-bottom: 10px; }
+    #win-terminal .tc-term-tools-sec:last-child { margin-bottom: 0; }
+    #win-terminal .tc-term-tools-sec-title {
+      font-family: var(--tc-mono);
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #8c8c8c !important;
+      margin-bottom: 6px;
+    }
+    #win-terminal .tc-term-drawer-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    #win-terminal .tc-term-tools-drawer button {
+      font-family: var(--tc-mono);
+      font-size: 11px;
+      font-weight: 500;
+      padding: 5px 9px;
+      border-radius: 8px !important;
+      border: 1px solid #2c2c2c !important;
+      background: #141414 !important;
+      color: #f0f0f0 !important;
+      cursor: pointer;
+      transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
+    }
+    #win-terminal .tc-term-tools-drawer button:hover {
       background: #ffffff !important;
       color: #000000 !important;
       border-color: #ffffff !important;

@@ -1592,19 +1592,33 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
       <!--TC_TITLEBAR {"id": "win-terminal", "title": "Terminal", "meta_html": "<span id=\"aeonikHeaderClock\">--:--</span> <span id=\"aeonikHeaderCwd\" class=\"hidden sm:inline\">~/space</span>", "extra_controls_html": "<a href=\"/fono\" target=\"_blank\" class=\"tc-ctl\" title=\"Open the Fono mobile controller\">Fono</a>"}-->
       <!-- The terminal is just the terminal: install card top-left, the shell/TUI below taking the rest. Files live in Space. -->
       <div class="window-body tc-term-body p-0 font-mono text-xs border-b border-black bg-[#ecf1e6]" style="display: flex; flex-direction: column; height: min(680px, calc(100vh - 120px)); overflow: hidden;">
-        <div class="tc-term-top px-3 py-2 flex flex-wrap items-center justify-between gap-2 border-b border-black/20" style="flex: 0 0 auto;">
-          <div id="termHarnessBar" class="flex flex-wrap items-center gap-1 text-[10px]">
-            <span class="font-bold uppercase tracking-wider text-neutral-800 mr-1">Harnesses:</span>
-            <button type="button" onclick="if(typeof execAeonikShellCommand==='function')execAeonikShellCommand('harness best');else if(window.TinCanShell)window.TinCanShell.run('harness best')" class="px-2 py-0.5 rounded-full bg-[#111111] text-[#ecf1e6] font-bold hover:opacity-85" title="Inspect best available coding harness">Auto Best</button>
-            <button type="button" onclick="if(typeof execAeonikShellCommand==='function')execAeonikShellCommand('harness inspect antigravity');else if(window.TinCanShell)window.TinCanShell.run('harness inspect antigravity')" class="px-2 py-0.5 rounded-full border border-[#111111] bg-white hover:bg-[#111111] hover:text-[#ecf1e6] transition">Antigravity (agy)</button>
-            <button type="button" onclick="if(typeof execAeonikShellCommand==='function')execAeonikShellCommand('harness inspect claude-code');else if(window.TinCanShell)window.TinCanShell.run('harness inspect claude-code')" class="px-2 py-0.5 rounded-full border border-[#111111] bg-white hover:bg-[#111111] hover:text-[#ecf1e6] transition">Claude Code</button>
-            <button type="button" onclick="if(typeof execAeonikShellCommand==='function')execAeonikShellCommand('harness inspect opencode');else if(window.TinCanShell)window.TinCanShell.run('harness inspect opencode')" class="px-2 py-0.5 rounded-full border border-[#111111] bg-white hover:bg-[#111111] hover:text-[#ecf1e6] transition">OpenCode</button>
-            <button type="button" onclick="if(typeof execAeonikShellCommand==='function')execAeonikShellCommand('harness inspect dsx');else if(window.TinCanShell)window.TinCanShell.run('harness inspect dsx')" class="px-2 py-0.5 rounded-full border border-[#111111] bg-[#f4f8f0] hover:bg-[#111111] hover:text-[#ecf1e6] transition" title="Fallback harness: github.com/NoJuanNobody/dsx">DSX (Fallback)</button>
-            <button type="button" onclick="if(typeof execAeonikShellCommand==='function')execAeonikShellCommand('harnesses');else if(window.TinCanShell)window.TinCanShell.run('harnesses')" class="px-2 py-0.5 rounded-full border border-neutral-500 text-neutral-800 hover:bg-[#111111] hover:text-[#ecf1e6] transition">+ All</button>
+        <div class="tc-term-top px-3 py-1.5 flex items-center justify-between gap-2 border-b border-black/20" style="flex: 0 0 auto; position: relative; z-index: 30;">
+          <span class="tc-term-crumb font-mono text-[11px]">~/space</span>
+          <div class="flex items-center gap-1.5 text-[11px]">
+            <button type="button" onclick="toggleWindow('win-agentspace')" class="px-2.5 py-0.5 rounded-full border font-medium transition" title="Open Workstation Files">Files</button>
+            <button type="button" id="termToolsBtn" aria-expanded="false" aria-controls="termToolsDrawer" onclick="toggleTermToolsDrawer()" class="px-2.5 py-0.5 rounded-full border font-medium transition" title="Harnesses, Quick Setup &amp; Space Tools">Tools ▾</button>
           </div>
-          <div class="flex items-center gap-1.5 text-[10px] text-neutral-700">
-            <button type="button" onclick="toggleWindow('win-agentspace')" class="px-2 py-0.5 rounded-full border border-[#111111] bg-white hover:bg-[#111111] hover:text-[#ecf1e6] font-semibold transition">Workstation Files</button>
-            <button type="button" onclick="openTerminalQuickStart()" class="px-2 py-0.5 rounded-full border border-neutral-500 hover:bg-[#111111] hover:text-[#ecf1e6] transition">One-Click Install</button>
+          <div id="termToolsDrawer" class="tc-term-tools-drawer hidden" role="dialog" aria-label="Terminal Tools and Coding Harnesses">
+            <div class="tc-term-tools-sec">
+              <div class="tc-term-tools-sec-title">Coding Harnesses</div>
+              <div id="termHarnessBar" class="tc-term-drawer-grid">
+                <button type="button" onclick="closeTermToolsDrawer();if(typeof execAeonikShellCommand==='function')execAeonikShellCommand('harness best');else if(window.TinCanShell)window.TinCanShell.run('harness best')" title="Inspect best available coding harness">Auto Best</button>
+                <button type="button" onclick="closeTermToolsDrawer();if(typeof execAeonikShellCommand==='function')execAeonikShellCommand('harness inspect antigravity');else if(window.TinCanShell)window.TinCanShell.run('harness inspect antigravity')">Antigravity (agy)</button>
+                <button type="button" onclick="closeTermToolsDrawer();if(typeof execAeonikShellCommand==='function')execAeonikShellCommand('harness inspect claude-code');else if(window.TinCanShell)window.TinCanShell.run('harness inspect claude-code')">Claude Code</button>
+                <button type="button" onclick="closeTermToolsDrawer();if(typeof execAeonikShellCommand==='function')execAeonikShellCommand('harness inspect opencode');else if(window.TinCanShell)window.TinCanShell.run('harness inspect opencode')">OpenCode</button>
+                <button type="button" onclick="closeTermToolsDrawer();if(typeof execAeonikShellCommand==='function')execAeonikShellCommand('harness inspect dsx');else if(window.TinCanShell)window.TinCanShell.run('harness inspect dsx')" title="Fallback harness: github.com/NoJuanNobody/dsx">DSX (Fallback)</button>
+                <button type="button" onclick="closeTermToolsDrawer();if(typeof execAeonikShellCommand==='function')execAeonikShellCommand('harnesses');else if(window.TinCanShell)window.TinCanShell.run('harnesses')">+ All</button>
+              </div>
+            </div>
+            <div class="tc-term-tools-sec">
+              <div class="tc-term-tools-sec-title">Quick Setup &amp; Space</div>
+              <div class="tc-term-drawer-grid">
+                <button type="button" onclick="closeTermToolsDrawer(); openTerminalQuickStart()">One-Click Install</button>
+                <button type="button" onclick="closeTermToolsDrawer();if(typeof execAeonikShellCommand==='function')execAeonikShellCommand('status');else if(window.TinCanShell)window.TinCanShell.run('status')">Mesh Status</button>
+                <button type="button" onclick="closeTermToolsDrawer();if(typeof execAeonikShellCommand==='function')execAeonikShellCommand('drive');else if(window.TinCanShell)window.TinCanShell.run('drive')">Drive Mirror</button>
+                <button type="button" onclick="closeTermToolsDrawer();if(typeof execAeonikShellCommand==='function')execAeonikShellCommand('brew list');else if(window.TinCanShell)window.TinCanShell.run('brew list')">TinCan Brew</button>
+              </div>
+            </div>
           </div>
         </div>
         <div class="px-3 py-2" style="flex: 1 1 auto; min-height: 0;">
@@ -1613,18 +1627,18 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
       </div>
 
       <!-- Bottom status bar -->
-      <div class="px-6 py-2.5 bg-[#ecf1e6] flex items-center justify-between font-mono text-xs text-neutral-800 border-t border-black">
-        <div class="flex items-center gap-3">
-          <span id="aeonikGitBranch" title="Merkle root of your .space">merkle –</span>
-          <span>|</span>
-          <span id="aeonikStatusCwd">~/space</span>
+      <div class="px-4 sm:px-6 py-2.5 bg-[#ecf1e6] flex flex-wrap items-center justify-between gap-x-3 gap-y-1 font-mono text-xs text-[#111111] border-t border-black">
+        <div class="flex flex-wrap items-center gap-x-3 gap-y-1 min-w-0">
+          <span id="aeonikStatusCwd" class="font-semibold text-[#111111]" title="~/space">My Space</span>
+          <span class="text-[#5c5c5c]" aria-hidden="true">·</span>
+          <span id="aeonikGitBranch" class="text-[#4a4a4a]" title="Merkle root of your .space">✓ Synced</span>
+          <span class="text-[#5c5c5c]" aria-hidden="true">·</span>
+          <span id="termStatusScope" class="text-[#4a4a4a]" title="user scope">Personal</span>
         </div>
-        <div class="flex items-center gap-4 text-neutral-600">
-          <span id="termStatusScope">user scope</span>
-          <span>|</span>
-          <span id="termStatusDrive">drive: –</span>
-          <span>|</span>
-          <span>UTF-8</span>
+        <div class="flex flex-wrap items-center gap-x-3 gap-y-1 min-w-0 text-[#4a4a4a]">
+          <span id="termStatusDrive" class="text-[#4a4a4a]" title="Connect local folders via Drive Mirror">Drive: Off</span>
+          <span class="text-[#5c5c5c]" aria-hidden="true">·</span>
+          <span class="text-[#5c5c5c]" title="Plain English + CLI + xterm.js PTY · UTF-8">Plain English + CLI</span>
         </div>
       </div>
     </div>
@@ -11586,6 +11600,45 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
     // =========================================================================
     // Quick Start CLI & Spectator Mode
     // =========================================================================
+    function closeTermToolsDrawer() {
+      const drawer = document.getElementById('termToolsDrawer');
+      const btn = document.getElementById('termToolsBtn');
+      if (drawer) drawer.classList.add('hidden');
+      if (btn) {
+        btn.classList.remove('is-open');
+        btn.setAttribute('aria-expanded', 'false');
+      }
+    }
+    function toggleTermToolsDrawer(force) {
+      const drawer = document.getElementById('termToolsDrawer');
+      const btn = document.getElementById('termToolsBtn');
+      if (!drawer) return false;
+      const shouldOpen = typeof force === 'boolean' ? force : drawer.classList.contains('hidden');
+      drawer.classList.toggle('hidden', !shouldOpen);
+      if (btn) {
+        btn.classList.toggle('is-open', shouldOpen);
+        btn.setAttribute('aria-expanded', shouldOpen ? 'true' : 'false');
+      }
+      return shouldOpen;
+    }
+    window.closeTermToolsDrawer = closeTermToolsDrawer;
+    window.toggleTermToolsDrawer = toggleTermToolsDrawer;
+    if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+      document.addEventListener('click', (ev) => {
+        const drawer = document.getElementById('termToolsDrawer');
+        if (!drawer || drawer.classList.contains('hidden')) return;
+        const btn = document.getElementById('termToolsBtn');
+        if (drawer.contains(ev.target) || (btn && btn.contains(ev.target))) return;
+        closeTermToolsDrawer();
+      });
+      document.addEventListener('keydown', (ev) => {
+        if (ev.key !== 'Escape') return;
+        const drawer = document.getElementById('termToolsDrawer');
+        if (drawer && !drawer.classList.contains('hidden')) {
+          closeTermToolsDrawer();
+        }
+      });
+    }
     function openTerminalQuickStart() {
       const modal = document.getElementById('terminalQuickStartModal');
       if (modal) modal.classList.remove('hidden');

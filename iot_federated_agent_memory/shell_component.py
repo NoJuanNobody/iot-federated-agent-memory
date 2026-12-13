@@ -31,41 +31,155 @@ SHELL_CSS = r"""
     .tcsh { display: flex; flex-direction: column; min-height: 0; min-width: 0; height: 100%; background: #000000; color: #f5f5f5;
       border: 1.5px solid #ffffff; border-radius: 12px; overflow: hidden;
       font-family: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 12px; line-height: 1.5; }
-    .tcsh-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; padding: 5px 10px; background: #0c0c0c; color: #a3a3a3; border-bottom: 1px solid #2e2e2e;
-      font-size: 10px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; flex: 0 0 auto; }
-    .tcsh-dots { display: inline-flex; align-items: center; gap: 4px; margin-right: 4px; }
+    .tcsh-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 12px; background: #0c0c0c; color: #a3a3a3; border-bottom: 1px solid #242424;
+      font-size: 10px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; flex: 0 0 auto; }
+    .tcsh-dots { display: inline-flex; align-items: center; gap: 4px; margin-right: 4px; flex: 0 0 auto; }
     .tcsh-dot { display: inline-block; width: 8px; height: 8px; border-radius: 9999px; }
     .tcsh-dot--r { background: #525252; }
     .tcsh-dot--y { background: #a3a3a3; }
     .tcsh-dot--g { background: #ffffff; }
-    .tcsh-bar .tcsh-spacer { flex: 1; }
-    .tcsh-bar button { font: inherit; font-size: 9px; letter-spacing: 0; text-transform: none; padding: 1px 8px; border: 1px solid #333333; border-radius: 9999px;
-      background: #171717; color: #f5f5f5; cursor: pointer; white-space: nowrap; }
-    .tcsh-bar button:hover, .tcsh-bar button.is-active { background: #ffffff; color: #000000; border-color: #ffffff; }
-    .tcsh-pill { padding: 1px 8px; border: 1px solid #ffffff; border-radius: 9999px; background: #0a0a0a; color: #ffffff; font-size: 9px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+    .tcsh-title { color: #d4d4d4; margin-right: 4px; white-space: nowrap; }
+    .tcsh-tabs { display: inline-flex; align-items: center; gap: 2px; padding: 2px; background: #000000; border: 1px solid #2c2c2c; border-radius: 9999px; }
+    .tcsh-bar .tcsh-tab { border: 0; background: transparent; color: #9e9e9e; font-size: 10px; font-weight: 600; letter-spacing: 0; text-transform: none;
+      padding: 3px 10px; border-radius: 9999px; cursor: pointer; white-space: nowrap; transition: all 0.15s ease; }
+    .tcsh-bar .tcsh-tab:hover { color: #ffffff; background: #141414; border-color: transparent; }
+    .tcsh-bar .tcsh-tab.is-active { background: #ffffff; color: #000000; border-color: #ffffff; }
+    .tcsh-bar .tcsh-spacer { flex: 1 1 8px; }
+    .tcsh-bar button[data-act] { font: inherit; font-size: 10px; letter-spacing: 0; text-transform: none; padding: 3px 9px; border: 1px solid #2e2e2e; border-radius: 9999px;
+      background: #141414; color: #f5f5f5; cursor: pointer; white-space: nowrap; transition: all 0.15s ease; }
+    .tcsh-bar button[data-act]:hover, .tcsh-bar button[data-act].is-active { background: #ffffff; color: #000000; border-color: #ffffff; }
+    .tcsh-pill { display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; border: 1px solid #ffffff; border-radius: 9999px; background: #000000;
+      color: #ffffff; font-size: 10px; font-weight: 600; text-transform: none; letter-spacing: 0.02em; white-space: nowrap; }
     .tcsh-tui { display: none; flex: 1 1 auto; min-height: 0; background: #000000; padding: 6px; overflow: hidden; }
     .tcsh-tui-host { width: 100%; height: 100%; min-height: 0; }
-    .tcsh.is-tui .tcsh-scroll, .tcsh.is-tui .tcsh-row { display: none; }
+    .tcsh.is-tui .tcsh-scroll, .tcsh.is-tui .tcsh-composer { display: none; }
     .tcsh.is-tui .tcsh-tui { display: flex; flex-direction: column; }
-    .tcsh-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; cursor: text; background: #000000; }
-    .tcsh-log { min-height: 100%; display: flex; flex-direction: column; justify-content: flex-end; padding: 8px 12px 4px; gap: 1px; user-select: text; }
-    .tcsh-help { color: #a3a3a3; margin: 0 0 4px; white-space: pre-wrap; }
-    .tcsh-cmd { margin-top: 6px; word-break: break-word; color: #f5f5f5; }
+    .tcsh-scroll { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; cursor: text; background: #000000; }
+
+    /* Welcome / 2x2 starter cards */
+    .tcsh-welcome { flex-shrink: 0; margin: auto; width: 100%; max-width: 720px; text-align: center; padding: 14px 16px;
+      display: flex; flex-direction: column; align-items: center; gap: 16px; }
+    .tcsh-welcome-head h2 { margin: 0 0 5px; font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-size: 19px; font-weight: 600; letter-spacing: -0.02em; color: #ffffff; }
+    .tcsh-welcome-head p { margin: 0; font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-size: 12.5px; color: #9a9a9a; }
+    .tcsh-starters { width: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .tcsh-starter { text-align: left; background: #0b0b0b; border: 1px solid #262626; border-radius: 12px; padding: 12px 14px;
+      cursor: pointer; transition: all 0.15s ease; display: flex; flex-direction: column; gap: 5px; color: #f5f5f5; font: inherit; }
+    .tcsh-starter:hover { border-color: #ffffff; background: #121212; transform: translateY(-1px); }
+    .tcsh-starter-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .tcsh-starter-title { font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; font-weight: 600; color: #ffffff; }
+    .tcsh-starter-arrow { font-size: 12px; color: #737373; }
+    .tcsh-starter:hover .tcsh-starter-arrow { color: #ffffff; }
+    .tcsh-starter-desc { font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 11.5px; color: #9e9e9e; line-height: 1.4; }
+    .tcsh-starter-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 2px; }
+    .tcsh-tag { font-size: 10px; padding: 1px 6px; border-radius: 6px; background: #161616; border: 1px solid #2c2c2c; color: #cfcfcf; }
+
+    /* Live Agents 3x2 grid */
+    .tcsh-agents { display: none; flex-shrink: 0; margin: auto; width: 100%; max-width: 720px; flex-direction: column; gap: 14px; padding: 14px 16px; }
+    .tcsh-agents.is-visible { display: flex; }
+    .tcsh-agents-head { text-align: center; }
+    .tcsh-agents-head h2 { margin: 0 0 4px; font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 17px; font-weight: 600; color: #ffffff; }
+    .tcsh-agents-head p { margin: 0; font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; color: #9a9a9a; }
+    .tcsh-agents-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+    .tcsh-agent-card { background: #0c0c0c; border: 1px solid #282828; border-radius: 12px; padding: 12px; cursor: pointer;
+      transition: all 0.15s ease; text-align: left; color: #f5f5f5; font: inherit; display: flex; flex-direction: column; gap: 4px; }
+    .tcsh-agent-card:hover { border-color: #ffffff; background: #141414; }
+    .tcsh-agent-name { font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; font-weight: 600; color: #ffffff; }
+    .tcsh-agent-sub { font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 11px; color: #969696; line-height: 1.35; }
+    .tcsh-agent-badge { align-self: flex-start; margin-top: 4px; font-size: 9.5px; padding: 1px 7px; border-radius: 9999px; border: 1px solid #3a3a3a; color: #d4d4d4; }
+
+    /* Scannable output cards */
+    .tcsh-log { display: none; flex-direction: column; gap: 10px; padding: 12px 14px; user-select: text; width: 100%; }
+    .tcsh-entry { background: #0b0b0b; border: 1px solid #242424; border-left: 2.5px solid #ffffff; border-radius: 10px; padding: 10px 13px;
+      display: flex; flex-direction: column; gap: 6px; }
+    .tcsh-entry-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+    .tcsh-cmd { margin: 0; word-break: break-word; color: #ffffff; font-weight: 600; flex: 1 1 auto; min-width: 0; }
     .tcsh-ps { font-weight: 700; color: #ffffff; }
-    .tcsh-out { margin: 0; padding-left: 8px; white-space: pre-wrap; word-break: break-word; font: inherit; color: #f5f5f5; }
+    .tcsh-entry-acts { display: inline-flex; align-items: center; gap: 4px; flex: 0 0 auto; opacity: 0.55; transition: opacity 0.15s ease; }
+    .tcsh-entry:hover .tcsh-entry-acts, .tcsh-entry:focus-within .tcsh-entry-acts { opacity: 1; }
+    .tcsh-entry-btn { font: inherit; font-size: 10px; padding: 1px 8px; border-radius: 9999px; border: 1px solid #2e2e2e; background: #141414; color: #bdbdbd; cursor: pointer; }
+    .tcsh-entry-btn:hover { background: #ffffff; color: #000000; border-color: #ffffff; }
+    .tcsh-out { margin: 0; white-space: pre-wrap; word-break: break-word; font: inherit; color: #dedede; line-height: 1.5; }
     .tcsh-out.tcsh-err { color: #d4d4d4; }
-    .tcsh-note { margin-top: 6px; color: #f5f5f5; word-break: break-word; }
-    .tcsh-media { margin-top: 8px; padding: 8px; border: 1px solid #2e2e2e; border-radius: 6px; background: #0c0c0c; display: inline-block; max-width: 100%; }
+    .tcsh-note { margin-top: 4px; padding: 6px 8px; border-radius: 8px; background: #101010; border: 1px solid #262626; color: #f5f5f5; word-break: break-word; }
+    .tcsh-media { margin-top: 6px; padding: 8px; border: 1px solid #2e2e2e; border-radius: 6px; background: #0c0c0c; display: inline-block; max-width: 100%; }
     .tcsh-media img { display: block; max-width: 340px; max-height: 340px; width: auto; height: auto; border-radius: 4px; border: 1px solid #2e2e2e; }
-    .tcsh-media-meta { margin-top: 6px; font-size: 12px; color: #a3a3a3; }
+    .tcsh-media-meta { margin-top: 6px; font-size: 11px; color: #a3a3a3; }
     .tcsh-media-meta a { color: #ffffff; text-decoration: underline; word-break: break-all; }
-    .tcsh-row { display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-top: 1px solid #2e2e2e; background: #0c0c0c; flex: 0 0 auto; margin: 0; }
+
+    /* Guided Composer + Categorized Slash Palette */
+    .tcsh-composer { position: relative; background: #0c0c0c; border-top: 1px solid #242424; padding: 7px 12px 9px; flex: 0 0 auto; }
+    .tcsh-palette { display: none; position: absolute; bottom: calc(100% + 6px); left: 12px; width: 440px; max-width: calc(100% - 24px);
+      max-height: min(320px, 60vh); overflow-y: auto; overscroll-behavior: contain; background: #0c0c0c; border: 1.5px solid #ffffff;
+      border-radius: 12px; padding: 8px; z-index: 35; box-shadow: 0 -16px 48px rgba(0, 0, 0, 0.85); }
+    .tcsh-palette.is-open { display: block; }
+    .tcsh-pal-group { margin-bottom: 8px; }
+    .tcsh-pal-group:last-child { margin-bottom: 0; }
+    .tcsh-pal-label { font-size: 9.5px; text-transform: uppercase; letter-spacing: 0.08em; color: #7a7a7a; padding: 2px 6px 4px; }
+    .tcsh-pal-item { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 5px 8px;
+      border: 0; border-radius: 7px; background: transparent; color: #f0f0f0; cursor: pointer; text-align: left; font: inherit; }
+    .tcsh-pal-item:hover { background: #ffffff; color: #000000; }
+    .tcsh-pal-cmd { font-size: 11.5px; font-weight: 700; white-space: nowrap; }
+    .tcsh-pal-desc { font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 11.5px; color: #9a9a9a; text-align: right; }
+    .tcsh-pal-item:hover .tcsh-pal-desc { color: #333333; }
+    .tcsh-hint { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 16px; margin-bottom: 6px;
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 11px; color: #8c8c8c; }
+    .tcsh-hint-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .tcsh-hint-text code { font-family: "JetBrains Mono", ui-monospace, monospace; color: #ffffff; background: #1a1a1a; padding: 1px 4px; border-radius: 4px; }
+    .tcsh-reset-link { flex: 0 0 auto; border: 0; background: transparent; color: #d4d4d4; font: inherit; font-size: 11px; text-decoration: underline; cursor: pointer; padding: 0; }
+    .tcsh-reset-link:hover { color: #ffffff; }
+    .tcsh-row { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border: 1px solid #333333; border-radius: 10px; background: #000000; flex: 0 0 auto; margin: 0; }
+    .tcsh-row:focus-within { border-color: #ffffff; }
+    .tcsh-slash-btn { flex: 0 0 auto; font: inherit; font-size: 10.5px; font-weight: 700; padding: 4px 9px; border-radius: 7px; border: 1px solid #3a3a3a;
+      background: #141414; color: #ffffff; cursor: pointer; white-space: nowrap; }
+    .tcsh-slash-btn:hover, .tcsh-slash-btn.is-open { background: #ffffff; color: #000000; border-color: #ffffff; }
     .tcsh-row .tcsh-ps { flex: 0 0 auto; }
-    .tcsh .tcsh-input { flex: 1 1 auto; min-width: 0; background: transparent !important; border: 0 !important; outline: 0; box-shadow: none; color: #f5f5f5 !important;
-      caret-color: #ffffff; font: inherit; padding: 2px 0; border-radius: 0 !important; }
-    .tcsh .tcsh-input::placeholder { color: #737373 !important; }
-    .tcsh-run { flex: 0 0 auto; font: inherit; font-size: 10px; font-weight: 700; padding: 2px 10px; border: 1px solid #ffffff; border-radius: 9999px; background: #ffffff; color: #000000; cursor: pointer; }
+    .tcsh form.tcsh-row input.tcsh-input { flex: 1 1 auto; min-width: 0; background: transparent !important; border: 0 !important; outline: 0 !important;
+      box-shadow: none !important; color: #f5f5f5 !important; caret-color: #ffffff; font: inherit; padding: 3px 2px; border-radius: 0 !important; }
+    .tcsh form.tcsh-row input.tcsh-input::placeholder { color: #737373 !important; }
+    .tcsh-run { flex: 0 0 auto; font: inherit; font-size: 11px; font-weight: 700; padding: 4px 12px; border: 1px solid #ffffff; border-radius: 7px;
+      background: #ffffff; color: #000000; cursor: pointer; white-space: nowrap; }
     .tcsh-run:hover { opacity: 0.88; }
+
+    /* Compact variant for docked #idePanel / #ideTermMount (fits 210px height cleanly) */
+    .tcsh.tcsh--compact .tcsh-bar { padding: 3px 8px; gap: 4px; }
+    .tcsh.tcsh--compact .tcsh-welcome { padding: 4px 8px; gap: 5px; }
+    .tcsh.tcsh--compact .tcsh-welcome-head h2 { font-size: 13px; margin: 0; line-height: 1.25; }
+    .tcsh.tcsh--compact .tcsh-welcome-head p,
+    .tcsh.tcsh--compact .tcsh-starter-desc,
+    .tcsh.tcsh--compact .tcsh-starter-tags,
+    .tcsh.tcsh--compact .tcsh-hint-text,
+    .tcsh.tcsh--compact .tcsh-agents-head p,
+    .tcsh.tcsh--compact .tcsh-agent-sub,
+    .tcsh.tcsh--compact .tcsh-agent-badge { display: none; }
+    .tcsh.tcsh--compact .tcsh-starters { gap: 5px; }
+    .tcsh.tcsh--compact .tcsh-starter { padding: 5px 8px; border-radius: 8px; gap: 0; }
+    .tcsh.tcsh--compact .tcsh-starter-title { font-size: 11px; }
+    .tcsh.tcsh--compact .tcsh-agents { padding: 6px 8px; gap: 6px; }
+    .tcsh.tcsh--compact .tcsh-agents-head h2 { font-size: 13px; margin: 0; }
+    .tcsh.tcsh--compact .tcsh-agents-grid { gap: 5px; }
+    .tcsh.tcsh--compact .tcsh-agent-card { padding: 5px 8px; border-radius: 8px; }
+    .tcsh.tcsh--compact .tcsh-agent-name { font-size: 11.5px; }
+    .tcsh.tcsh--compact .tcsh-composer { padding: 4px 8px 5px; }
+    .tcsh.tcsh--compact .tcsh-row { padding: 4px 7px; }
+    .tcsh.tcsh--compact .tcsh-row .tcsh-ps { max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .tcsh.tcsh--compact .tcsh-hint { min-height: 0; margin-bottom: 0; justify-content: flex-end; }
+    .tcsh.tcsh--compact .tcsh-reset-link { margin-bottom: 3px; font-size: 10px; }
+    .tcsh.tcsh--compact .tcsh-palette { max-height: 150px; }
+
+    @media (max-width: 640px) {
+      .tcsh-agents-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 560px) {
+      .tcsh-row { flex-wrap: wrap; gap: 6px; padding: 6px 8px; }
+      .tcsh-row .tcsh-ps { max-width: calc(100% - 86px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .tcsh form.tcsh-row input.tcsh-input { flex: 1 1 160px; min-width: 140px; }
+      .tcsh-run { margin-left: auto; }
+    }
+    @media (max-width: 520px) {
+      .tcsh-starters, .tcsh-agents-grid { grid-template-columns: 1fr; }
+    }
 """
 
 SHELL_JS = r"""
@@ -582,6 +696,102 @@ SHELL_JS = r"""
       }
     }
 
+    const TC_SHELL_HINTS = {
+      '/image': '<code>/image</code> — Generate a 2D image and save it straight to your Space.',
+      '/video': '<code>/video</code> — Generate a short video clip via the omni-modal router.',
+      '/3d': '<code>/3d</code> — Create a 3D .glb mesh with Hyper3D Rodin.',
+      '/atlas': '<code>/atlas</code> — Build a World Labs Atlas v2 spatial world or splat.',
+      '/audio': '<code>/audio</code> — Generate music or audio tracks into your Space.',
+      '/rig': '<code>/rig</code> — Auto-rig and animate a 3D character mesh.',
+      '/text': '<code>/text</code> — Generate or transform text and documents.',
+      '/mux': '<code>/mux</code> — Combine or mux audio and video assets.',
+      'ls': '<code>ls</code> — List all files and folders in your Space.',
+      'tree': '<code>tree</code> — Show a visual folder tree of your Space.',
+      'cat': '<code>cat</code> — Print the contents of a file in your Space.',
+      'open': '<code>open</code> — Open a file in the Workstation editor.',
+      'run': '<code>run</code> — Execute a Python or JS file in the safe sandbox.',
+      'runs': '<code>runs</code> — List recent sandbox execution runs.',
+      'py': '<code>py</code> — Run a quick line of Python in the sandbox.',
+      'brew': '<code>brew</code> — Install CLI packages with TinCan Homebrew.',
+      'status': '<code>status</code> — Check live mesh room &amp; peer connection.',
+      'drive': '<code>drive</code> — Check local Drive Mirror sync status.',
+      'harness': '<code>harness</code> — Inspect or run coding harnesses in your Space.',
+      'tui': '<code>tui</code> — Launch a full interactive xterm.js TUI session.'
+    };
+    const TC_SHELL_DEFAULT_HINT = 'Tip: Just type normally (like <code>show my files</code>) or click <code>/ Tools</code> to browse commands.';
+    const TC_PALETTE_GROUPS = [
+      {
+        label: 'Create',
+        items: [
+          { cmd: '/image ', label: '/image', desc: 'Generate a 2D image into your Space', auto: false },
+          { cmd: '/video ', label: '/video', desc: 'Generate a short video clip', auto: false },
+          { cmd: '/3d ', label: '/3d', desc: 'Generate a 3D Rodin .glb model', auto: false },
+          { cmd: '/atlas ', label: '/atlas', desc: 'World Labs Atlas spatial scene or splat', auto: false },
+          { cmd: '/audio ', label: '/audio', desc: 'Generate music or sound effects', auto: false },
+          { cmd: '/rig ', label: '/rig', desc: 'Auto-rig & animate a 3D mesh', auto: false },
+          { cmd: '/text ', label: '/text', desc: 'Generate or transform text', auto: false },
+          { cmd: '/mux ', label: '/mux', desc: 'Mux audio and video assets', auto: false }
+        ]
+      },
+      {
+        label: 'Files & Code',
+        items: [
+          { cmd: 'ls', label: 'ls', desc: 'List files in your Space', auto: true },
+          { cmd: 'tree', label: 'tree', desc: 'Show folder tree', auto: true },
+          { cmd: 'cat ', label: 'cat', desc: 'Print a file in your Space', auto: false },
+          { cmd: 'open ', label: 'open', desc: 'Open a file in Workstation', auto: false },
+          { cmd: 'run ', label: 'run', desc: 'Run a script in the sandbox', auto: false },
+          { cmd: 'py ', label: 'py', desc: 'Run Python in the sandbox', auto: false }
+        ]
+      },
+      {
+        label: 'Live Agents',
+        items: [
+          { cmd: 'tui claude', label: 'tui claude', desc: 'Interactive Claude Code TUI', auto: true },
+          { cmd: 'tui opencode', label: 'tui opencode', desc: 'Interactive OpenCode TUI', auto: true },
+          { cmd: 'tui codex', label: 'tui codex', desc: 'Interactive Codex TUI', auto: true },
+          { cmd: 'tui goose', label: 'tui goose', desc: 'Interactive Goose TUI', auto: true },
+          { cmd: 'tui dsx', label: 'tui dsx', desc: 'Interactive DSX TUI', auto: true },
+          { cmd: 'tui bash', label: 'tui bash', desc: 'Direct Bash shell in your Space', auto: true }
+        ]
+      },
+      {
+        label: 'System',
+        items: [
+          { cmd: 'status', label: 'status', desc: 'Check mesh connection & room status', auto: true },
+          { cmd: 'drive', label: 'drive', desc: 'Check local Drive Mirror status', auto: true },
+          { cmd: 'brew ', label: 'brew', desc: 'Install CLI tools via TinCan Homebrew', auto: false },
+          { cmd: 'harnesses', label: 'harnesses', desc: 'List installed coding harnesses', auto: true },
+          { cmd: 'help', label: 'help', desc: 'Show full command reference', auto: true }
+        ]
+      }
+    ];
+    const TC_TUI_CARDS_HTML =
+      '<button type="button" class="tcsh-agent-card" data-tui="claude" title="Launch interactive Claude Code TUI">' +
+        '<div class="tcsh-agent-name">Claude Code</div>' +
+        '<div class="tcsh-agent-sub">Full interactive Anthropic coding agent TUI</div>' +
+        '<span class="tcsh-agent-badge">Recommended</span></button>' +
+      '<button type="button" class="tcsh-agent-card" data-tui="opencode" title="Launch interactive OpenCode TUI">' +
+        '<div class="tcsh-agent-name">OpenCode</div>' +
+        '<div class="tcsh-agent-sub">Multi-provider open-source coding TUI</div>' +
+        '<span class="tcsh-agent-badge">OpenRouter</span></button>' +
+      '<button type="button" class="tcsh-agent-card" data-tui="codex" title="Launch interactive Codex TUI">' +
+        '<div class="tcsh-agent-name">Codex</div>' +
+        '<div class="tcsh-agent-sub">Interactive Codex CLI agent session</div>' +
+        '<span class="tcsh-agent-badge">Agent TUI</span></button>' +
+      '<button type="button" class="tcsh-agent-card" data-tui="goose" title="Launch interactive Goose TUI">' +
+        '<div class="tcsh-agent-name">Goose</div>' +
+        '<div class="tcsh-agent-sub">Autonomous task &amp; file-editing agent</div>' +
+        '<span class="tcsh-agent-badge">Agent TUI</span></button>' +
+      '<button type="button" class="tcsh-agent-card" data-tui="dsx" title="Launch interactive DSX TUI">' +
+        '<div class="tcsh-agent-name">DSX</div>' +
+        '<div class="tcsh-agent-sub">Lightweight fallback coding harness</div>' +
+        '<span class="tcsh-agent-badge">Fallback</span></button>' +
+      '<button type="button" class="tcsh-agent-card" data-tui="bash" title="Launch interactive bash shell in .space">' +
+        '<div class="tcsh-agent-name">Bash Shell</div>' +
+        '<div class="tcsh-agent-sub">Direct POSIX shell inside your Space</div>' +
+        '<span class="tcsh-agent-badge">Direct CLI</span></button>';
+
     window.TinCanShell = (function () {
       const instances = [];
 
@@ -610,38 +820,171 @@ SHELL_JS = r"""
         opts = opts || {};
         el.classList.add('tcsh');
         el.setAttribute('data-tc-shell', '1');
+        const isCompact = Boolean(
+          opts.compact ||
+          el.getAttribute('data-shell-compact') === '1' ||
+          el.id === 'ideTermMount' ||
+          (el.closest && el.closest('#idePanel'))
+        );
+        if (isCompact) el.classList.add('tcsh--compact');
+
+        const paletteHtml = TC_PALETTE_GROUPS.map((g) => (
+          '<div class="tcsh-pal-group"><div class="tcsh-pal-label">' + termEsc(g.label) + '</div>' +
+          g.items.map((it) => (
+            '<button type="button" class="tcsh-pal-item" role="menuitem" data-cmd="' + termEsc(it.cmd) + '" data-autorun="' + (it.auto ? '1' : '0') + '">' +
+            '<span class="tcsh-pal-cmd">' + termEsc(it.label) + '</span>' +
+            '<span class="tcsh-pal-desc">' + termEsc(it.desc) + '</span></button>'
+          )).join('') +
+          '</div>'
+        )).join('');
+
+        const agentsHtml = TC_TUI_CARDS_HTML;
+
         el.innerHTML =
-          '<div class="tcsh-bar"><span class="tcsh-dots" aria-hidden="true"><i class="tcsh-dot tcsh-dot--r"></i><i class="tcsh-dot tcsh-dot--y"></i><i class="tcsh-dot tcsh-dot--g"></i></span><span>' + termEsc(opts.title || 'Shell') + '</span>' +
-          '<button type="button" data-tui="claude" title="Launch interactive Claude Code TUI">Claude TUI</button>' +
-          '<button type="button" data-tui="opencode" title="Launch interactive OpenCode TUI">OpenCode TUI</button>' +
-          '<button type="button" data-tui="dsx" title="Launch interactive DSX TUI">DSX TUI</button>' +
-          '<button type="button" data-tui="codex" title="Launch interactive Codex TUI">Codex TUI</button>' +
-          '<button type="button" data-tui="goose" title="Launch interactive Goose TUI">Goose TUI</button>' +
-          '<button type="button" data-tui="bash" title="Launch interactive bash shell in .space">Bash</button>' +
-          '<span class="tcsh-spacer"></span>' +
-          '<button type="button" data-act="sync" style="display:none" title="Sync TUI file edits to .space">↻ Sync</button>' +
-          '<button type="button" data-act="shell" style="display:none" title="Return to command shell">Command Shell</button>' +
-          '<button type="button" data-act="stop" style="display:none" title="Close live TUI session">Stop TUI</button>' +
-          '<button type="button" data-act="theme" data-tc-theme-toggle="1" onclick="if(window.TinCanTheme)window.TinCanTheme.toggle()" title="Toggle TinCan Dark / Light Mode">☾ Dark</button>' +
-          '<button type="button" data-act="clear">Clear</button><span class="tcsh-pill" data-role="pill">Ready</span></div>' +
-          '<div class="tcsh-scroll" data-role="scroll"><div class="tcsh-log" data-role="log" role="log" aria-live="polite"></div></div>' +
+          '<div class="tcsh-bar">' +
+            '<span class="tcsh-dots" aria-hidden="true"><i class="tcsh-dot tcsh-dot--r"></i><i class="tcsh-dot tcsh-dot--y"></i><i class="tcsh-dot tcsh-dot--g"></i></span>' +
+            '<span class="tcsh-title">' + termEsc(opts.title || 'Shell') + '</span>' +
+            '<div class="tcsh-tabs" role="tablist">' +
+              '<button type="button" class="tcsh-tab is-active" data-tab="ask" role="tab" aria-selected="true">Ask &amp; Run</button>' +
+              '<button type="button" class="tcsh-tab" data-tab="agents" role="tab" aria-selected="false">Live Agents</button>' +
+            '</div>' +
+            '<span class="tcsh-spacer"></span>' +
+            '<button type="button" data-act="sync" style="display:none" title="Sync TUI file edits to .space">↻ Sync</button>' +
+            '<button type="button" data-act="shell" style="display:none" title="Return to command shell">Command Shell</button>' +
+            '<button type="button" data-act="stop" style="display:none" title="Close live TUI session">Stop TUI</button>' +
+            '<button type="button" data-act="theme" data-tc-theme-toggle="1" onclick="if(window.TinCanTheme)window.TinCanTheme.toggle()" title="Toggle TinCan Dark / Light Mode">☾ Dark</button>' +
+            '<button type="button" data-act="clear">Clear</button>' +
+            '<span class="tcsh-pill" data-role="pill">Ready</span>' +
+          '</div>' +
+          '<div class="tcsh-scroll" data-role="scroll">' +
+            '<div class="tcsh-welcome" data-role="welcome">' +
+              '<div class="tcsh-welcome-head">' +
+                '<h2>What would you like to do?</h2>' +
+                '<p>Type in plain English, or pick a starter below. CLI &amp; slash commands work too.</p>' +
+              '</div>' +
+              '<div class="tcsh-starters">' +
+                '<button type="button" class="tcsh-starter" data-starter="create">' +
+                  '<div class="tcsh-starter-top"><span class="tcsh-starter-title">Create Media</span><span class="tcsh-starter-arrow">→</span></div>' +
+                  '<div class="tcsh-starter-desc">Generate an image, video, audio clip, 3D model, or Atlas world.</div>' +
+                  '<div class="tcsh-starter-tags"><span class="tcsh-tag">/image</span><span class="tcsh-tag">/video</span><span class="tcsh-tag">/3d</span><span class="tcsh-tag">/atlas</span></div>' +
+                '</button>' +
+                '<button type="button" class="tcsh-starter" data-starter="files">' +
+                  '<div class="tcsh-starter-top"><span class="tcsh-starter-title">Work on Files</span><span class="tcsh-starter-arrow">→</span></div>' +
+                  '<div class="tcsh-starter-desc">Browse your Space, read code, or run a script in the sandbox.</div>' +
+                  '<div class="tcsh-starter-tags"><span class="tcsh-tag">ls</span><span class="tcsh-tag">tree</span><span class="tcsh-tag">run</span><span class="tcsh-tag">py</span></div>' +
+                '</button>' +
+                '<button type="button" class="tcsh-starter" data-starter="agents">' +
+                  '<div class="tcsh-starter-top"><span class="tcsh-starter-title">Launch a Coding Agent</span><span class="tcsh-starter-arrow">→</span></div>' +
+                  '<div class="tcsh-starter-desc">Open a full interactive AI terminal (Claude, OpenCode, Codex, Goose, DSX).</div>' +
+                  '<div class="tcsh-starter-tags"><span class="tcsh-tag">Claude TUI</span><span class="tcsh-tag">OpenCode</span><span class="tcsh-tag">Bash</span></div>' +
+                '</button>' +
+                '<button type="button" class="tcsh-starter" data-starter="system">' +
+                  '<div class="tcsh-starter-top"><span class="tcsh-starter-title">System &amp; Install</span><span class="tcsh-starter-arrow">→</span></div>' +
+                  '<div class="tcsh-starter-desc">Check mesh status, Drive sync, TinCan Brew, or One-Click Install.</div>' +
+                  '<div class="tcsh-starter-tags"><span class="tcsh-tag">status</span><span class="tcsh-tag">drive</span><span class="tcsh-tag">brew</span></div>' +
+                '</button>' +
+              '</div>' +
+            '</div>' +
+            '<div class="tcsh-agents" data-role="agents">' +
+              '<div class="tcsh-agents-head">' +
+                '<h2>Pick a Live Interactive Terminal</h2>' +
+                '<p>Launches a real xterm.js session mounted directly to your Space. Auto-syncs edits back.</p>' +
+              '</div>' +
+              '<div class="tcsh-agents-grid">' + agentsHtml + '</div>' +
+            '</div>' +
+            '<div class="tcsh-log" data-role="log" role="log" aria-live="polite"></div>' +
+          '</div>' +
           '<div class="tcsh-tui" data-role="tui"><div class="tcsh-tui-host" data-role="tuihost"></div></div>' +
-          '<form class="tcsh-row" autocomplete="off"><span class="tcsh-ps" data-role="prompt"></span>' +
-          '<input class="tcsh-input" data-role="input" type="text" spellcheck="false" autocapitalize="off" aria-label="Shell command" placeholder="' +
-          termEsc(opts.placeholder || 'ls, cat /src/main.py, claude, opencode, dsx, ask …') + '" />' +
-          '<button type="submit" class="tcsh-run">RUN</button></form>';
+          '<div class="tcsh-composer" data-role="composer">' +
+            '<div class="tcsh-palette" data-role="palette" role="menu" aria-label="Slash commands and tools">' + paletteHtml + '</div>' +
+            '<div class="tcsh-hint" data-role="hintrow">' +
+              '<span class="tcsh-hint-text" data-role="hint">' + TC_SHELL_DEFAULT_HINT + '</span>' +
+              '<button type="button" class="tcsh-reset-link" data-role="resetlink" style="display:none">Back to starters</button>' +
+            '</div>' +
+            '<form class="tcsh-row" autocomplete="off">' +
+              '<button type="button" class="tcsh-slash-btn" data-role="slashbtn" aria-expanded="false">/ Tools</button>' +
+              '<span class="tcsh-ps" data-role="prompt"></span>' +
+              '<input class="tcsh-input" data-role="input" type="text" spellcheck="false" autocapitalize="off" aria-label="Shell command" placeholder="' +
+              termEsc(opts.placeholder || 'Ask anything in plain English, or type / for tools…') + '" />' +
+              '<button type="submit" class="tcsh-run">Run ↵</button>' +
+            '</form>' +
+          '</div>';
         const $ = (r) => el.querySelector('[data-role="' + r + '"]');
         const log = $('log'), scroll = $('scroll'), input = $('input'), pill = $('pill'), ps = $('prompt'), tuiHost = $('tuihost');
+        const welcomeEl = $('welcome'), agentsEl = $('agents'), composer = $('composer'), palette = $('palette');
+        const slashBtn = $('slashbtn'), hintEl = $('hint'), resetLink = $('resetlink');
         const syncBtn = el.querySelector('[data-act="sync"]');
         const shellBtn = el.querySelector('[data-act="shell"]');
         const stopBtn = el.querySelector('[data-act="stop"]');
         const history = [];
         let hIdx = 0;
         let tuiState = null;
+        let activeTab = 'ask';
 
         const refreshPrompt = () => { ps.textContent = termPrompt(); };
         const toBottom = () => { scroll.scrollTop = scroll.scrollHeight; };
         const setPill = (t) => { pill.textContent = t; };
+        const idlePill = () => (tuiState && tuiState.app ? ('TUI bg: ' + tuiState.app) : 'Ready');
+
+        function updateView() {
+          const hasEntries = log.children.length > 0;
+          el.querySelectorAll('.tcsh-tab').forEach((b) => {
+            const on = b.getAttribute('data-tab') === activeTab;
+            b.classList.toggle('is-active', on);
+            b.setAttribute('aria-selected', on ? 'true' : 'false');
+          });
+          if (welcomeEl) welcomeEl.style.display = (activeTab === 'ask' && !hasEntries) ? '' : 'none';
+          if (agentsEl) {
+            agentsEl.classList.toggle('is-visible', activeTab === 'agents');
+            agentsEl.style.display = activeTab === 'agents' ? 'flex' : 'none';
+          }
+          log.style.display = (activeTab === 'ask' && hasEntries) ? 'flex' : 'none';
+          if (resetLink) resetLink.style.display = hasEntries ? '' : 'none';
+        }
+
+        function switchTab(tab) {
+          if (el.classList.contains('is-tui')) showCommandShell();
+          activeTab = tab === 'agents' ? 'agents' : 'ask';
+          updateView();
+        }
+
+        function updateHint(val, customText) {
+          if (!hintEl) return;
+          if (customText) {
+            hintEl.textContent = customText;
+            return;
+          }
+          const trimmed = String(val || '').trim().toLowerCase();
+          if (!trimmed) {
+            hintEl.innerHTML = TC_SHELL_DEFAULT_HINT;
+            return;
+          }
+          const keys = Object.keys(TC_SHELL_HINTS);
+          const match = keys.find((k) => (
+            k.startsWith('/') || k === 'harness'
+              ? trimmed.startsWith(k)
+              : (trimmed === k || trimmed.startsWith(k + ' '))
+          ));
+          hintEl.innerHTML = match ? TC_SHELL_HINTS[match] : TC_SHELL_DEFAULT_HINT;
+        }
+
+        function togglePalette(force) {
+          if (!palette || !slashBtn) return;
+          const open = typeof force === 'boolean' ? force : !palette.classList.contains('is-open');
+          if (open && scroll && scroll.clientHeight > 0) {
+            palette.style.maxHeight = Math.max(110, Math.min(isCompact ? 150 : 320, scroll.clientHeight - 12)) + 'px';
+          }
+          palette.classList.toggle('is-open', open);
+          slashBtn.classList.toggle('is-open', open);
+          slashBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        }
+
+        function prefillInput(text, customHint) {
+          input.value = text;
+          input.focus();
+          updateHint(text, customHint);
+        }
+
         function setTuiActiveButtons(activeApp) {
           el.querySelectorAll('[data-tui]').forEach(b => b.classList.toggle('is-active', !!activeApp && b.getAttribute('data-tui') === activeApp));
           const hasTui = !!tuiState;
@@ -666,7 +1009,7 @@ SHELL_JS = r"""
           } catch (e) { return []; }
         }
         async function stopTui() {
-          if (!tuiState) { el.classList.remove('is-tui'); setTuiActiveButtons(null); return; }
+          if (!tuiState) { el.classList.remove('is-tui'); setTuiActiveButtons(null); updateView(); return; }
           const st = tuiState;
           tuiState = null;
           clearInterval(st.syncTimer);
@@ -686,12 +1029,14 @@ SHELL_JS = r"""
           el.classList.remove('is-tui');
           setPill('Ready');
           setTuiActiveButtons(null);
+          updateView();
           input.focus();
         }
         function showCommandShell() {
           el.classList.remove('is-tui');
-          setPill(tuiState ? ('TUI bg: ' + tuiState.app) : 'Ready');
+          setPill(idlePill());
           setTuiActiveButtons(tuiState ? tuiState.app : null);
+          updateView();
           input.focus();
         }
         async function openTui(appId) {
@@ -708,6 +1053,7 @@ SHELL_JS = r"""
           el.classList.add('is-tui');
           tuiHost.innerHTML = '';
           setPill('Starting ' + appId + '…');
+          setTuiActiveButtons(appId);
           let term = null, fit = null;
           if (typeof window.Terminal === 'function') {
             term = new window.Terminal({
@@ -731,22 +1077,29 @@ SHELL_JS = r"""
           }
           const cols = (term && term.cols) || 100;
           const rows = (term && term.rows) || 30;
-          const r = await fetch('/api/terminal/pty/start', {
-            method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              harness: appId,
-              scope: c.scope,
-              owner_id: c.owner,
-              active_file: (typeof window !== 'undefined' && window.currentSpaceFile) || null,
-              cols, rows
-            })
-          });
-          const d = await r.json();
-          if (!r.ok || d.status === 'error') {
-            const err = (d && d.error) || ('HTTP ' + r.status);
+          let d;
+          try {
+            const r = await fetch('/api/terminal/pty/start', {
+              method: 'POST', headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                harness: appId,
+                scope: c.scope,
+                owner_id: c.owner,
+                active_file: (typeof window !== 'undefined' && window.currentSpaceFile) || null,
+                cols, rows
+              })
+            });
+            d = await r.json();
+            if (!r.ok || d.status === 'error') {
+              throw new Error((d && d.error) || ('HTTP ' + r.status));
+            }
+          } catch (e) {
+            const err = (e && e.message) ? e.message : String(e || 'TUI error');
             if (term) term.writeln('\x1b[31m[-] ' + err + '\x1b[0m');
+            else tuiHost.innerHTML = '<pre style="color:#f5f5f5;margin:0;padding:8px">[-] ' + termEsc(err) + '</pre>';
             setPill('TUI Error');
-            throw new Error(err);
+            setTuiActiveButtons(null);
+            throw (e instanceof Error ? e : new Error(err));
           }
           const sid = d.session_id;
           const st = { sid, app: d.app_id || appId, ctx: c, term, fit, ws: null, es: null, ro: null, syncTimer: null };
@@ -823,19 +1176,23 @@ SHELL_JS = r"""
           st.syncTimer = setInterval(() => syncTuiSpace(true), 4000);
           return st;
         }
-        function intro() {
-          const p = document.createElement('div');
-          p.className = 'tcsh-help';
-          p.textContent = opts.intro || TC_SHELL_INTRO;
-          log.appendChild(p);
-        }
 
-        function clear() { log.innerHTML = ''; intro(); }
+        function clear() {
+          log.innerHTML = '';
+          togglePalette(false);
+          updateHint('');
+          activeTab = 'ask';
+          updateView();
+          if (!el.classList.contains('is-tui')) setPill(idlePill());
+        }
         function note(html) {
+          if (el.classList.contains('is-tui')) showCommandShell();
+          activeTab = 'ask';
           const d = document.createElement('div');
           d.className = 'tcsh-note';
           d.innerHTML = html;
           log.appendChild(d);
+          updateView();
           toBottom();
         }
 
@@ -846,13 +1203,55 @@ SHELL_JS = r"""
           hIdx = history.length;
           refreshPrompt();
           if (line === 'clear') { clear(); return { ok: true, text: '' }; }
+          const parts = line.split(/\s+/);
+          const v = (parts[0] || '').toLowerCase();
+          const hasArg = parts.length > 1;
+          const isTuiLaunch = v === 'tui' || (['claude', 'claude-code', 'opencode', 'dsx', 'codex', 'goose', 'gemini', 'bash', 'sh', 'zsh'].includes(v) && !hasArg);
+          if (el.classList.contains('is-tui') && !isTuiLaunch) showCommandShell();
+          activeTab = 'ask';
+
+          const entry = document.createElement('div');
+          entry.className = 'tcsh-entry';
+          const head = document.createElement('div');
+          head.className = 'tcsh-entry-head';
           const cmdLine = document.createElement('div');
           cmdLine.className = 'tcsh-cmd';
           cmdLine.innerHTML = '<span class="tcsh-ps">' + termEsc(termPrompt()) + '</span> ' + termEsc(line);
+          const acts = document.createElement('div');
+          acts.className = 'tcsh-entry-acts';
+          const copyBtn = document.createElement('button');
+          copyBtn.type = 'button';
+          copyBtn.className = 'tcsh-entry-btn';
+          copyBtn.setAttribute('data-act', 'copy');
+          copyBtn.textContent = 'Copy';
+          const rerunBtn = document.createElement('button');
+          rerunBtn.type = 'button';
+          rerunBtn.className = 'tcsh-entry-btn';
+          rerunBtn.setAttribute('data-act', 'rerun');
+          rerunBtn.textContent = 'Re-run';
+          acts.appendChild(copyBtn);
+          acts.appendChild(rerunBtn);
+          head.appendChild(cmdLine);
+          head.appendChild(acts);
           const out = document.createElement('pre');
           out.className = 'tcsh-out';
-          log.appendChild(cmdLine);
-          log.appendChild(out);
+          entry.appendChild(head);
+          entry.appendChild(out);
+          log.appendChild(entry);
+          updateView();
+
+          copyBtn.addEventListener('click', () => {
+            const txt = out.textContent || '';
+            if (typeof copyToClipboard === 'function') {
+              copyToClipboard(txt, copyBtn);
+            } else if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+              navigator.clipboard.writeText(txt).catch(() => {});
+            }
+            copyBtn.textContent = 'Copied';
+            setTimeout(() => { copyBtn.textContent = 'Copy'; }, 1200);
+          });
+          rerunBtn.addEventListener('click', () => { exec(line); });
+
           setPill('Running');
           toBottom();
           const o = Object.assign({}, opts, {
@@ -860,11 +1259,16 @@ SHELL_JS = r"""
             openTui: (appId) => openTui(appId),
           });
           const r = await termInterpret(line, o);
-          if (r.clear) clear();
+          if (r.clear) { clear(); return { ok: true, text: '' }; }
           out.textContent = r.text;
           out.classList.toggle('tcsh-err', !r.ok);
-          if (r.html) note(r.html);
-          if (!el.classList.contains('is-tui')) setPill('Ready');
+          if (r.html) {
+            const n = document.createElement('div');
+            n.className = 'tcsh-note';
+            n.innerHTML = r.html;
+            entry.appendChild(n);
+          }
+          if (!el.classList.contains('is-tui')) setPill(idlePill());
           toBottom();
           return { ok: !!r.ok, text: String(r.text), html: r.html || '', files_mutated: r.files_mutated || [] };
         }
@@ -872,32 +1276,110 @@ SHELL_JS = r"""
         function submit() {
           const v = input.value;
           input.value = '';
+          togglePalette(false);
+          updateHint('');
           return exec(v);
         }
 
         el.querySelector('form').addEventListener('submit', (ev) => { ev.preventDefault(); submit(); });
         el.querySelector('[data-act="clear"]').addEventListener('click', clear);
+        if (resetLink) resetLink.addEventListener('click', clear);
+        if (slashBtn) slashBtn.addEventListener('click', () => togglePalette());
+        el.querySelectorAll('.tcsh-tab').forEach((btn) => btn.addEventListener('click', () => {
+          switchTab(btn.getAttribute('data-tab'));
+        }));
+        el.querySelectorAll('[data-starter]').forEach((card) => card.addEventListener('click', () => {
+          const kind = card.getAttribute('data-starter');
+          if (kind === 'create') prefillInput('/image ', 'Describe what you want to create — e.g. architectural concrete pavilion in morning mist');
+          else if (kind === 'files') exec('tree');
+          else if (kind === 'agents') switchTab('agents');
+          else if (kind === 'system') exec('status');
+        }));
+        el.querySelectorAll('[data-cmd]').forEach((item) => item.addEventListener('click', () => {
+          const cmd = item.getAttribute('data-cmd') || '';
+          const autoRun = item.getAttribute('data-autorun') === '1';
+          togglePalette(false);
+          if (autoRun) exec(cmd);
+          else prefillInput(cmd);
+        }));
         el.querySelectorAll('[data-tui]').forEach(btn => btn.addEventListener('click', () => {
           openTui(btn.getAttribute('data-tui')).catch(() => {});
         }));
         if (syncBtn) syncBtn.addEventListener('click', () => syncTuiSpace(false));
         if (shellBtn) shellBtn.addEventListener('click', showCommandShell);
         if (stopBtn) stopBtn.addEventListener('click', () => stopTui());
-        scroll.addEventListener('click', (ev) => { if (!window.getSelection || window.getSelection().isCollapsed) input.focus(); });
+        scroll.addEventListener('click', (ev) => {
+          if (ev.target && ev.target.closest && ev.target.closest('button, a')) return;
+          if (!window.getSelection || window.getSelection().isCollapsed) input.focus();
+        });
+        input.addEventListener('input', () => {
+          const trimmed = input.value.trim().toLowerCase();
+          if (trimmed === '/') togglePalette(true);
+          else if (!trimmed.startsWith('/')) togglePalette(false);
+          updateHint(input.value);
+        });
         input.addEventListener('keydown', (ev) => {
-          if (ev.key === 'ArrowUp') { if (hIdx > 0) { hIdx--; input.value = history[hIdx]; } ev.preventDefault(); }
+          if (ev.key === 'Escape' && palette && palette.classList.contains('is-open')) {
+            ev.preventDefault();
+            togglePalette(false);
+          }
+          else if (ev.key === 'ArrowUp') { if (hIdx > 0) { hIdx--; input.value = history[hIdx]; } ev.preventDefault(); }
           else if (ev.key === 'ArrowDown') { if (hIdx < history.length - 1) { hIdx++; input.value = history[hIdx]; } else { hIdx = history.length; input.value = ''; } ev.preventDefault(); }
           else if (ev.key === 'l' && ev.ctrlKey) { ev.preventDefault(); clear(); }
           ev.stopPropagation();
         });
+        const onDocClick = (ev) => {
+          if (composer && typeof composer.contains === 'function' && !composer.contains(ev.target)) {
+            togglePalette(false);
+          }
+        };
+        const onEscapeKey = (ev) => {
+          if (ev.key === 'Escape' && palette && palette.classList.contains('is-open')) {
+            ev.preventDefault();
+            ev.stopPropagation();
+            togglePalette(false);
+            input.focus();
+          }
+        };
+        if (typeof el.addEventListener === 'function') {
+          el.addEventListener('keydown', onEscapeKey);
+        }
+        if (typeof document.addEventListener === 'function') {
+          document.addEventListener('click', onDocClick);
+          document.addEventListener('keydown', onEscapeKey);
+        }
 
         refreshPrompt();
-        intro();
-        const inst = { el, history, exec, submit, clear, note, openTui, stopTui, syncTuiSpace, showCommandShell, focus: () => (el.classList.contains('is-tui') && tuiState && tuiState.term ? tuiState.term.focus() : input.focus()), refreshPrompt, destroy() {
-          stopTui();
-          const i = instances.indexOf(inst); if (i >= 0) instances.splice(i, 1);
-          el.__tcShell = null; el.innerHTML = '';
-        } };
+        updateView();
+        const inst = {
+          el,
+          history,
+          exec,
+          submit,
+          clear,
+          note,
+          switchTab,
+          togglePalette,
+          prefill: prefillInput,
+          openTui,
+          stopTui,
+          syncTuiSpace,
+          showCommandShell,
+          focus: () => (el.classList.contains('is-tui') && tuiState && tuiState.term ? tuiState.term.focus() : input.focus()),
+          refreshPrompt,
+          destroy() {
+            if (typeof el.removeEventListener === 'function') {
+              el.removeEventListener('keydown', onEscapeKey);
+            }
+            if (typeof document.removeEventListener === 'function') {
+              document.removeEventListener('click', onDocClick);
+              document.removeEventListener('keydown', onEscapeKey);
+            }
+            stopTui();
+            const i = instances.indexOf(inst); if (i >= 0) instances.splice(i, 1);
+            el.__tcShell = null; el.innerHTML = '';
+          }
+        };
         el.__tcShell = inst;
         instances.push(inst);
         return inst;
@@ -928,18 +1410,31 @@ SHELL_JS = r"""
 
     async function refreshTerminalSpace() {
       termTickClock();
-      const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+      const set = (id, v, title) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.textContent = v;
+        if (title !== undefined) el.title = title;
+      };
       try {
         const s = await termFetchSummary();
-        set('aeonikHeaderCwd', '~/space · ' + termOwner());
-        set('aeonikStatusCwd', '~/space · ' + termOwner());
-        set('termStatusScope', termScope() + ' scope');
-        set('aeonikGitBranch', 'merkle ' + String(s.merkle_root || '–').slice(0, 10));
+        const owner = termOwner();
+        const scope = termScope();
+        set('aeonikHeaderCwd', '~/space · ' + owner);
+        set('aeonikStatusCwd', (owner && owner !== 'default' && owner !== 'default_user') ? ('My Space · ' + owner) : 'My Space', '~/space · ' + owner);
+        set('termStatusScope', scope === 'user' ? 'Personal' : (scope.charAt(0).toUpperCase() + scope.slice(1)), scope + ' scope');
+        set('aeonikGitBranch', '✓ Synced', 'Merkle root: ' + String(s.merkle_root || '–').slice(0, 10));
       } catch (e) {
-        set('aeonikStatusCwd', 'space unavailable: ' + e.message);
+        const msg = e && e.message ? e.message : String(e || 'unavailable');
+        set('aeonikStatusCwd', 'Space Offline', 'space unavailable: ' + msg);
+        set('aeonikGitBranch', 'Sync Offline', msg);
       }
       await termFetchDrive();
-      set('termStatusDrive', termDrive.available ? 'drive: ' + (((termDrive.mirror && termDrive.mirror.places) || []).length) + ' places' : 'drive: off');
+      set(
+        'termStatusDrive',
+        termDrive.available ? ('Drive: Connected (' + (((termDrive.mirror && termDrive.mirror.places) || []).length) + ' places)') : 'Drive: Off',
+        termDrive.available ? ('Mirroring ' + (termDrive.mirror ? termDrive.mirror.root : 'drive')) : 'Click Tools → Drive Mirror or run locally to connect folders'
+      );
     }
     window.addEventListener('tincan:space-changed', () => {
       refreshTerminalSpace();
