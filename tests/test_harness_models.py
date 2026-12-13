@@ -87,6 +87,18 @@ def test_prepare_harness_sandbox_writes_all_provider_models_even_when_scrubbed(t
     assert cat["counts"]["openrouter"] == 4
     assert cat["counts"]["nanogpt"] == 3
 
+    # Claude Code onboarding & trust files must be pre-seeded so setup wizard is skipped
+    claude_json_path = os.path.join(env["HOME"], ".claude.json")
+    claude_settings_path = os.path.join(env["HOME"], ".claude", "settings.json")
+    assert os.path.isfile(claude_json_path)
+    assert os.path.isfile(claude_settings_path)
+    cj = json.loads(open(claude_json_path, encoding="utf-8").read())
+    assert cj["hasCompletedOnboarding"] is True
+    assert cj["theme"] == "dark"
+    assert cj["projects"][tmpdir]["hasTrustDialogAccepted"] is True
+    assert env["CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC"] == "1"
+    assert env["DISABLE_AUTOUPDATER"] == "1"
+
 
 def test_openai_models_list_and_upstream_resolution(monkeypatch) -> None:
     monkeypatch.setenv("OPENROUTER_API_KEY", "sk-or-test")

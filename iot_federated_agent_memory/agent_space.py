@@ -2357,9 +2357,18 @@ def prepare_harness_sandbox_env(
     try:
         from .harness_models import write_harness_model_configs
 
+        api_key_hint = (
+            (extra_env or {}).get("ANTHROPIC_AUTH_TOKEN")
+            or (extra_env or {}).get("ANTHROPIC_API_KEY")
+            or os.environ.get("ANTHROPIC_API_KEY")
+            or ""
+        )
         cfg_info = write_harness_model_configs(
             opencode_cfg_dir=opencode_cfg_dir,
             codex_home=codex_home,
+            sandbox_home=sandbox_home,
+            workspace_dir=tmpdir,
+            api_key_hint=api_key_hint,
             tincan_meta_dir=tincan_meta_dir,
             ai_router=ai_router,
             local_url=sandbox_env["TINCAN_LOCAL_URL"],
@@ -2369,6 +2378,8 @@ def prepare_harness_sandbox_env(
             sandbox_env["TINCAN_MODELS_CATALOG_FILE"] = str(cfg_info["catalog_path"])
     except Exception:
         pass
+    sandbox_env.setdefault("CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC", "1")
+    sandbox_env.setdefault("DISABLE_AUTOUPDATER", "1")
     for key in HARNESS_AUTH_ENV_KEYS:
         if scrub_secrets and key in PTY_SCRUBBED_SECRET_KEYS:
             continue

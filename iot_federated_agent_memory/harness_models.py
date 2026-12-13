@@ -201,16 +201,64 @@ def build_codex_config_toml(
     )
 
 
+def build_claude_onboarding_state(
+    workspace_dir: str,
+    *,
+    api_key_hint: str = "",
+) -> Tuple[Dict[str, Any], Dict[str, Any]]:
+    """Build `$HOME/.claude.json` and `$HOME/.claude/settings.json` to skip first-run setup & trust prompts."""
+    proj_entry = {
+        "allowedTools": [],
+        "hasTrustDialogAccepted": True,
+        "hasCompletedProjectOnboarding": True,
+    }
+    projects: Dict[str, Any] = {}
+    if workspace_dir:
+        projects[workspace_dir] = dict(proj_entry)
+        real_ws = os.path.realpath(workspace_dir)
+        if real_ws != workspace_dir:
+            projects[real_ws] = dict(proj_entry)
+
+    approved_keys: List[str] = []
+    hint = (api_key_hint or "").strip()
+    if hint:
+        approved_keys.append(hint[-20:])
+
+    claude_json: Dict[str, Any] = {
+        "hasCompletedOnboarding": True,
+        "lastOnboardingVersion": "2.1.0",
+        "theme": "dark",
+        "bypassPermissionsModeAccepted": True,
+        "shiftEnterKeyBindingInstalled": True,
+        "customApiKeyResponses": {
+            "approved": approved_keys,
+            "rejected": [],
+        },
+        "projects": projects,
+    }
+    settings_json: Dict[str, Any] = {
+        "theme": "dark",
+        "permissions": {
+            "defaultMode": "acceptEdits",
+        },
+        "skipDangerousModePermissionPrompt": True,
+    }
+    return claude_json, settings_json
+
+
 def write_harness_model_configs(
     *,
     opencode_cfg_dir: str,
     codex_home: str,
+    sandbox_home: Optional[str] = None,
+    workspace_dir: Optional[str] = None,
+    api_key_hint: str = "",
     tincan_meta_dir: Optional[str] = None,
     ai_router: Optional[Any] = None,
     local_url: str = "http://127.0.0.1:8765",
     scrub_secrets: bool = False,
 ) -> Dict[str, Any]:
-    """Write live provider model configs for OpenCode, Codex, and `.tincan/models_catalog.json`."""
+    """Write live provider model configs for OpenCode, Codex, Claude Code (no setup wizard), and `.tincan/models_catalog.json`."""
     models_by_provider = collect_provider_models(ai_router=ai_router)
     os.makedirs(opencode_cfg_dir, exist_ok=True)
     os.makedirs(codex_home, exist_ok=True)
@@ -227,6 +275,23 @@ def write_harness_model_configs(
     codex_path = os.path.join(codex_home, "config.toml")
     with open(codex_path, "w", encoding="utf-8") as cxf:
         cxf.write(build_codex_config_toml(local_url=local_url, scrub_secrets=scrub_secrets))
+
+    claude_json_path = None
+    claude_settings_path = None
+    if sandbox_home:
+        os.makedirs(sandbox_home, exist_ok=True)
+        claude_dir = os.path.join(sandbox_home, ".claude")
+        os.makedirs(claude_dir, exist_ok=True)
+        claude_json, claude_settings = build_claude_onboarding_state(
+            workspace_dir or "",
+            api_key_hint=api_key_hint,
+        )
+        claude_json_path = os.path.join(sandbox_home, ".claude.json")
+        with open(claude_json_path, "w", encoding="utf-8") as cjf:
+            json.dump(claude_json, cjf, indent=2)
+        claude_settings_path = os.path.join(claude_dir, "settings.json")
+        with open(claude_settings_path, "w", encoding="utf-8") as csf:
+            json.dump(claude_settings, csf, indent=2)
 
     catalog_path = None
     if tincan_meta_dir:
@@ -245,6 +310,8 @@ def write_harness_model_configs(
     return {
         "opencode_path": opencode_path,
         "codex_path": codex_path,
+        "claude_json_path": claude_json_path,
+        "claude_settings_path": claude_settings_path,
         "catalog_path": catalog_path,
         "counts": {k: len(v) for k, v in models_by_provider.items()},
     }
