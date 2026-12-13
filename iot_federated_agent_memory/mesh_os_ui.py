@@ -14360,5 +14360,8 @@ MESH_OS_HTML_UI = apply_zen_shell(MESH_OS_HTML_UI)
 
 # Shared Celadon window chrome: one titlebar component, design tokens, fonts, legacy palette compiler.
 from .window_chrome import apply_window_chrome  # noqa: E402
+from .os_bridge import apply_os_bridge  # noqa: E402
+
+MESH_OS_HTML_UI = apply_os_bridge(MESH_OS_HTML_UI)
 
 MESH_OS_HTML_UI = apply_window_chrome(MESH_OS_HTML_UI)

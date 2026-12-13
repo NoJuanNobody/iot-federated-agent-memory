@@ -8256,6 +8256,32 @@ class MeshGatewayHandler(BaseHTTPRequestHandler):
                 self._send_json({"status": "error", "error": str(ve)}, 400)
             except Exception as e:
                 self._send_json({"status": "error", "error": str(e), "output": f"Error: {e}", "lines": [f"Error: {e}"]}, 500)
+        elif parsed.path == "/api/os/command":
+            content_length = int(self.headers.get("Content-Length", 0))
+            post_data = self.rfile.read(content_length) if content_length > 0 else b""
+            try:
+                from iot_federated_agent_memory.os_bridge import get_os_bridge
+
+                data = json.loads(post_data.decode("utf-8")) if post_data else {}
+                peer_id = str(data.get("peer_id") or data.get("owner_id") or "default").strip() or "default"
+                cmd = str(data.get("command") or data.get("cmd") or "").strip()
+                timeout = float(data.get("timeout") or 10.0)
+                out = get_os_bridge().dispatch(peer_id, cmd, timeout=timeout)
+                self._send_json(out, 200 if out.get("ok") else 400)
+            except Exception as e:
+                self._send_json({"ok": False, "text": f"Error: {e}", "error": str(e)}, 500)
+        elif parsed.path == "/api/os/result":
+            content_length = int(self.headers.get("Content-Length", 0))
+            post_data = self.rfile.read(content_length) if content_length > 0 else b""
+            try:
+                from iot_federated_agent_memory.os_bridge import get_os_bridge
+
+                data = json.loads(post_data.decode("utf-8")) if post_data else {}
+                req_id = str(data.get("req_id") or "").strip()
+                accepted = get_os_bridge().submit_result(req_id, data)
+                self._send_json({"ok": accepted, "req_id": req_id}, 200 if accepted else 404)
+            except Exception as e:
+                self._send_json({"ok": False, "error": str(e)}, 400)
         elif parsed.path == "/api/terminal/pty/start":
             content_length = int(self.headers.get("Content-Length", 0))
             post_data = self.rfile.read(content_length)
@@ -8268,8 +8294,10 @@ class MeshGatewayHandler(BaseHTTPRequestHandler):
                 cols = int(data.get("cols") or 100)
                 rows = int(data.get("rows") or 30)
                 sp_vfs = _get_space_manager().get_or_create_space(scope=scope, owner_id=owner_id)
+                peer_id = (data.get("peer_id") or owner_id or "default").strip()
                 srv_port = getattr(getattr(self, "server", None), "server_port", None) or PORT
                 os.environ["TINCAN_PORT"] = str(srv_port)
+                local_url = f"http://127.0.0.1:{srv_port}"
                 sess = _get_pty_manager().start_session(
                     app_id,
                     scope=scope,
@@ -8279,7 +8307,11 @@ class MeshGatewayHandler(BaseHTTPRequestHandler):
                     active_file=active_file,
                     cols=cols,
                     rows=rows,
-                    extra_env={"TINCAN_LOCAL_URL": f"http://127.0.0.1:{srv_port}"},
+                    extra_env={
+                        "TINCAN_LOCAL_URL": local_url,
+                        "TINCAN_OS_URL": local_url,
+                        "TINCAN_PEER_ID": peer_id,
+                    },
                     ai_router=router,
                 )
                 self._send_json({"status": "ok", **sess.summary(), "files_count": len(sp_vfs.list_files())}, 200)
@@ -9991,6 +10023,17 @@ class MeshGatewayHandler(BaseHTTPRequestHandler):
                 stop_ev.set()
                 pump_thread.join(timeout=1.0)
             return
+        elif parsed.path == "/api/os/poll":
+            from iot_federated_agent_memory.os_bridge import get_os_bridge
+
+            qs = parse_qs(parsed.query)
+            peer_id = (qs.get("peer_id") or ["default"])[0].strip() or "default"
+            try:
+                timeout = float((qs.get("timeout") or ["15"])[0])
+            except ValueError:
+                timeout = 15.0
+            cmds = get_os_bridge().poll(peer_id, timeout=timeout)
+            self._send_json({"ok": True, "peer_id": peer_id, "commands": cmds}, 200)
         elif parsed.path == "/api/terminal/pty/stream":
             qs = parse_qs(parsed.query)
             sid = (qs.get("session_id") or [""])[0].strip()

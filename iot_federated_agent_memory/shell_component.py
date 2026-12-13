@@ -296,6 +296,7 @@ SHELL_JS = r"""
       'harnesses     list coding harnesses (Antigravity, Claude Code, OpenCode, DSX, Codex)',
       'harness <cmd> inspect or queue best harness / run `<agy|claude|opencode|dsx> <prompt>`',
       'tui [app]     launch full interactive TUI (claude, opencode, dsx, codex, goose, bash)',
+      'os <cmd>      control TinCan windows & buttons (os windows | open | close | popout | inspect | click | type | select)',
       'ask <q>       ask the AI gateway or generate 2D/3D art (e.g. "make a picture of ...")',
       '/atlas <args> World Labs Atlas v2 (pose | splat | flythrough | mesh | chisel) -> .space/worlds/',
       '/image | /video | /audio | /3d | /rig | /text | /mux  omni-modal slash router (/api/omni/route)',
@@ -393,6 +394,32 @@ SHELL_JS = r"""
       const [verb, ...rest] = cmd.split(/\s+/);
       const arg = rest.join(' ');
       const absPath = (p) => (p.startsWith('/') ? p : '/' + p);
+
+      // Sandboxed TinCan OS window & button manipulation (`os ...` + natural shortcuts)
+      if (typeof window !== 'undefined' && window.TinCanOS) {
+        const vLow = verb.toLowerCase();
+        if (vLow === 'os' || vLow === 'win' || vLow === 'window' || vLow === 'ui') {
+          const res = window.TinCanOS.exec(arg || 'help');
+          return termDone(res.ok, res.text);
+        }
+        if (/^(?:list|show)\s+(?:all\s+)?(?:tincan\s+)?(?:windows|apps)$/i.test(cmd)) {
+          const res = window.TinCanOS.listWindows();
+          return termDone(res.ok, res.text);
+        }
+        const popMatch = cmd.match(/^(?:pop\s*out|popout|detach)\s+(.+)$/i);
+        if (popMatch && window.TinCanOS.resolveWindowId(popMatch[1])) {
+          const res = window.TinCanOS.popout(popMatch[1]);
+          return termDone(res.ok, res.text);
+        }
+        if ((vLow === 'close' || vLow === 'maximize' || vLow === 'inspect') && arg && window.TinCanOS.resolveWindowId(arg)) {
+          const res = window.TinCanOS.exec(vLow + ' ' + arg);
+          return termDone(res.ok, res.text);
+        }
+        if (vLow === 'open' && arg && !arg.includes('/') && !arg.includes('.') && window.TinCanOS.resolveWindowId(arg)) {
+          const res = window.TinCanOS.open(arg);
+          return termDone(res.ok, res.text);
+        }
+      }
       try {
         if (cmd === 'clear') return termDone(true, '', { clear: true });
         if (verb === 'help') return termDone(true, TC_SHELL_HELP);
@@ -720,7 +747,8 @@ SHELL_JS = r"""
       'status': '<code>status</code> — Check live mesh room &amp; peer connection.',
       'drive': '<code>drive</code> — Check local Drive Mirror sync status.',
       'harness': '<code>harness</code> — Inspect or run coding harnesses in your Space.',
-      'tui': '<code>tui</code> — Launch a full interactive xterm.js TUI session.'
+      'tui': '<code>tui</code> — Launch a full interactive xterm.js TUI session.',
+      'os': '<code>os</code> — Control TinCan windows &amp; buttons (<code>os windows</code>, <code>os open tv</code>, <code>os inspect tv</code>, <code>os click tv "Sync Party"</code>, <code>os popout nodes</code>).'
     };
     const TC_SHELL_DEFAULT_HINT = 'Tip: Just type normally (like <code>show my files</code>) or click <code>/ Tools</code> to browse commands.';
     const TC_PALETTE_GROUPS = [
@@ -757,6 +785,16 @@ SHELL_JS = r"""
           { cmd: 'tui goose', label: 'tui goose', desc: 'Interactive Goose TUI', auto: true },
           { cmd: 'tui dsx', label: 'tui dsx', desc: 'Interactive DSX TUI', auto: true },
           { cmd: 'tui bash', label: 'tui bash', desc: 'Direct Bash shell in your Space', auto: true }
+        ]
+      },
+      {
+        label: 'Windows & UI',
+        items: [
+          { cmd: 'os windows', label: 'os windows', desc: 'List all TinCan apps & window state', auto: true },
+          { cmd: 'os open ', label: 'os open', desc: 'Open any TinCan window (tv, nodes, arena, …)', auto: false },
+          { cmd: 'os inspect ', label: 'os inspect', desc: 'List buttons & inputs in a window', auto: false },
+          { cmd: 'os click ', label: 'os click', desc: 'Click any button/tab in a window', auto: false },
+          { cmd: 'os popout ', label: 'os popout', desc: 'Pop out a window into its own browser tab', auto: false }
         ]
       },
       {
@@ -1097,6 +1135,7 @@ SHELL_JS = r"""
                 harness: appId,
                 scope: c.scope,
                 owner_id: c.owner,
+                peer_id: (typeof myPeerId !== 'undefined' && myPeerId) || c.owner || 'default',
                 active_file: (typeof window !== 'undefined' && window.currentSpaceFile) || null,
                 cols, rows
               })

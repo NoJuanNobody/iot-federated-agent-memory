@@ -165,6 +165,14 @@ class PTYSession:
         tincan_meta_dir = os.path.join(self.tmpdir, ".tincan")
         os.makedirs(tincan_meta_dir, exist_ok=True)
         try:
+            from .os_bridge import write_tincan_os_cli
+
+            tincan_bin_dir = os.path.join(tincan_meta_dir, "bin")
+            write_tincan_os_cli(tincan_bin_dir)
+            env["PATH"] = tincan_bin_dir + os.pathsep + env.get("PATH", "")
+        except Exception:
+            pass
+        try:
             from .model_prefs import load_model_prefs
             import json as _json
 
@@ -450,7 +458,9 @@ class PTYSessionManager:
             "- Inspect live models & Rodin billing:\n"
             "  tincan-gen models\n"
         )
-        full_ctx_text = (ctx.get("text") or "") + tui_tool_guide
+        from .os_bridge import TINCAN_OS_AGENT_BRIEF
+
+        full_ctx_text = (ctx.get("text") or "") + tui_tool_guide + "\n\n" + TINCAN_OS_AGENT_BRIEF
         argv, cmd_env, canonical_app = prepare_tui_command(
             app_id,
             space_context_text=full_ctx_text,
