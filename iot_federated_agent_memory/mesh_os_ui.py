@@ -834,7 +834,6 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
     }
 
     /*TC_TALK_UNIFIED_CSS*/
-    /*TC_SGL_CSS*/
 
     /* Board @-Mention Autocomplete, Chips, Validation & Inline Arena Cards */
     #win-board .board-mention-wrap {
@@ -3556,7 +3555,6 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
 
     <!--TC_NODES_WINDOW-->
 
-    <!--TC_SGL_WINDOW-->
 
     <!--TC_COPILOT_WINDOW-->
 
@@ -3611,9 +3609,6 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
     </button>
     <button id="dockBtn-win-nodes" onclick="toggleWindow('win-nodes')" class="tc-dock-btn font-mono" title="Aeonik Node Studio · Prompt Island, Timeline &amp; Filter Graph">
       <span>⬢</span> <span class="hidden md:inline">Node Studio</span>
-    </button>
-    <button id="dockBtn-win-sgl" onclick="toggleWindow('win-sgl')" class="tc-dock-btn font-mono" title="TinCan Skill Graph Loop · Merkle DAG &amp; Cyclic Repair">
-      <span>🕸️</span> <span class="hidden md:inline">Skill Graph</span>
     </button>
     <button id="dockBtn-win-ai-home" onclick="toggleWindow('win-ai-home')" class="tc-dock-btn font-mono" title="TinCan AI Command Shell &amp; Workflow Hub">
       <span>⌘</span> <span class="hidden md:inline">AI Hub</span>
@@ -3678,7 +3673,6 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
       else if (window.location.pathname === '/network') singleWindowParam = 'win-network';
       else if (window.location.pathname === '/moderator') singleWindowParam = 'win-moderator';
       else if (window.location.pathname === '/nodes' || window.location.pathname.startsWith('/nodes/') || window.location.pathname === '/gemini-node-studio') singleWindowParam = 'win-nodes';
-      else if (window.location.pathname === '/sgl') singleWindowParam = 'win-sgl';
     }
     if (singleWindowParam && !singleWindowParam.startsWith('win-')) {
       singleWindowParam = 'win-' + singleWindowParam;
@@ -3858,7 +3852,7 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
 
     // Window Manager: Draggable, Resizable, Focus, Minimize, Maximize, Pop Out, Multi-Instance
     let highestZ = 45;
-    const allWindows = ['win-terminal', 'win-tv', 'win-arena', 'win-call', 'win-comms', 'win-quests', 'win-moderator', 'win-billing', 'win-admin-treasury', 'win-board', 'win-network', 'win-agentspace', 'win-workstation', 'win-browser', 'win-localhost', 'win-copilot', 'win-ai-home', 'win-nodes', 'win-sgl'];
+    const allWindows = ['win-terminal', 'win-tv', 'win-arena', 'win-call', 'win-comms', 'win-quests', 'win-moderator', 'win-billing', 'win-admin-treasury', 'win-board', 'win-network', 'win-agentspace', 'win-workstation', 'win-browser', 'win-localhost', 'win-copilot', 'win-ai-home', 'win-nodes'];
     const poppedOutWindows = new Set();
 
     function switchNetTab(tabName) {
@@ -7541,7 +7535,6 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
     }
 
     /*TC_TALK_UNIFIED_JS*/
-    /*TC_SGL_JS*/
 
     // =========================================================================
     // OpenRouter Analytics & Model Configuration Engine (Preserved & Synced)
@@ -14351,16 +14344,6 @@ MESH_OS_HTML_UI = MESH_OS_HTML_UI.replace("<!--TC_WORKSTATION_WINDOW-->", render
 MESH_OS_HTML_UI = MESH_OS_HTML_UI.replace("<!--TC_BROWSER_WINDOW-->", render_browser_window_html(), 1)
 MESH_OS_HTML_UI = MESH_OS_HTML_UI.replace("<!--TC_LOCALHOST_WINDOW-->", render_localhost_window_html(), 1)
 MESH_OS_HTML_UI = MESH_OS_HTML_UI.replace("<!--TC_NODES_WINDOW-->", render_node_studio_window_html(), 1)
-
-from .skill_graph_ui import (  # noqa: E402
-    render_sgl_script,
-    render_sgl_styles,
-    render_sgl_window_html,
-)
-
-MESH_OS_HTML_UI = MESH_OS_HTML_UI.replace("/*TC_SGL_CSS*/", render_sgl_styles(), 1)
-MESH_OS_HTML_UI = MESH_OS_HTML_UI.replace("<!--TC_SGL_WINDOW-->", render_sgl_window_html(), 1)
-MESH_OS_HTML_UI = MESH_OS_HTML_UI.replace("/*TC_SGL_JS*/", render_sgl_script(), 1)
 
 # TinCan Terminal AI components: Home AI Command Hub, Copilot Router, and Token Vault Store.
 from .ai_home_shell import apply_ai_home_shell  # noqa: E402

@@ -22,7 +22,7 @@ ZEN_HEAD = r"""
       }
       var q = new URLSearchParams(location.search);
       var singleRoutes = ['/tv', '/call', '/comms', '/chat', '/copilot', '/ai', '/home', '/arena', '/terminal', '/billing', '/tokens', '/board', '/cyberspace',
-                          '/space', '/files', '/finder', '/agentspace', '/workstation', '/3dstudio', '/quests', '/rewards', '/network', '/browser', '/localhost', '/moderator', '/sgl'];
+                          '/space', '/files', '/finder', '/agentspace', '/workstation', '/3dstudio', '/quests', '/rewards', '/network', '/browser', '/localhost', '/moderator'];
       if (q.get('classic') === '1' || q.get('window') || singleRoutes.indexOf(location.pathname) !== -1) return;
       document.documentElement.classList.add('zen-boot');
     })();
@@ -721,16 +721,6 @@ ZEN_BODY = r"""
           </svg>
           <span class="zd-tip"><span class="zd-label">Node Studio</span></span>
         </button>
-        <button class="zen-btn zq-extra" type="button" data-tool="win-sgl" aria-label="Skill Graph">
-          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <circle cx="10" cy="4.2" r="1.7"/>
-            <circle cx="4.5" cy="15.2" r="1.7"/>
-            <circle cx="10" cy="15.2" r="1.7"/>
-            <circle cx="15.5" cy="15.2" r="1.7"/>
-            <path d="M10 5.9v3.6M4.5 13.5v-2.2a1.8 1.8 0 0 1 1.8-1.8h7.4a1.8 1.8 0 0 1 1.8 1.8v2.2M10 9.5v4"/>
-          </svg>
-          <span class="zd-tip"><span class="zd-label">Skill Graph</span></span>
-        </button>
         <button class="zen-btn zq-extra" type="button" id="zenWatchAdQuickBtn" data-action="watch-ad" aria-label="Watch Ad +CR" title="Watch Home Screen sponsor ads to earn tokens &amp; AI credits (zero subscriptions)">
           <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <polygon points="4 4.5 12.5 9.5 4 14.5 4 4.5"/>
@@ -795,7 +785,6 @@ ZEN_BODY = r"""
         { id: 'win-ai-home', name: 'AI Hub', desc: 'Unified tincan ask command bar, ad credits & workflow overview', gate: 'open the AI hub' },
         { id: 'win-workstation', name: '3D Studio', desc: 'Hyper3D Rodin 3D meshes, TEE audits & Workstation bridge', gate: 'open 3D studio' },
         { id: 'win-nodes', name: 'Node Studio', desc: 'Nano Banana Gemini Node Studio · infinite canvas, Prompt Island & Lumina Library', gate: 'open Node Studio' },
-        { id: 'win-sgl', name: 'Skill Graph Loop', desc: 'Aeonik Skill Graph Loop · Merkle DAG, cyclic repair & HITL gates', gate: 'open Skill Graph Loop' },
         { id: 'win-terminal', name: 'Terminal', desc: 'Quickstart and coding agent harnesses (agy, claude, opencode, dsx)', gate: 'open the terminal' },
         { id: 'win-arena', name: 'Arena', desc: 'Run Arena, vote A/B & Context Palace universal inventory', gate: 'use the AI arena' },
         { id: 'win-network', name: 'Network', desc: "Who's here, peers and the leaderboard", gate: 'see the network' },
@@ -1179,8 +1168,6 @@ ZEN_BODY = r"""
         { cmd: '/3dstudio', tool: 'win-workstation', desc: '3D Studio: Hyper3D Rodin 3D meshes, TEE audits & Foundry' },
         { cmd: '/nodes', tool: 'win-nodes', desc: 'Nano Banana Gemini Node Studio · infinite canvas, Prompt Island & Lumina Library' },
         { cmd: '/gemini-node-studio', tool: 'win-nodes', desc: 'Alias for Nano Banana Gemini Node Studio' },
-        { cmd: '/sgl', tool: 'win-sgl', desc: 'Open TinCan Skill Graph Loop (#win-sgl)' },
-        { cmd: '/loop', tool: 'win-sgl', desc: 'Skill Graph Loop runner & cyclic repair studio' },
         { cmd: '/space', tool: 'win-agentspace', desc: 'Alias for Workstation (.space VFS & Sandbox)' },
         { cmd: '/arena', tool: 'win-arena', desc: 'AI models, routing and duels' },
         { cmd: '/board', tool: 'win-board', desc: 'Topics, threads and the knowledge graph' },
@@ -1196,7 +1183,7 @@ ZEN_BODY = r"""
       const HELP_TEXT = 'Search tools      type a name, enter opens it\n' +
         '@name message     tag someone in the room chat\n' +
         '> command         run a command in your space ($ works too)\n' +
-        '/command          /terminal /copilot /ai /workstation /3dstudio /nodes /sgl /loop /arena /board /talk /tokens /quests /help\n' +
+        '/command          /terminal /copilot /ai /workstation /3dstudio /nodes /arena /board /talk /tokens /quests /help\n' +
         'Tab completes an @name, esc returns to the feed';
 
       // ---- Command bar adapters (one small seam per outside system) ----------------
