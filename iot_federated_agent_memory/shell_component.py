@@ -92,6 +92,14 @@ SHELL_CSS = r"""
     .tcsh-agent-name { font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; font-weight: 600; color: #ffffff; }
     .tcsh-agent-sub { font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 11px; color: #969696; line-height: 1.35; }
     .tcsh-agent-badge { align-self: flex-start; margin-top: 4px; font-size: 9.5px; padding: 1px 7px; border-radius: 9999px; border: 1px solid #3a3a3a; color: #d4d4d4; }
+    .tcsh-model-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 10px; background: #0c0c0c; border: 1px solid #282828; border-radius: 10px; }
+    .tcsh-model-bar-label { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: #9a9a9a; }
+    .tcsh-model-prov { font: inherit; font-size: 10px; padding: 2px 8px; border-radius: 9999px; border: 1px solid #2e2e2e; background: #141414; color: #cfcfcf; cursor: pointer; }
+    .tcsh-model-prov.is-active, .tcsh-model-prov:hover { background: #ffffff; color: #000000; border-color: #ffffff; }
+    .tcsh-model-search { flex: 0 1 150px; min-width: 100px; background: #000000; color: #f5f5f5; border: 1px solid #2e2e2e; border-radius: 7px; padding: 4px 8px; font: inherit; font-size: 11px; outline: none; }
+    .tcsh-model-search:focus { border-color: #ffffff; }
+    .tcsh-model-select { flex: 1 1 220px; min-width: 160px; background: #000000; color: #f5f5f5; border: 1px solid #333333; border-radius: 7px; padding: 4px 8px; font: inherit; font-size: 11px; outline: none; }
+    .tcsh-model-select:focus { border-color: #ffffff; }
 
     /* Scannable output cards */
     .tcsh-log { display: none; flex-direction: column; gap: 10px; padding: 12px 14px; user-select: text; width: 100%; }
@@ -935,7 +943,17 @@ SHELL_JS = r"""
             '<div class="tcsh-agents" data-role="agents">' +
               '<div class="tcsh-agents-head">' +
                 '<h2>Pick a Live Interactive Terminal</h2>' +
-                '<p>Launches a real xterm.js session mounted directly to your Space. Auto-syncs edits back.</p>' +
+                '<p>Choose any model from NanoGPT or OpenRouter, then launch a real xterm.js session mounted to your Space.</p>' +
+              '</div>' +
+              '<div class="tcsh-model-bar" data-role="modelbar">' +
+                '<span class="tcsh-model-bar-label">Model</span>' +
+                '<button type="button" class="tcsh-model-prov is-active" data-mprov="all">All</button>' +
+                '<button type="button" class="tcsh-model-prov" data-mprov="nanogpt">NanoGPT</button>' +
+                '<button type="button" class="tcsh-model-prov" data-mprov="openrouter">OpenRouter</button>' +
+                '<input type="text" class="tcsh-model-search" data-role="modelsearch" placeholder="Filter models…" aria-label="Filter harness models" />' +
+                '<select class="tcsh-model-select" data-role="modelselect" aria-label="Select model for harness">' +
+                  '<option value="">Default (saved preference)</option>' +
+                '</select>' +
               '</div>' +
               '<div class="tcsh-agents-grid">' + agentsHtml + '</div>' +
             '</div>' +
@@ -960,6 +978,44 @@ SHELL_JS = r"""
         const log = $('log'), scroll = $('scroll'), input = $('input'), pill = $('pill'), ps = $('prompt'), tuiHost = $('tuihost');
         const welcomeEl = $('welcome'), agentsEl = $('agents'), composer = $('composer'), palette = $('palette');
         const slashBtn = $('slashbtn'), hintEl = $('hint'), resetLink = $('resetlink');
+        const modelSearch = $('modelsearch'), modelSelect = $('modelselect');
+        const modelProvBtns = Array.from(el.querySelectorAll('[data-mprov]'));
+        let allHarnessModels = [];
+        let modelProvFilter = 'all';
+        let modelsLoaded = false;
+
+        function renderModelOptions() {
+          if (!modelSelect) return;
+          const prev = modelSelect.value;
+          const q = (modelSearch ? modelSearch.value : '').trim().toLowerCase();
+          const filtered = allHarnessModels.filter((m) => {
+            if (modelProvFilter !== 'all' && m.owned_by !== modelProvFilter) return false;
+            if (q && !m.id.toLowerCase().includes(q) && !(m.name || '').toLowerCase().includes(q)) return false;
+            return true;
+          });
+          const optsHtml = ['<option value="">Default (saved preference) · ' + allHarnessModels.length + ' models available</option>'];
+          filtered.slice(0, 400).forEach((m) => {
+            const label = m.id + (m.name && m.name !== m.id ? (' — ' + m.name) : '');
+            optsHtml.push('<option value="' + termEsc(m.id) + '">' + termEsc(label.slice(0, 96)) + '</option>');
+          });
+          if (filtered.length > 400) {
+            optsHtml.push('<option value="" disabled>… ' + (filtered.length - 400) + ' more (type to filter)</option>');
+          }
+          modelSelect.innerHTML = optsHtml.join('');
+          if (prev && filtered.some((m) => m.id === prev)) modelSelect.value = prev;
+        }
+
+        async function loadHarnessModels() {
+          if (modelsLoaded || !modelSelect || typeof fetch !== 'function') return;
+          modelsLoaded = true;
+          try {
+            const r = await fetch('/api/harness/v1/models', { cache: 'no-store' });
+            if (!r.ok) return;
+            const d = await r.json();
+            allHarnessModels = Array.isArray(d && d.data) ? d.data : [];
+            renderModelOptions();
+          } catch (e) { modelsLoaded = false; }
+        }
         const syncBtn = el.querySelector('[data-act="sync"]');
         const shellBtn = el.querySelector('[data-act="shell"]');
         const stopBtn = el.querySelector('[data-act="stop"]');
@@ -996,6 +1052,7 @@ SHELL_JS = r"""
           if (el.classList.contains('is-tui')) showCommandShell();
           activeTab = tab === 'agents' ? 'agents' : 'ask';
           updateView();
+          if (activeTab === 'agents') loadHarnessModels();
         }
 
         function updateHint(val, customText) {
@@ -1129,6 +1186,7 @@ SHELL_JS = r"""
           const rows = (term && term.rows) || 30;
           let d;
           try {
+            const chosenModel = (modelSelect && modelSelect.value) ? modelSelect.value.trim() : '';
             const r = await fetch('/api/terminal/pty/start', {
               method: 'POST', headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
@@ -1137,6 +1195,7 @@ SHELL_JS = r"""
                 owner_id: c.owner,
                 peer_id: (typeof myPeerId !== 'undefined' && myPeerId) || c.owner || 'default',
                 active_file: (typeof window !== 'undefined' && window.currentSpaceFile) || null,
+                model: chosenModel || null,
                 cols, rows
               })
             });
@@ -1373,6 +1432,12 @@ SHELL_JS = r"""
         el.querySelectorAll('[data-tui]').forEach(btn => btn.addEventListener('click', () => {
           openTui(btn.getAttribute('data-tui')).catch(() => {});
         }));
+        modelProvBtns.forEach((btn) => btn.addEventListener('click', () => {
+          modelProvFilter = btn.getAttribute('data-mprov') || 'all';
+          modelProvBtns.forEach((b) => b.classList.toggle('is-active', b === btn));
+          renderModelOptions();
+        }));
+        if (modelSearch) modelSearch.addEventListener('input', renderModelOptions);
         if (syncBtn) syncBtn.addEventListener('click', () => syncTuiSpace(false));
         if (shellBtn) shellBtn.addEventListener('click', showCommandShell);
         if (stopBtn) stopBtn.addEventListener('click', () => stopTui());

@@ -8406,6 +8406,7 @@ class MeshGatewayHandler(BaseHTTPRequestHandler):
                 scope = (data.get("scope") or "user").strip()
                 owner_id = (data.get("owner_id") or data.get("peer_id") or "default").strip()
                 active_file = data.get("active_file")
+                model_override = (data.get("model") or "").strip() or None
                 cols = int(data.get("cols") or 100)
                 rows = int(data.get("rows") or 30)
                 sp_vfs = _get_space_manager().get_or_create_space(scope=scope, owner_id=owner_id)
@@ -8428,6 +8429,7 @@ class MeshGatewayHandler(BaseHTTPRequestHandler):
                         "TINCAN_PEER_ID": peer_id,
                     },
                     ai_router=router,
+                    model_override=model_override,
                 )
                 self._send_json({"status": "ok", **sess.summary(), "files_count": len(sp_vfs.list_files())}, 200)
             except Exception as e:

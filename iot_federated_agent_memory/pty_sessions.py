@@ -37,6 +37,7 @@ def prepare_tui_command(
     app_id: str,
     *,
     space_context_text: str = "",
+    model_override: Optional[str] = None,
 ) -> Tuple[List[str], Dict[str, str], str]:
     """Resolve interactive TUI argv, extra env, and canonical app id for a harness or shell."""
     clean = (app_id or "bash").strip().lower()
@@ -66,23 +67,29 @@ def prepare_tui_command(
     nano_key = os.environ.get("NANOGPT_API_KEY")
     from .model_prefs import resolve_harness_model_flag
 
-    pref_model = resolve_harness_model_flag(target["id"], base_env=os.environ)
+    pref_model = (model_override or "").strip() or resolve_harness_model_flag(target["id"], base_env=os.environ)
 
     if target["id"] == "claude-code":
         argv = [*base, "--permission-mode", "acceptEdits"]
-        if (or_key or nano_key) and not os.environ.get("ANTHROPIC_API_KEY"):
+        if (model_override or "").strip():
+            argv.extend(["--model", (model_override or "").strip()])
+        elif (or_key or nano_key) and not os.environ.get("ANTHROPIC_API_KEY"):
             argv.extend(["--model", os.environ.get("CLAUDE_MODEL") or pref_model or "anthropic/claude-sonnet-5.5"])
         if space_context_text:
             argv.extend(["--append-system-prompt", space_context_text[:6000]])
     elif target["id"] == "opencode":
         argv = [*base]
-        if or_key or nano_key:
+        if (model_override or "").strip():
+            argv.extend(["--model", (model_override or "").strip()])
+        elif or_key or nano_key:
             argv.extend(["--model", os.environ.get("OPENCODE_MODEL") or pref_model or "openrouter/openai/gpt-4o-mini"])
     elif target["id"] == "dsx":
         argv = [*base]
     elif target["id"] == "codex":
         argv = [*base, "--dangerously-bypass-approvals-and-sandbox"]
-        if (or_key or nano_key) and not os.environ.get("OPENAI_API_KEY"):
+        if (model_override or "").strip():
+            argv.extend(["-m", (model_override or "").strip()])
+        elif (or_key or nano_key) and not os.environ.get("OPENAI_API_KEY"):
             if extra.get("OPENAI_BASE_URL", "").startswith("https://nano-gpt.com") and pref_model:
                 argv.extend(["-m", pref_model])
             elif or_key:
@@ -435,6 +442,7 @@ class PTYSessionManager:
         rows: int = 30,
         extra_env: Optional[Dict[str, str]] = None,
         ai_router: Optional[Any] = None,
+        model_override: Optional[str] = None,
     ) -> PTYSession:
         ctx = build_space_context_summary(
             vfs,
@@ -466,6 +474,7 @@ class PTYSessionManager:
         argv, cmd_env, canonical_app = prepare_tui_command(
             app_id,
             space_context_text=full_ctx_text,
+            model_override=model_override,
         )
         merged_env = dict(cmd_env)
         if extra_env:

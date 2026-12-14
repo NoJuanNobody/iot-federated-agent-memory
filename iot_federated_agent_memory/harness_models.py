@@ -262,14 +262,15 @@ def build_claude_onboarding_state(
         },
         "skipDangerousModePermissionPrompt": True,
     }
-    if available_models:
-        settings_json["availableModels"] = available_models
     if scrub_secrets:
         base = (local_url or "http://127.0.0.1:8765").rstrip("/")
         settings_json["env"] = {
             "ANTHROPIC_BASE_URL": f"{base}/api/harness/anthropic",
             "ANTHROPIC_AUTH_TOKEN": "tincan-sandbox-proxy",
             "ANTHROPIC_API_KEY": "",
+            "ANTHROPIC_DEFAULT_OPUS_MODEL": "openrouter/anthropic/claude-opus-4",
+            "ANTHROPIC_DEFAULT_SONNET_MODEL": "nanogpt/TEE/deepseek-v4.1-flash",
+            "ANTHROPIC_DEFAULT_HAIKU_MODEL": "openrouter/google/gemini-2.5-flash",
         }
     return claude_json, settings_json
 

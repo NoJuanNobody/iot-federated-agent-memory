@@ -103,11 +103,9 @@ def test_prepare_harness_sandbox_writes_all_provider_models_even_when_scrubbed(t
     assert env["ANTHROPIC_AUTH_TOKEN"] == "tincan-sandbox-proxy"
 
     cs = json.loads(open(claude_settings_path, encoding="utf-8").read())
-    assert "availableModels" in cs
-    assert "nanogpt/TEE/deepseek-v4.1-flash" in cs["availableModels"]
-    assert "openrouter/x-ai/grok-4" in cs["availableModels"]
-    assert "openrouter/google/gemini-2.5-pro" in cs["availableModels"]
+    assert "availableModels" not in cs  # must not restrict /model <id> or --model
     assert cs["env"]["ANTHROPIC_BASE_URL"] == "http://127.0.0.1:8765/api/harness/anthropic"
+    assert cs["env"]["ANTHROPIC_DEFAULT_SONNET_MODEL"] == "nanogpt/TEE/deepseek-v4.1-flash"
 
 
 def test_openai_models_list_and_upstream_resolution(monkeypatch) -> None:
