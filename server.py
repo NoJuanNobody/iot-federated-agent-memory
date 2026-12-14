@@ -10087,6 +10087,18 @@ class MeshGatewayHandler(BaseHTTPRequestHandler):
             ctype = ctype_map.get(ext) or mimetypes.guess_type(serve_path)[0] or "application/octet-stream"
             with open(serve_path, "rb") as wf:
                 body = wf.read()
+            if ext == ".html":
+                # Ensure loading overlays never block canvas clicks and auto-clear on TrunkApplicationStarted
+                patch_snippet = (
+                    b'<style>#loading,[id$="_loading"],.loading{pointer-events:none!important;}</style>'
+                    b'<script>window.addEventListener("TrunkApplicationStarted",function(){'
+                    b'document.querySelectorAll("#loading,[id$=\'_loading\'],.loading").forEach(function(e){e.remove();});'
+                    b'});</script>'
+                )
+                if b"</body>" in body:
+                    body = body.replace(b"</body>", patch_snippet + b"</body>", 1)
+                else:
+                    body = body + patch_snippet
             self.send_response(200)
             self.send_header("Content-Type", ctype)
             self.send_header("Content-Length", str(len(body)))
