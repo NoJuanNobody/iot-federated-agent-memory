@@ -50,8 +50,13 @@ SHELL_CSS = r"""
     .tcsh-bar button[data-act]:hover, .tcsh-bar button[data-act].is-active { background: #ffffff; color: #000000; border-color: #ffffff; }
     .tcsh-pill { display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; border: 1px solid #ffffff; border-radius: 9999px; background: #000000;
       color: #ffffff; font-size: 10px; font-weight: 600; text-transform: none; letter-spacing: 0.02em; white-space: nowrap; }
-    .tcsh-tui { display: none; flex: 1 1 auto; min-height: 0; background: #000000; padding: 6px; overflow: hidden; }
-    .tcsh-tui-host { width: 100%; height: 100%; min-height: 0; }
+    .tcsh-tui { display: none; flex: 1 1 auto; min-height: 0; background: #000000; padding: 6px; overflow: hidden; gap: 6px; }
+    .tcsh-tui-tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 2px 4px 4px; border-bottom: 1px solid #1f1f1f; flex: 0 0 auto; }
+    .tcsh-tui-tab { font: inherit; font-size: 10px; font-weight: 600; padding: 2px 10px; border-radius: 9999px; border: 1px solid #2e2e2e; background: #141414; color: #cfcfcf; cursor: pointer; white-space: nowrap; }
+    .tcsh-tui-tab:hover, .tcsh-tui-tab.is-active { background: #ffffff; color: #000000; border-color: #ffffff; }
+    .tcsh-tui-host { position: relative; flex: 1 1 auto; width: 100%; height: 100%; min-height: 0; }
+    .tcsh-tui-pane { display: none; width: 100%; height: 100%; min-height: 0; }
+    .tcsh-tui-pane.is-active { display: block; }
     .tcsh.is-tui .tcsh-scroll, .tcsh.is-tui .tcsh-composer { display: none; }
     .tcsh.is-tui .tcsh-tui { display: flex; flex-direction: column; }
     .tcsh-scroll { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; cursor: text; background: #000000; }
@@ -1020,7 +1025,7 @@ SHELL_JS = r"""
             '</div>' +
             '<div class="tcsh-log" data-role="log" role="log" aria-live="polite"></div>' +
           '</div>' +
-          '<div class="tcsh-tui" data-role="tui"><div class="tcsh-tui-host" data-role="tuihost"></div></div>' +
+          '<div class="tcsh-tui" data-role="tui"><div class="tcsh-tui-tabs" data-role="tuitabs"></div><div class="tcsh-tui-host" data-role="tuihost"></div></div>' +
           '<div class="tcsh-composer" data-role="composer">' +
             '<div class="tcsh-palette" data-role="palette" role="menu" aria-label="Slash commands and tools">' + paletteHtml + '</div>' +
             '<div class="tcsh-hint" data-role="hintrow">' +
@@ -1036,7 +1041,7 @@ SHELL_JS = r"""
             '</form>' +
           '</div>';
         const $ = (r) => el.querySelector('[data-role="' + r + '"]');
-        const log = $('log'), scroll = $('scroll'), input = $('input'), pill = $('pill'), ps = $('prompt'), tuiHost = $('tuihost');
+        const log = $('log'), scroll = $('scroll'), input = $('input'), pill = $('pill'), ps = $('prompt'), tuiHost = $('tuihost'), tuiTabsEl = $('tuitabs');
         const welcomeEl = $('welcome'), agentsEl = $('agents'), composer = $('composer'), palette = $('palette');
         const slashBtn = $('slashbtn'), hintEl = $('hint'), resetLink = $('resetlink');
         const modelSearch = $('modelsearch'), modelSelect = $('modelselect');
@@ -1236,6 +1241,7 @@ SHELL_JS = r"""
         const tabBtns = Array.from(el.querySelectorAll('.tcsh-tab'));
         const history = [];
         let hIdx = 0;
+        const tuiSessions = new Map();
         let tuiState = null;
         let tuiLaunchSeq = 0;
         let tuiPendingLaunch = null;
@@ -1245,6 +1251,53 @@ SHELL_JS = r"""
         const toBottom = () => { scroll.scrollTop = scroll.scrollHeight; };
         const setPill = (t) => { pill.textContent = t; };
         const idlePill = () => (tuiState && tuiState.app ? ('TUI bg: ' + tuiState.app) : 'Ready');
+
+        function renderTuiTabs() {
+          if (!tuiTabsEl) return;
+          const items = Array.from(tuiSessions.values());
+          if (!items.length) {
+            tuiTabsEl.innerHTML = '';
+            tuiTabsEl.style.display = 'none';
+            return;
+          }
+          tuiTabsEl.style.display = 'flex';
+          const pills = items.map((st) => {
+            const active = tuiState && tuiState.key === st.key;
+            return '<button type="button" class="tcsh-tui-tab' + (active ? ' is-active' : '') + '" data-tui-switch="' + termEsc(st.key) + '">' + (active ? '● ' : '○ ') + termEsc(st.app) + '</button>';
+          });
+          pills.push('<button type="button" class="tcsh-tui-tab" data-tui-picker="1">+ Agents</button>');
+          tuiTabsEl.innerHTML = pills.join('');
+          tuiTabsEl.querySelectorAll('[data-tui-switch]').forEach((btn) => btn.addEventListener('click', () => {
+            const k = btn.getAttribute('data-tui-switch');
+            const target = tuiSessions.get(k);
+            if (target) activateTuiSession(target);
+          }));
+          const pickerBtn = tuiTabsEl.querySelector('[data-tui-picker]');
+          if (pickerBtn) pickerBtn.addEventListener('click', () => {
+            el.classList.remove('is-tui');
+            activeTab = 'agents';
+            setPill(idlePill());
+            setTuiActiveButtons(tuiState ? tuiState.app : null);
+            updateView();
+            loadHarnessModels();
+          });
+        }
+
+        function activateTuiSession(st) {
+          if (!st) return;
+          tuiState = st;
+          tuiSessions.forEach((s) => {
+            if (s.pane) s.pane.classList.toggle('is-active', s.key === st.key);
+          });
+          activeTab = 'agents';
+          el.classList.add('is-tui');
+          setPill('TUI: ' + st.app + (st.ctx ? (' · ' + st.ctx.scope + ':' + st.ctx.owner) : ''));
+          setTuiActiveButtons(st.app);
+          renderTuiTabs();
+          updateView();
+          if (st.fit) setTimeout(() => { try { st.fit.fit(); } catch (e) {} }, 30);
+          if (st.term && typeof st.term.focus === 'function') st.term.focus();
+        }
 
         function updateView() {
           const hasEntries = log.children.length > 0;
@@ -1263,10 +1316,25 @@ SHELL_JS = r"""
         }
 
         function switchTab(tab) {
-          if (el.classList.contains('is-tui')) showCommandShell();
-          activeTab = tab === 'agents' ? 'agents' : 'ask';
+          const next = tab === 'agents' ? 'agents' : 'ask';
+          if (next === 'ask') {
+            if (el.classList.contains('is-tui')) {
+              el.classList.remove('is-tui');
+              setPill(idlePill());
+              setTuiActiveButtons(tuiState ? tuiState.app : null);
+            }
+            activeTab = 'ask';
+            updateView();
+            return;
+          }
+          // Switching to Live Agents: resume active live agent without resetting state!
+          if (tuiState) {
+            activateTuiSession(tuiState);
+            return;
+          }
+          activeTab = 'agents';
           updateView();
-          if (activeTab === 'agents') loadHarnessModels();
+          loadHarnessModels();
         }
 
         function updateHint(val, customText) {
@@ -1309,31 +1377,32 @@ SHELL_JS = r"""
         function setTuiActiveButtons(activeApp) {
           const normActive = activeApp ? normTuiApp(activeApp) : null;
           el.querySelectorAll('[data-tui]').forEach(b => b.classList.toggle('is-active', !!normActive && normTuiApp(b.getAttribute('data-tui')) === normActive));
-          const hasTui = !!tuiState;
+          const hasTui = tuiSessions.size > 0 || !!tuiState;
           if (syncBtn) syncBtn.style.display = hasTui ? '' : 'none';
           if (shellBtn) shellBtn.style.display = el.classList.contains('is-tui') ? '' : 'none';
           if (stopBtn) stopBtn.style.display = hasTui ? '' : 'none';
         }
-        async function syncTuiSpace(silent) {
-          if (!tuiState || !tuiState.sid) return [];
+        async function syncTuiSpace(silent, targetSession) {
+          const st = targetSession || tuiState;
+          if (!st || !st.sid) return [];
           try {
             const r = await fetch('/api/terminal/pty/sync', {
               method: 'POST', headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ session_id: tuiState.sid })
+              body: JSON.stringify({ session_id: st.sid })
             });
             const d = await r.json().catch(() => ({}));
             const files = (d && Array.isArray(d.synced_files)) ? d.synced_files : [];
-            if (files.length) termSpaceChanged(tuiState.ctx);
-            if (!silent && files.length && tuiState.term) {
-              tuiState.term.write('\r\n\x1b[32m[Synced to .space: ' + files.join(', ') + ']\x1b[0m\r\n');
+            if (files.length) termSpaceChanged(st.ctx);
+            if (!silent && files.length && st.term) {
+              st.term.write('\r\n\x1b[32m[Synced to .space: ' + files.join(', ') + ']\x1b[0m\r\n');
             }
             return files;
           } catch (e) { return []; }
         }
-        async function _stopActiveTui(shouldFocusInput) {
-          if (!tuiState) { el.classList.remove('is-tui'); setTuiActiveButtons(null); updateView(); return; }
-          const st = tuiState;
-          tuiState = null;
+        async function _stopTuiSession(st, shouldFocusInput) {
+          if (!st) { el.classList.remove('is-tui'); setTuiActiveButtons(null); renderTuiTabs(); updateView(); return; }
+          tuiSessions.delete(st.key);
+          if (tuiState === st) tuiState = null;
           clearInterval(st.syncTimer);
           if (st.ro) st.ro.disconnect();
           if (st.ws) { try { st.ws.close(); } catch (e) {} }
@@ -1347,48 +1416,60 @@ SHELL_JS = r"""
             if (d && Array.isArray(d.synced_files) && d.synced_files.length) termSpaceChanged(st.ctx);
           } catch (e) {}
           if (st.term && st.term.dispose) st.term.dispose();
-          tuiHost.innerHTML = '';
-          el.classList.remove('is-tui');
-          setPill('Ready');
-          setTuiActiveButtons(null);
-          updateView();
-          if (shouldFocusInput) input.focus();
+          if (st.pane && st.pane.parentNode && typeof st.pane.parentNode.removeChild === 'function') st.pane.parentNode.removeChild(st.pane);
+          const remaining = Array.from(tuiSessions.values());
+          if (shouldFocusInput && remaining.length) {
+            activateTuiSession(remaining[remaining.length - 1]);
+            return;
+          }
+          if (!remaining.length) {
+            tuiState = null;
+            el.classList.remove('is-tui');
+            setPill('Ready');
+            setTuiActiveButtons(null);
+            renderTuiTabs();
+            updateView();
+            if (shouldFocusInput) input.focus();
+          } else {
+            tuiState = remaining[remaining.length - 1];
+            renderTuiTabs();
+          }
         }
         async function stopTui() {
           tuiLaunchSeq++;
           tuiPendingLaunch = null;
-          return _stopActiveTui(true);
+          return _stopTuiSession(tuiState, true);
         }
         function showCommandShell() {
           el.classList.remove('is-tui');
+          activeTab = 'ask';
           setPill(idlePill());
           setTuiActiveButtons(tuiState ? tuiState.app : null);
           updateView();
           input.focus();
         }
         async function openTui(appId, openOpts) {
+          const normKey = normTuiApp(appId);
           const chosenModel = (selectedModelId || (modelSelect && modelSelect.value) || '').trim();
           const forceRestart = Boolean(openOpts && openOpts.forceRestart);
-          if (tuiState && normTuiApp(tuiState.app) === normTuiApp(appId)) {
-            if (!forceRestart && (tuiState.model || '') === chosenModel) {
-              el.classList.add('is-tui');
-              if (tuiState.fit) setTimeout(() => tuiState.fit.fit(), 30);
-              if (tuiState.term) tuiState.term.focus();
-              setPill('TUI: ' + tuiState.app);
-              setTuiActiveButtons(tuiState.app);
-              return tuiState;
+          const existing = tuiSessions.get(normKey);
+          if (existing) {
+            if (!forceRestart && (existing.model || '') === chosenModel) {
+              activateTuiSession(existing);
+              return existing;
             }
-            await syncTuiSpace(true);
+            await syncTuiSpace(true, existing);
+            await _stopTuiSession(existing, false);
           }
           const mySeq = ++tuiLaunchSeq;
           tuiPendingLaunch = { app: appId, model: chosenModel, seq: mySeq };
-          if (tuiState) {
-            await _stopActiveTui(false);
-            if (mySeq !== tuiLaunchSeq) return null;
-          }
           const c = termCtx(opts);
           el.classList.add('is-tui');
-          tuiHost.innerHTML = '';
+          activeTab = 'agents';
+          tuiSessions.forEach((s) => { if (s.pane) s.pane.classList.remove('is-active'); });
+          const pane = document.createElement('div');
+          pane.className = 'tcsh-tui-pane is-active';
+          tuiHost.appendChild(pane);
           setPill('Starting ' + appId + '…');
           setTuiActiveButtons(appId);
           let term = null, fit = null;
@@ -1405,12 +1486,12 @@ SHELL_JS = r"""
               fit = new window.FitAddon.FitAddon();
               term.loadAddon(fit);
             }
-            term.open(tuiHost);
+            term.open(pane);
             if (fit) { try { fit.fit(); } catch (e) {} }
             term.focus();
             term.writeln('\x1b[32m[*] Mounting ' + c.scope + ':' + c.owner + '.space and launching ' + appId + ' TUI…\x1b[0m');
           } else {
-            tuiHost.innerHTML = '<pre style="color:#f5f5f5;margin:0;padding:8px">Starting ' + termEsc(appId) + ' TUI…</pre>';
+            pane.innerHTML = '<pre style="color:#f5f5f5;margin:0;padding:8px">Starting ' + termEsc(appId) + ' TUI…</pre>';
           }
           const cols = (term && term.cols) || 100;
           const rows = (term && term.rows) || 30;
@@ -1436,11 +1517,12 @@ SHELL_JS = r"""
             if (tuiPendingLaunch && tuiPendingLaunch.seq === mySeq) tuiPendingLaunch = null;
             if (mySeq !== tuiLaunchSeq) {
               if (term && term.dispose) term.dispose();
+              if (pane && pane.parentNode && typeof pane.parentNode.removeChild === 'function') pane.parentNode.removeChild(pane);
               return null;
             }
             const err = (e && e.message) ? e.message : String(e || 'TUI error');
             if (term) term.writeln('\x1b[31m[-] ' + err + '\x1b[0m');
-            else tuiHost.innerHTML = '<pre style="color:#f5f5f5;margin:0;padding:8px">[-] ' + termEsc(err) + '</pre>';
+            else pane.innerHTML = '<pre style="color:#f5f5f5;margin:0;padding:8px">[-] ' + termEsc(err) + '</pre>';
             setPill('TUI Error');
             setTuiActiveButtons(null);
             throw (e instanceof Error ? e : new Error(err));
@@ -1454,6 +1536,7 @@ SHELL_JS = r"""
               }).catch(() => {});
             }
             if (term && term.dispose) term.dispose();
+            if (pane && pane.parentNode && typeof pane.parentNode.removeChild === 'function') pane.parentNode.removeChild(pane);
             return null;
           }
           if ((selectedModelId || '') !== (chosenModel || '') && el.classList.contains('is-tui')) {
@@ -1464,13 +1547,16 @@ SHELL_JS = r"""
               }).catch(() => {});
             }
             if (term && term.dispose) term.dispose();
+            if (pane && pane.parentNode && typeof pane.parentNode.removeChild === 'function') pane.parentNode.removeChild(pane);
             return openTui(appId, { forceRestart: true });
           }
           const sid = d.session_id;
-          const st = { sid, app: d.app_id || appId, requestedApp: appId, model: chosenModel, ctx: c, term, fit, ws: null, es: null, ro: null, syncTimer: null };
+          const st = { key: normKey, sid, app: d.app_id || appId, requestedApp: appId, model: chosenModel, ctx: c, term, fit, pane, ws: null, es: null, ro: null, syncTimer: null };
+          tuiSessions.set(normKey, st);
           tuiState = st;
           setPill('TUI: ' + st.app + ' · ' + c.scope + ':' + c.owner);
           setTuiActiveButtons(appId);
+          renderTuiTabs();
 
           const sendResize = (nc, nr) => {
             if (st.ws && st.ws.readyState === 1) {
@@ -1495,7 +1581,7 @@ SHELL_JS = r"""
           }
 
           const startSseFallback = () => {
-            if (st.es || tuiState !== st) return;
+            if (st.es || !tuiSessions.has(st.key)) return;
             const es = new EventSource('/api/terminal/pty/stream?session_id=' + encodeURIComponent(sid));
             st.es = es;
             es.onmessage = (ev) => {
@@ -1509,7 +1595,7 @@ SHELL_JS = r"""
                 }
               } catch (e) {}
             };
-            es.addEventListener('close', () => { es.close(); syncTuiSpace(true); setPill('TUI Exited'); });
+            es.addEventListener('close', () => { es.close(); syncTuiSpace(true, st); if (tuiState === st) setPill('TUI Exited'); });
           };
 
           if (typeof WebSocket === 'function') {
@@ -1532,13 +1618,13 @@ SHELL_JS = r"""
 
           if (fit && typeof ResizeObserver === 'function') {
             st.ro = new ResizeObserver(() => {
-              if (el.classList.contains('is-tui')) {
+              if (el.classList.contains('is-tui') && tuiState === st) {
                 try { fit.fit(); } catch (e) {}
               }
             });
             st.ro.observe(tuiHost);
           }
-          st.syncTimer = setInterval(() => syncTuiSpace(true), 4000);
+          st.syncTimer = setInterval(() => syncTuiSpace(true, st), 4000);
           return st;
         }
 
@@ -1883,7 +1969,9 @@ SHELL_JS = r"""
             if (isSeamless && modelWrap && modelWrap.parentNode && typeof modelWrap.parentNode.removeChild === 'function') {
               modelWrap.parentNode.removeChild(modelWrap);
             }
-            stopTui();
+            tuiLaunchSeq++;
+            tuiPendingLaunch = null;
+            Array.from(tuiSessions.values()).forEach((s) => { _stopTuiSession(s, false); });
             const i = instances.indexOf(inst); if (i >= 0) instances.splice(i, 1);
             el.__tcShell = null; el.innerHTML = '';
           }
