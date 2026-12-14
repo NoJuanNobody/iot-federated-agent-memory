@@ -76,10 +76,17 @@ def test_prepare_harness_sandbox_writes_all_provider_models_even_when_scrubbed(t
     assert cfg["provider"]["openrouter"]["options"]["baseURL"] == "http://127.0.0.1:8765/api/harness/openrouter/v1"
     assert cfg["provider"]["nanogpt"]["options"]["baseURL"] == "http://127.0.0.1:8765/api/harness/nanogpt/v1"
 
-    # Codex config must wire both providers
+    # Codex config must wire both providers with wire_api = "responses" (Codex v0.100+)
     codex_toml = open(os.path.join(env["CODEX_HOME"], "config.toml"), encoding="utf-8").read()
     assert "[model_providers.nanogpt]" in codex_toml
     assert "[model_providers.openrouter]" in codex_toml
+    assert 'wire_api = "responses"' in codex_toml
+    assert 'wire_api = "chat"' not in codex_toml
+
+    # DSX ~/.dsx/.env must point to zero-secret loopback proxy so DSX starts cleanly
+    dsx_env = open(os.path.join(env["HOME"], ".dsx", ".env"), encoding="utf-8").read()
+    assert "OPENROUTER_API_KEY=tincan-sandbox-proxy" in dsx_env
+    assert "OPENROUTER_BASE_URL=http://127.0.0.1:8765/api/harness/v1" in dsx_env
 
     # Combined catalog JSON must exist for shell/agent discovery
     catalog_path = env["TINCAN_MODELS_CATALOG_FILE"]

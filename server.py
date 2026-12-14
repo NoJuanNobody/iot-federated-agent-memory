@@ -8319,6 +8319,9 @@ class MeshGatewayHandler(BaseHTTPRequestHandler):
             "/api/harness/v1/chat/completions",
             "/api/harness/openrouter/v1/chat/completions",
             "/api/harness/nanogpt/v1/chat/completions",
+            "/api/harness/v1/responses",
+            "/api/harness/openrouter/v1/responses",
+            "/api/harness/nanogpt/v1/responses",
         ):
             client_ip = (self.client_address[0] if self.client_address else "")
             if client_ip not in ("127.0.0.1", "::1", "localhost"):
@@ -8336,7 +8339,8 @@ class MeshGatewayHandler(BaseHTTPRequestHandler):
                     "openrouter" if "/openrouter/" in parsed.path
                     else ("nanogpt" if "/nanogpt/" in parsed.path else None)
                 )
-                upstream_url, api_key, clean_model = resolve_upstream_target(prov, str(payload.get("model") or ""))
+                ep = "responses" if parsed.path.endswith("/responses") else "chat/completions"
+                upstream_url, api_key, clean_model = resolve_upstream_target(prov, str(payload.get("model") or ""), endpoint=ep)
                 if not api_key:
                     self._send_json({"error": {"message": f"Provider API key not configured on server for {prov or 'default'}"}}, 503)
                     return

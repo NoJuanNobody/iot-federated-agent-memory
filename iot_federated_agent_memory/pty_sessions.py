@@ -85,6 +85,8 @@ def prepare_tui_command(
             argv.extend(["--model", os.environ.get("OPENCODE_MODEL") or pref_model or "openrouter/openai/gpt-4o-mini"])
     elif target["id"] == "dsx":
         argv = [*base]
+        if (model_override or "").strip():
+            argv.extend(["-m", (model_override or "").strip()])
     elif target["id"] == "codex":
         argv = [*base, "--dangerously-bypass-approvals-and-sandbox"]
         if (model_override or "").strip():

@@ -192,12 +192,12 @@ def build_codex_config_toml(
         'name = "NanoGPT (TinCan)"\n'
         f'base_url = "{ng_url}"\n'
         'env_key = "OPENAI_API_KEY"\n'
-        'wire_api = "chat"\n\n'
+        'wire_api = "responses"\n\n'
         "[model_providers.openrouter]\n"
         'name = "OpenRouter (TinCan)"\n'
         f'base_url = "{or_url}"\n'
         'env_key = "OPENAI_API_KEY"\n'
-        'wire_api = "chat"\n'
+        'wire_api = "responses"\n'
     )
 
 
@@ -324,6 +324,16 @@ def write_harness_model_configs(
         claude_settings_path = os.path.join(claude_dir, "settings.json")
         with open(claude_settings_path, "w", encoding="utf-8") as csf:
             json.dump(claude_settings, csf, indent=2)
+        if scrub_secrets:
+            dsx_dir = os.path.join(sandbox_home, ".dsx")
+            os.makedirs(dsx_dir, exist_ok=True)
+            dsx_env_path = os.path.join(dsx_dir, ".env")
+            base = (local_url or "http://127.0.0.1:8765").rstrip("/")
+            with open(dsx_env_path, "w", encoding="utf-8") as dsf:
+                dsf.write(
+                    "OPENROUTER_API_KEY=tincan-sandbox-proxy\n"
+                    f"OPENROUTER_BASE_URL={base}/api/harness/v1\n"
+                )
 
     catalog_path = None
     if tincan_meta_dir:
@@ -380,8 +390,8 @@ def format_openai_models_list(
     return {"object": "list", "data": data}
 
 
-def resolve_upstream_target(provider: Optional[str], model_id: str) -> Tuple[str, str, str]:
-    """Resolve `(upstream_url, api_key, clean_model)` for local harness chat completions proxy."""
+def resolve_upstream_target(provider: Optional[str], model_id: str, endpoint: str = "chat/completions") -> Tuple[str, str, str]:
+    """Resolve `(upstream_url, api_key, clean_model)` for local harness chat/responses proxy."""
     prov = (provider or "").strip().lower()
     mid = (model_id or "").strip()
     if not prov:
@@ -397,9 +407,10 @@ def resolve_upstream_target(provider: Optional[str], model_id: str) -> Tuple[str
             prov = "nanogpt"
 
     clean_model = _clean_model_id(mid, prov)
+    ep = (endpoint or "chat/completions").lstrip("/")
     if prov == "nanogpt":
-        return f"{NANOGPT_API_BASE}/chat/completions", (os.environ.get("NANOGPT_API_KEY") or "").strip(), clean_model
-    return f"{OPENROUTER_API_BASE}/chat/completions", (os.environ.get("OPENROUTER_API_KEY") or "").strip(), clean_model
+        return f"{NANOGPT_API_BASE}/{ep}", (os.environ.get("NANOGPT_API_KEY") or "").strip(), clean_model
+    return f"{OPENROUTER_API_BASE}/{ep}", (os.environ.get("OPENROUTER_API_KEY") or "").strip(), clean_model
 
 
 def resolve_anthropic_upstream(model_id: str) -> Tuple[str, str, str]:
