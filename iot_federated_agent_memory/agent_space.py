@@ -2394,11 +2394,15 @@ def prepare_harness_sandbox_env(
     if scrub_secrets:
         for secret_key in PTY_SCRUBBED_SECRET_KEYS:
             sandbox_env.pop(secret_key, None)
-        # Route OpenAI-compatible harnesses through TinCan's zero-secret local proxy so all provider models work
-        local_v1 = sandbox_env["TINCAN_LOCAL_URL"].rstrip("/") + "/api/harness/v1"
+        # Route OpenAI & Anthropic-compatible harnesses through TinCan's zero-secret local proxy so all provider models work
+        local_base = sandbox_env["TINCAN_LOCAL_URL"].rstrip("/")
+        local_v1 = local_base + "/api/harness/v1"
         sandbox_env.setdefault("OPENAI_BASE_URL", local_v1)
         sandbox_env.setdefault("OPENAI_API_BASE", local_v1)
         sandbox_env.setdefault("OPENAI_API_KEY", "tincan-sandbox-proxy")
+        sandbox_env["ANTHROPIC_BASE_URL"] = local_base + "/api/harness/anthropic"
+        sandbox_env["ANTHROPIC_AUTH_TOKEN"] = "tincan-sandbox-proxy"
+        sandbox_env["ANTHROPIC_API_KEY"] = ""
     sandbox_env.setdefault("IS_SANDBOX", "1")
     return sandbox_env
 

@@ -205,8 +205,11 @@ def build_claude_onboarding_state(
     workspace_dir: str,
     *,
     api_key_hint: str = "",
+    models_by_provider: Optional[Dict[str, List[Dict[str, Any]]]] = None,
+    local_url: str = "http://127.0.0.1:8765",
+    scrub_secrets: bool = False,
 ) -> Tuple[Dict[str, Any], Dict[str, Any]]:
-    """Build `$HOME/.claude.json` and `$HOME/.claude/settings.json` to skip first-run setup & trust prompts."""
+    """Build `$HOME/.claude.json` and `$HOME/.claude/settings.json` to skip setup & expose all provider models."""
     proj_entry = {
         "allowedTools": [],
         "hasTrustDialogAccepted": True,
@@ -223,6 +226,21 @@ def build_claude_onboarding_state(
     hint = (api_key_hint or "").strip()
     if hint:
         approved_keys.append(hint[-20:])
+    if scrub_secrets and "tincan-sandbox-proxy" not in approved_keys:
+        approved_keys.append("tincan-sandbox-proxy")
+
+    available_models: List[str] = []
+    seen_models = set()
+    grouped = models_by_provider or {}
+    for prov in ("nanogpt", "openrouter"):
+        for m in grouped.get(prov) or []:
+            mid = str(m.get("id") or "").strip()
+            if not mid:
+                continue
+            qualified = f"{prov}/{mid}"
+            if qualified not in seen_models:
+                seen_models.add(qualified)
+                available_models.append(qualified)
 
     claude_json: Dict[str, Any] = {
         "hasCompletedOnboarding": True,
@@ -236,6 +254,7 @@ def build_claude_onboarding_state(
         },
         "projects": projects,
     }
+
     settings_json: Dict[str, Any] = {
         "theme": "dark",
         "permissions": {
@@ -243,6 +262,15 @@ def build_claude_onboarding_state(
         },
         "skipDangerousModePermissionPrompt": True,
     }
+    if available_models:
+        settings_json["availableModels"] = available_models
+    if scrub_secrets:
+        base = (local_url or "http://127.0.0.1:8765").rstrip("/")
+        settings_json["env"] = {
+            "ANTHROPIC_BASE_URL": f"{base}/api/harness/anthropic",
+            "ANTHROPIC_AUTH_TOKEN": "tincan-sandbox-proxy",
+            "ANTHROPIC_API_KEY": "",
+        }
     return claude_json, settings_json
 
 
@@ -285,6 +313,9 @@ def write_harness_model_configs(
         claude_json, claude_settings = build_claude_onboarding_state(
             workspace_dir or "",
             api_key_hint=api_key_hint,
+            models_by_provider=models_by_provider,
+            local_url=local_url,
+            scrub_secrets=scrub_secrets,
         )
         claude_json_path = os.path.join(sandbox_home, ".claude.json")
         with open(claude_json_path, "w", encoding="utf-8") as cjf:
@@ -368,3 +399,24 @@ def resolve_upstream_target(provider: Optional[str], model_id: str) -> Tuple[str
     if prov == "nanogpt":
         return f"{NANOGPT_API_BASE}/chat/completions", (os.environ.get("NANOGPT_API_KEY") or "").strip(), clean_model
     return f"{OPENROUTER_API_BASE}/chat/completions", (os.environ.get("OPENROUTER_API_KEY") or "").strip(), clean_model
+
+
+def resolve_anthropic_upstream(model_id: str) -> Tuple[str, str, str]:
+    """Resolve `(upstream_messages_url, api_key, clean_model)` for Claude Code's Anthropic Messages API."""
+    mid = (model_id or "").strip()
+    low = mid.lower()
+    if low.startswith("nanogpt/"):
+        prov = "nanogpt"
+    elif low.startswith("openrouter/"):
+        prov = "openrouter"
+    elif os.environ.get("NANOGPT_API_KEY") and (mid.startswith("TEE/") or "heretic" in low):
+        prov = "nanogpt"
+    elif os.environ.get("OPENROUTER_API_KEY"):
+        prov = "openrouter"
+    else:
+        prov = "nanogpt"
+
+    clean_model = _clean_model_id(mid, prov)
+    if prov == "nanogpt":
+        return f"{NANOGPT_API_BASE}/messages", (os.environ.get("NANOGPT_API_KEY") or "").strip(), clean_model
+    return f"{OPENROUTER_API_BASE}/messages", (os.environ.get("OPENROUTER_API_KEY") or "").strip(), clean_model

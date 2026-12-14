@@ -8257,6 +8257,63 @@ class MeshGatewayHandler(BaseHTTPRequestHandler):
             except Exception as e:
                 self._send_json({"status": "error", "error": str(e), "output": f"Error: {e}", "lines": [f"Error: {e}"]}, 500)
         elif parsed.path in (
+            "/api/harness/anthropic/v1/messages",
+            "/api/harness/anthropic/messages",
+        ):
+            client_ip = (self.client_address[0] if self.client_address else "")
+            if client_ip not in ("127.0.0.1", "::1", "localhost"):
+                self._send_json({"error": {"type": "permission_error", "message": "Harness proxy is loopback-only"}}, 403)
+                return
+            content_length = int(self.headers.get("Content-Length", 0))
+            post_data = self.rfile.read(content_length) if content_length > 0 else b"{}"
+            try:
+                from iot_federated_agent_memory.harness_models import resolve_anthropic_upstream
+                import urllib.request as _ureq
+                import urllib.error as _uerr
+
+                payload = json.loads(post_data.decode("utf-8"))
+                upstream_url, api_key, clean_model = resolve_anthropic_upstream(str(payload.get("model") or ""))
+                if not api_key:
+                    self._send_json({"error": {"type": "authentication_error", "message": "Provider API key not configured on server"}}, 503)
+                    return
+                payload["model"] = clean_model
+                req_body = json.dumps(payload).encode("utf-8")
+                req_headers = {
+                    "Content-Type": "application/json",
+                    "Authorization": f"Bearer {api_key}",
+                    "x-api-key": api_key,
+                    "anthropic-version": self.headers.get("anthropic-version") or "2023-06-01",
+                    "HTTP-Referer": "https://tincan.mesh",
+                    "X-Title": "TinCan Mesh OS Claude Harness",
+                }
+                if self.headers.get("anthropic-beta"):
+                    req_headers["anthropic-beta"] = self.headers.get("anthropic-beta")
+                req = _ureq.Request(upstream_url, data=req_body, headers=req_headers, method="POST")
+                is_stream = bool(payload.get("stream"))
+                with _ureq.urlopen(req, timeout=180) as resp:
+                    ctype = resp.headers.get("Content-Type") or ("text/event-stream" if is_stream else "application/json")
+                    self.send_response(resp.status)
+                    self.send_header("Content-Type", ctype)
+                    self.send_header("Cache-Control", "no-cache")
+                    self.end_headers()
+                    if is_stream:
+                        while True:
+                            chunk = resp.read(1024)
+                            if not chunk:
+                                break
+                            self.wfile.write(chunk)
+                            self.wfile.flush()
+                    else:
+                        self.wfile.write(resp.read())
+            except _uerr.HTTPError as he:
+                err_body = he.read()
+                self.send_response(he.code)
+                self.send_header("Content-Type", "application/json")
+                self.end_headers()
+                self.wfile.write(err_body or json.dumps({"error": {"message": str(he)}}).encode("utf-8"))
+            except Exception as e:
+                self._send_json({"error": {"type": "api_error", "message": str(e)}}, 502)
+        elif parsed.path in (
             "/api/harness/v1/chat/completions",
             "/api/harness/openrouter/v1/chat/completions",
             "/api/harness/nanogpt/v1/chat/completions",

@@ -8,6 +8,7 @@ import os
 from iot_federated_agent_memory.agent_space import prepare_harness_sandbox_env
 from iot_federated_agent_memory.harness_models import (
     format_openai_models_list,
+    resolve_anthropic_upstream,
     resolve_upstream_target,
 )
 
@@ -98,6 +99,15 @@ def test_prepare_harness_sandbox_writes_all_provider_models_even_when_scrubbed(t
     assert cj["projects"][tmpdir]["hasTrustDialogAccepted"] is True
     assert env["CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC"] == "1"
     assert env["DISABLE_AUTOUPDATER"] == "1"
+    assert env["ANTHROPIC_BASE_URL"] == "http://127.0.0.1:8765/api/harness/anthropic"
+    assert env["ANTHROPIC_AUTH_TOKEN"] == "tincan-sandbox-proxy"
+
+    cs = json.loads(open(claude_settings_path, encoding="utf-8").read())
+    assert "availableModels" in cs
+    assert "nanogpt/TEE/deepseek-v4.1-flash" in cs["availableModels"]
+    assert "openrouter/x-ai/grok-4" in cs["availableModels"]
+    assert "openrouter/google/gemini-2.5-pro" in cs["availableModels"]
+    assert cs["env"]["ANTHROPIC_BASE_URL"] == "http://127.0.0.1:8765/api/harness/anthropic"
 
 
 def test_openai_models_list_and_upstream_resolution(monkeypatch) -> None:
@@ -127,3 +137,13 @@ def test_openai_models_list_and_upstream_resolution(monkeypatch) -> None:
     assert u2 == "https://openrouter.ai/api/v1/chat/completions"
     assert k2 == "sk-or-test"
     assert m2 == "x-ai/grok-4"
+
+    au1, ak1, am1 = resolve_anthropic_upstream("nanogpt/TEE/deepseek-v4.1-flash")
+    assert au1 == "https://nano-gpt.com/api/v1/messages"
+    assert ak1 == "ng-test"
+    assert am1 == "TEE/deepseek-v4.1-flash"
+
+    au2, ak2, am2 = resolve_anthropic_upstream("openrouter/google/gemini-2.5-pro")
+    assert au2 == "https://openrouter.ai/api/v1/messages"
+    assert ak2 == "sk-or-test"
+    assert am2 == "google/gemini-2.5-pro"
