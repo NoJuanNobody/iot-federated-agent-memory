@@ -4039,6 +4039,8 @@ SINGLE_WINDOW_ROUTES = frozenset({
     "/tv", "/call", "/comms", "/chat", "/copilot", "/ai", "/home", "/arena", "/terminal", "/billing", "/tokens",
     "/board", "/cyberspace", "/space", "/files", "/finder", "/agentspace",
     "/quests", "/rewards", "/network", "/workstation", "/3dstudio", "/browser", "/localhost", "/moderator",
+    "/artcraft", "/cadcraft", "/deckcraft", "/designcraft", "/effectcraft", "/figcraft", "/filmcraft",
+    "/gridcraft", "/lightcraft", "/pdfcraft", "/photocraft", "/scriptcraft", "/soundcraft", "/vectorcraft", "/wordcraft",
 })
 
 

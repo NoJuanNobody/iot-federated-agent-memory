@@ -1595,6 +1595,7 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
           <div class="flex flex-wrap items-center gap-2 min-w-0">
             <span class="tc-term-crumb font-mono text-[11px]">~/space</span>
             <div id="termTopTabsSlot" class="inline-flex items-center"></div>
+            <div id="termTopModelSlot" class="inline-flex items-center relative"></div>
           </div>
           <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
             <div id="termTopTuiSlot" class="inline-flex items-center gap-1.5"></div>
@@ -2887,7 +2888,7 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
         #win-agentspace .ide-count { font: 10px "JetBrains Mono", monospace; padding: 1px 8px; border: 1px solid #111111; border-radius: 9999px; background: #ffffff; }
         #win-agentspace #finderTab-files { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
         #win-agentspace #finderTab-3dstudio { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
-        #win-agentspace #finderTab-vscode:not(.hidden), #win-agentspace #finderTab-artcraft:not(.hidden) { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow: auto; margin: 10px; }
+        #win-agentspace #finderTab-vscode:not(.hidden) { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow: auto; margin: 10px; }
         #win-agentspace #rangerSplit { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: row; }
         #win-agentspace #rangerListPane { width: var(--ranger-list-w, 24%); min-width: 170px; flex: 0 0 auto; display: flex; flex-direction: column; min-height: 0; background: #f4f8f0; }
         #win-agentspace #rangerSplitter { width: 6px; flex: 0 0 auto; border-left: 1px solid #111111; }
@@ -2981,7 +2982,6 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
               <button id="finderTabBtn-files" type="button" class="is-active" onclick="switchFinderTab('files')">IDE</button>
               <button id="finderTabBtn-3dstudio" type="button" onclick="switchFinderTab('3dstudio')">3D Studio</button>
               <button id="finderTabBtn-vscode" type="button" onclick="switchFinderTab('vscode')">Extensions</button>
-              <button id="finderTabBtn-artcraft" type="button" onclick="switchFinderTab('artcraft')">ArtCraft</button>
             </div>
           </div>
         </div>
@@ -3489,54 +3489,6 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
         </div>
 
         <!-- =============================================================== -->
-        <!-- TAB 3: ARTCRAFT 15 WASM META-STUDIO SUITE -->
-        <!-- =============================================================== -->
-        <div id="finderTab-artcraft" class="hidden p-3 bg-gradient-to-r from-slate-900/90 via-purple-950/40 to-slate-900/90 rounded-xl border border-purple-500/30 space-y-3">
-          <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
-            <div class="flex items-center gap-2">
-              <span class="text-lg">🎨</span>
-              <div>
-                <span class="font-bold text-white font-mono text-xs">ArtCraft 15 Wasm Meta-Studio Suite</span>
-                <span class="text-[10px] text-purple-300 font-mono block">Zero-Latency In-Browser WebAssembly Bridge (?host=parent)</span>
-              </div>
-            </div>
-            <div class="flex items-center gap-2">
-              <span id="artcraftStatusPill" class="px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 text-[10px] font-mono">STANDBY</span>
-              <select id="artcraftAppSelect" class="bg-slate-950 border border-slate-700 rounded px-2.5 py-1 text-white font-mono text-xs">
-                <option value="cadcraft">📐 CadCraft Web (3D CAD, DXF, STL)</option>
-                <option value="vectorcraft">✒️ VectorCraft Web (SVG &amp; Vector)</option>
-                <option value="deckcraft">📊 DeckCraft Web (Presentations &amp; Decks)</option>
-                <option value="designcraft">📰 DesignCraft Web (Editorial &amp; Layout)</option>
-                <option value="effectcraft">✨ EffectCraft Web (VFX &amp; Motion)</option>
-                <option value="figcraft">🎨 FigCraft Web (UI/UX Components)</option>
-                <option value="filmcraft">🎬 FilmCraft Web (Video Sequences)</option>
-                <option value="gridcraft">📈 GridCraft Web (Spreadsheets &amp; Data)</option>
-                <option value="lightcraft">💡 LightCraft Web (RAW &amp; Color Grade)</option>
-                <option value="pdfcraft">📄 PdfCraft Web (PDF &amp; Forms)</option>
-                <option value="photocraft">🖼️ PhotoCraft Web (Raster Imaging)</option>
-                <option value="scriptcraft">📜 ScriptCraft Web (Screenplays)</option>
-                <option value="soundcraft">🎵 SoundCraft Web (DAW &amp; Audio)</option>
-                <option value="wordcraft">📝 WordCraft Web (Prose &amp; Markdown)</option>
-                <option value="artcraft">🛸 ArtCraft Meta-Studio (Launcher)</option>
-              </select>
-              <button onclick="launchArtCraftWasmApp()" class="px-3 py-1 bg-gradient-to-r from-purple-600 to-indigo-600 hover:brightness-110 text-white font-mono text-xs font-bold rounded-lg transition active:scale-95 shadow-md">
-                🎨 Launch in Wasm
-              </button>
-              <button onclick="openArtCraftOnPC()" class="px-3 py-1 bg-emerald-700 hover:bg-emerald-600 text-white font-mono text-xs font-bold rounded-lg transition active:scale-95 shadow-md" title="Open file in native PC Craft app via ArtCraft Launcher (getartcraft.com)">
-                🖥️ Open on PC
-              </button>
-              <a href="https://getartcraft.com" target="_blank" rel="noopener" class="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-cyan-700/60 font-mono text-[11px] rounded-lg transition" title="Download ArtCraft Launcher for macOS, Windows, Linux &amp; FreeBSD">
-                📦 getartcraft.com ↗
-              </a>
-            </div>
-          </div>
-          <!-- ArtCraft Iframe Container -->
-          <div id="artcraftIframeWrapper" class="hidden relative w-full flex-1 min-h-[320px] bg-black rounded-lg border border-purple-500/40 overflow-hidden shadow-2xl" style="resize: vertical;">
-            <iframe id="artcraftWasmFrame" src="about:blank" class="w-full h-full border-0"></iframe>
-          </div>
-        </div>
-
-        <!-- =============================================================== -->
         <!-- TAB 4: MERGED 3D STUDIO HOST (mounts #win-workstation .ws-body)  -->
         <!-- =============================================================== -->
         <div id="finderTab-3dstudio" class="hidden tc-ws-host aeonik-scope">
@@ -3554,6 +3506,7 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
     <!--TC_LOCALHOST_WINDOW-->
 
     <!--TC_NODES_WINDOW-->
+    <!--TC_ARTCRAFT_WINDOW-->
 
 
     <!--TC_COPILOT_WINDOW-->
@@ -3673,6 +3626,13 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
       else if (window.location.pathname === '/network') singleWindowParam = 'win-network';
       else if (window.location.pathname === '/moderator') singleWindowParam = 'win-moderator';
       else if (window.location.pathname === '/nodes' || window.location.pathname.startsWith('/nodes/') || window.location.pathname === '/gemini-node-studio') singleWindowParam = 'win-nodes';
+      else if (['/artcraft', '/cadcraft', '/deckcraft', '/designcraft', '/effectcraft', '/figcraft', '/filmcraft', '/gridcraft', '/lightcraft', '/pdfcraft', '/photocraft', '/scriptcraft', '/soundcraft', '/vectorcraft', '/wordcraft'].includes(window.location.pathname)) {
+        singleWindowParam = 'win-artcraft';
+        const _artcraftPathApp = window.location.pathname.slice(1);
+        window.addEventListener('load', () => {
+          if (typeof window.launchArtCraftWasmApp === 'function') window.launchArtCraftWasmApp(_artcraftPathApp);
+        });
+      }
     }
     if (singleWindowParam && !singleWindowParam.startsWith('win-')) {
       singleWindowParam = 'win-' + singleWindowParam;
@@ -3852,7 +3812,7 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
 
     // Window Manager: Draggable, Resizable, Focus, Minimize, Maximize, Pop Out, Multi-Instance
     let highestZ = 45;
-    const allWindows = ['win-terminal', 'win-tv', 'win-arena', 'win-call', 'win-comms', 'win-quests', 'win-moderator', 'win-billing', 'win-admin-treasury', 'win-board', 'win-network', 'win-agentspace', 'win-workstation', 'win-browser', 'win-localhost', 'win-copilot', 'win-ai-home', 'win-nodes'];
+    const allWindows = ['win-terminal', 'win-tv', 'win-arena', 'win-call', 'win-comms', 'win-quests', 'win-moderator', 'win-billing', 'win-admin-treasury', 'win-board', 'win-network', 'win-agentspace', 'win-workstation', 'win-browser', 'win-localhost', 'win-copilot', 'win-ai-home', 'win-nodes', 'win-artcraft'];
     const poppedOutWindows = new Set();
 
     function switchNetTab(tabName) {
@@ -3873,10 +3833,23 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
     }
 
     function bringToFront(winEl) {
+      if (!winEl) return;
+      const winCall = document.getElementById('win-call');
+      const callPoppedOut = Boolean(
+        winCall &&
+        winEl !== winCall &&
+        !winCall.classList.contains('hidden') &&
+        winCall.style.display !== 'none' &&
+        typeof talkIsPoppedOut !== 'undefined' &&
+        talkIsPoppedOut
+      );
+      const curZ = parseInt(winEl.style.zIndex || '0', 10) || 0;
+      if (!callPoppedOut && winEl.classList.contains('window-focused') && curZ >= highestZ) {
+        return;
+      }
       highestZ += 1;
       winEl.style.zIndex = highestZ;
-      const winCall = document.getElementById('win-call');
-      if (winCall && winEl !== winCall && !winCall.classList.contains('hidden') && winCall.style.display !== 'none' && typeof talkIsPoppedOut !== 'undefined' && talkIsPoppedOut) {
+      if (callPoppedOut) {
         highestZ += 1;
         winCall.style.zIndex = highestZ;
       }
@@ -11462,28 +11435,11 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
       }
     }
 
-    function launchArtCraftWasmApp() {
-      const appSelect = document.getElementById('artcraftAppSelect');
-      const wrapper = document.getElementById('artcraftIframeWrapper');
-      const frame = document.getElementById('artcraftWasmFrame');
+    // launchArtCraftWasmApp(appId) is provided by artcraft_window_ui.py (#win-artcraft).
+
+    async function openArtCraftOnPC(appIdOverride) {
       const statusPill = document.getElementById('artcraftStatusPill');
-      const appId = (appSelect && appSelect.value) || 'cadcraft';
-      if (!wrapper || !frame) return;
-
-      wrapper.classList.remove('hidden');
-      if (statusPill) {
-        statusPill.textContent = 'CONNECTING (?host=parent)';
-        statusPill.className = 'px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-300 text-[10px] font-mono border border-purple-500/40 font-semibold';
-      }
-
-      const appUrl = `https://getartcraft.com/apps/${appId}?host=parent`;
-      frame.src = appUrl;
-    }
-
-    async function openArtCraftOnPC() {
-      const appSelect = document.getElementById('artcraftAppSelect');
-      const statusPill = document.getElementById('artcraftStatusPill');
-      const appId = (appSelect && appSelect.value) || 'cadcraft';
+      const appId = appIdOverride || 'cadcraft';
       try {
         const resp = await fetch('/api/artcraft/open', {
           method: 'POST',
@@ -12088,7 +12044,7 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
       } else if (_is3dStudioDocked) {
         mount3dStudioInWorkstation(false);
       }
-      ['files', '3dstudio', 'vscode', 'artcraft'].forEach(t => {
+      ['files', '3dstudio', 'vscode'].forEach(t => {
         const btn = document.getElementById(`finderTabBtn-${t}`);
         const panel = document.getElementById(`finderTab-${t}`);
         if (btn) btn.classList.toggle('is-active', t === tab);
@@ -14344,6 +14300,8 @@ MESH_OS_HTML_UI = MESH_OS_HTML_UI.replace("<!--TC_WORKSTATION_WINDOW-->", render
 MESH_OS_HTML_UI = MESH_OS_HTML_UI.replace("<!--TC_BROWSER_WINDOW-->", render_browser_window_html(), 1)
 MESH_OS_HTML_UI = MESH_OS_HTML_UI.replace("<!--TC_LOCALHOST_WINDOW-->", render_localhost_window_html(), 1)
 MESH_OS_HTML_UI = MESH_OS_HTML_UI.replace("<!--TC_NODES_WINDOW-->", render_node_studio_window_html(), 1)
+from .artcraft_window_ui import render_artcraft_window_html  # noqa: E402
+MESH_OS_HTML_UI = MESH_OS_HTML_UI.replace("<!--TC_ARTCRAFT_WINDOW-->", render_artcraft_window_html(), 1)
 
 # TinCan Terminal AI components: Home AI Command Hub, Copilot Router, and Token Vault Store.
 from .ai_home_shell import apply_ai_home_shell  # noqa: E402

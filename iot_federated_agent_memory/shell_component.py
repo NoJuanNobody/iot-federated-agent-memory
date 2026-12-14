@@ -101,6 +101,33 @@ SHELL_CSS = r"""
     .tcsh-model-select { flex: 1 1 220px; min-width: 160px; background: #000000; color: #f5f5f5; border: 1px solid #333333; border-radius: 7px; padding: 4px 8px; font: inherit; font-size: 11px; outline: none; }
     .tcsh-model-select:focus { border-color: #ffffff; }
 
+    /* Toolbar Model Picker Popover (.tcsh-bar & slotted #termTopModelSlot) */
+    .tcsh-model-wrap { position: relative; display: inline-flex; align-items: center; flex: 0 0 auto; }
+    .tcsh-model-btn { font: inherit; font-size: 10px; font-weight: 600; letter-spacing: 0; text-transform: none;
+      padding: 3px 9px; border: 1px solid #333333; border-radius: 9999px; background: #141414; color: #f5f5f5;
+      cursor: pointer; white-space: nowrap; max-width: 210px; overflow: hidden; text-overflow: ellipsis; transition: all 0.15s ease; }
+    .tcsh-model-btn:hover, .tcsh-model-btn.is-open { background: #ffffff; color: #000000; border-color: #ffffff; }
+    .tcsh-model-popover { display: none; box-sizing: border-box; position: absolute; top: calc(100% + 6px); left: 0; width: 340px; max-width: calc(100vw - 24px);
+      max-height: 340px; overflow-y: auto; overscroll-behavior: contain; background: #0c0c0c; color: #f5f5f5;
+      border: 1.5px solid #ffffff; border-radius: 12px; padding: 10px; z-index: 60; box-shadow: 0 18px 48px rgba(0, 0, 0, 0.9);
+      text-transform: none; letter-spacing: 0; font-weight: 400; }
+    .tcsh-model-popover.is-open { display: flex; flex-direction: column; gap: 7px; }
+    .tcsh-model-popover.is-tight { padding: 5px 7px; gap: 4px; }
+    .tcsh-model-popover.is-tight .tcsh-model-popover-head { font-size: 10px; line-height: 1.1; }
+    .tcsh-model-popover.is-tight .tcsh-model-prov { padding: 1px 6px; font-size: 9.5px; }
+    .tcsh-model-popover.is-tight .tcsh-model-search { padding: 2px 6px; font-size: 10px; }
+    .tcsh-model-popover.is-tight .tcsh-model-listbox { padding: 2px; font-size: 10px; }
+    .tcsh-model-popover-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex: 0 0 auto; }
+    .tcsh-model-popover-title { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 700; color: #ffffff; text-transform: uppercase; letter-spacing: 0.06em; }
+    .tcsh-model-count { font-size: 10px; font-weight: 600; padding: 1px 7px; border-radius: 9999px; background: #161616; border: 1px solid #333333; color: #d4d4d4; }
+    .tcsh-model-reset { font: inherit; font-size: 10px; padding: 2px 8px; border-radius: 9999px; border: 1px solid #333333; background: #141414; color: #d4d4d4; cursor: pointer; }
+    .tcsh-model-reset:hover { background: #ffffff; color: #000000; border-color: #ffffff; }
+    .tcsh-model-provs { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; flex: 0 0 auto; }
+    .tcsh-model-popover .tcsh-model-search { box-sizing: border-box; flex: 0 0 auto; width: 100%; max-width: none; background: #000000; color: #f5f5f5; }
+    .tcsh-model-listbox { box-sizing: border-box; flex: 0 0 auto; width: 100%; min-width: 0; min-height: 0; max-height: 190px; background: #000000; color: #f5f5f5; padding: 4px; }
+    .tcsh-model-listbox option { background: #000000; color: #f5f5f5; padding: 3px 6px; }
+    .tcsh-model-listbox option:checked { background: #ffffff; color: #000000; }
+
     /* Scannable output cards */
     .tcsh-log { display: none; flex-direction: column; gap: 10px; padding: 12px 14px; user-select: text; width: 100%; }
     .tcsh-entry { background: #0b0b0b; border: 1px solid #242424; border-left: 2.5px solid #ffffff; border-radius: 10px; padding: 10px 13px;
@@ -156,6 +183,7 @@ SHELL_CSS = r"""
 
     /* Compact variant for docked #idePanel / #ideTermMount (fits 210px height cleanly) */
     .tcsh.tcsh--compact .tcsh-bar { padding: 3px 8px; gap: 4px; }
+    .tcsh.tcsh--compact .tcsh-model-btn { padding: 2px 7px; font-size: 10px; max-width: 150px; }
     .tcsh.tcsh--compact .tcsh-welcome { padding: 4px 8px; gap: 5px; }
     .tcsh.tcsh--compact .tcsh-welcome-head h2 { font-size: 13px; margin: 0; line-height: 1.25; }
     .tcsh.tcsh--compact .tcsh-welcome-head p,
@@ -387,6 +415,20 @@ SHELL_JS = r"""
         if (d[k] != null && d[k] !== '') return String(d[k]);
       }
       return JSON.stringify(d);
+    }
+    function termChatModelAlias(id) {
+      const s = String(id || '').trim();
+      if (!s) return 'gemini-brain';
+      if (/^openrouter\//i.test(s)) return s.slice('openrouter/'.length);
+      return s;
+    }
+    function normTuiApp(id) {
+      const s = String(id || '').trim().toLowerCase();
+      if (s === 'claude' || s === 'claude-code') return 'claude';
+      if (s === 'bash' || s === 'sh' || s === 'zsh' || s === 'shell') return 'bash';
+      if (s === 'gemini' || s === 'gemini-cli') return 'gemini';
+      if (s === 'agy' || s === 'antigravity') return 'antigravity';
+      return s;
     }
     function termSpaceChanged(c) {
       try { window.dispatchEvent(new CustomEvent('tincan:space-changed', { detail: { scope: c.scope, owner: c.owner } })); } catch (e) {}
@@ -687,6 +729,7 @@ SHELL_JS = r"""
           : cmd.replace(/^(ask|tincan\s+(?:chat|ask))\s+/i, '');
         const useSpaceAgent = (verb === 'agent') || !isExplicitAsk || termWantsAgentAction(prompt);
         const activeFile = (typeof window !== 'undefined' && window.currentSpaceFile) || null;
+        const reqModel = termChatModelAlias(o.model);
         if (useSpaceAgent) {
           progress('Running TinCan Agent in .space (' + c.scope + ':' + c.owner + ')…');
           const r = await fetch('/api/space/agent', {
@@ -695,7 +738,7 @@ SHELL_JS = r"""
               scope: c.scope,
               owner_id: c.owner,
               prompt: prompt,
-              model: 'gemini-brain',
+              model: reqModel,
               author: termHandle(),
               active_file: activeFile,
               peer_id: (typeof myPeerId !== 'undefined' && myPeerId) || c.owner || 'terminal'
@@ -718,7 +761,7 @@ SHELL_JS = r"""
         const r = await fetch('/api/chat', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            model: 'gemini-brain',
+            model: reqModel,
             prompt: prompt,
             scope: c.scope,
             owner_id: c.owner,
@@ -903,6 +946,24 @@ SHELL_JS = r"""
               '<button type="button" class="tcsh-tab is-active" data-tab="ask" role="tab" aria-selected="true">Ask &amp; Run</button>' +
               '<button type="button" class="tcsh-tab" data-tab="agents" role="tab" aria-selected="false">Live Agents</button>' +
             '</div>' +
+            '<div class="tcsh-model-wrap" data-role="modelwrap">' +
+              '<button type="button" class="tcsh-model-btn" data-role="modelbtn" aria-expanded="false" aria-haspopup="dialog" title="Active model">Model: Default ▾</button>' +
+              '<div class="tcsh-model-popover" data-role="modelpopover" role="dialog" aria-label="Terminal Model Picker">' +
+                '<div class="tcsh-model-popover-head">' +
+                  '<span class="tcsh-model-popover-title">Models <span class="tcsh-model-count" data-role="modelcount">0</span></span>' +
+                  '<button type="button" class="tcsh-model-reset" data-role="modelreset" title="Use saved default model preference">Default</button>' +
+                '</div>' +
+                '<div class="tcsh-model-provs">' +
+                  '<button type="button" class="tcsh-model-prov is-active" data-role="tbmodelprov" data-mprov="all">All</button>' +
+                  '<button type="button" class="tcsh-model-prov" data-role="tbmodelprov" data-mprov="nanogpt">NanoGPT</button>' +
+                  '<button type="button" class="tcsh-model-prov" data-role="tbmodelprov" data-mprov="openrouter">OpenRouter</button>' +
+                '</div>' +
+                '<input type="text" class="tcsh-model-search" data-role="tbmodelsearch" placeholder="Search models…" aria-label="Search toolbar models" />' +
+                '<select class="tcsh-model-select tcsh-model-listbox" data-role="tbmodelselect" size="8" aria-label="Select model">' +
+                  '<option value="">Default (saved preference)</option>' +
+                '</select>' +
+              '</div>' +
+            '</div>' +
             '<span class="tcsh-spacer"></span>' +
             '<button type="button" data-act="sync" style="display:none" title="Sync TUI file edits to .space">↻ Sync</button>' +
             '<button type="button" data-act="shell" style="display:none" title="Return to command shell">Command Shell</button>' +
@@ -979,42 +1040,193 @@ SHELL_JS = r"""
         const welcomeEl = $('welcome'), agentsEl = $('agents'), composer = $('composer'), palette = $('palette');
         const slashBtn = $('slashbtn'), hintEl = $('hint'), resetLink = $('resetlink');
         const modelSearch = $('modelsearch'), modelSelect = $('modelselect');
-        const modelProvBtns = Array.from(el.querySelectorAll('[data-mprov]'));
+        const modelWrap = $('modelwrap'), modelBtn = $('modelbtn'), modelPopover = $('modelpopover');
+        const modelCount = $('modelcount'), modelReset = $('modelreset');
+        const tbModelSearch = $('tbmodelsearch'), tbModelSelect = $('tbmodelselect');
+        const modelProvBtns = agentsEl ? Array.from(agentsEl.querySelectorAll('[data-mprov]')) : [];
+        const tbModelProvBtns = Array.from(el.querySelectorAll('[data-role="tbmodelprov"]'));
+        const allModelProvBtns = modelProvBtns.concat(tbModelProvBtns);
         let allHarnessModels = [];
         let modelProvFilter = 'all';
+        let modelSearchQuery = '';
         let modelsLoaded = false;
+        let tbNavPending = false;
+        let rawSavedModel = '';
+        try {
+          if (typeof localStorage !== 'undefined' && typeof localStorage.getItem === 'function') {
+            rawSavedModel = String(localStorage.getItem('tincan_terminal_model') || '').trim();
+          }
+        } catch (e) {}
+        let selectedModelId = (rawSavedModel && (rawSavedModel.includes('/') || rawSavedModel.includes(':'))) ? rawSavedModel : '';
+
+        function formatModelBtnLabel(id) {
+          if (!id) return 'Model: Default ▾';
+          const parts = String(id).split('/');
+          let shortId = parts[parts.length - 1] || id;
+          if (shortId.length > 22) shortId = shortId.slice(0, 21) + '…';
+          return 'Model: ' + shortId + ' ▾';
+        }
+
+        function updateModelButton() {
+          if (!modelBtn) return;
+          modelBtn.textContent = formatModelBtnLabel(selectedModelId);
+          modelBtn.title = selectedModelId ? ('Active model: ' + selectedModelId) : 'Active model: Default (saved preference)';
+        }
+
+        function setSelectedModel(nextId) {
+          selectedModelId = String(nextId || '').trim();
+          try {
+            if (typeof localStorage !== 'undefined' && typeof localStorage.setItem === 'function') {
+              localStorage.setItem('tincan_terminal_model', selectedModelId);
+            }
+          } catch (e) {}
+          if (modelSelect) modelSelect.value = selectedModelId;
+          if (tbModelSelect) tbModelSelect.value = selectedModelId;
+          updateModelButton();
+        }
 
         function renderModelOptions() {
-          if (!modelSelect) return;
-          const prev = modelSelect.value;
-          const q = (modelSearch ? modelSearch.value : '').trim().toLowerCase();
+          if (!modelSelect && !tbModelSelect) return;
+          const q = String(modelSearchQuery || '').trim().toLowerCase();
           const filtered = allHarnessModels.filter((m) => {
+            if (!m || !m.id) return false;
             if (modelProvFilter !== 'all' && m.owned_by !== modelProvFilter) return false;
             if (q && !m.id.toLowerCase().includes(q) && !(m.name || '').toLowerCase().includes(q)) return false;
             return true;
           });
+          if (modelCount) {
+            const fmt = (n) => Number(n || 0).toLocaleString('en-US');
+            modelCount.textContent = (q || modelProvFilter !== 'all')
+              ? (fmt(filtered.length) + ' / ' + fmt(allHarnessModels.length))
+              : fmt(allHarnessModels.length);
+          }
+          if (tbModelSearch) {
+            tbModelSearch.placeholder = allHarnessModels.length
+              ? ('Search ' + Number(allHarnessModels.length).toLocaleString('en-US') + ' models…')
+              : 'Search models…';
+          }
+          const pinnedSelected = Boolean(selectedModelId && !filtered.some((m) => m.id === selectedModelId));
           const optsHtml = ['<option value="">Default (saved preference) · ' + allHarnessModels.length + ' models available</option>'];
-          filtered.slice(0, 400).forEach((m) => {
+          if (pinnedSelected) {
+            const found = allHarnessModels.find((m) => m.id === selectedModelId);
+            const pinLabel = found
+              ? (found.id + (found.name && found.name !== found.id ? (' — ' + found.name) : ''))
+              : selectedModelId;
+            optsHtml.push('<option value="' + termEsc(selectedModelId) + '">' + termEsc(('★ ' + pinLabel).slice(0, 96)) + '</option>');
+          }
+          filtered.forEach((m) => {
             const label = m.id + (m.name && m.name !== m.id ? (' — ' + m.name) : '');
             optsHtml.push('<option value="' + termEsc(m.id) + '">' + termEsc(label.slice(0, 96)) + '</option>');
           });
-          if (filtered.length > 400) {
-            optsHtml.push('<option value="" disabled>… ' + (filtered.length - 400) + ' more (type to filter)</option>');
+          const htmlStr = optsHtml.join('');
+          if (modelSelect) {
+            modelSelect.innerHTML = htmlStr;
+            modelSelect.value = selectedModelId || '';
           }
-          modelSelect.innerHTML = optsHtml.join('');
-          if (prev && filtered.some((m) => m.id === prev)) modelSelect.value = prev;
+          if (tbModelSelect) {
+            tbModelSelect.innerHTML = htmlStr;
+            tbModelSelect.value = selectedModelId || '';
+          }
+          updateModelButton();
         }
 
         async function loadHarnessModels() {
-          if (modelsLoaded || !modelSelect || typeof fetch !== 'function') return;
+          if (modelsLoaded || (!modelSelect && !tbModelSelect) || typeof fetch !== 'function') return;
           modelsLoaded = true;
           try {
             const r = await fetch('/api/harness/v1/models', { cache: 'no-store' });
-            if (!r.ok) return;
+            if (!r.ok) { modelsLoaded = false; return; }
             const d = await r.json();
             allHarnessModels = Array.isArray(d && d.data) ? d.data : [];
+            if (!selectedModelId && rawSavedModel && allHarnessModels.some((m) => m.id === rawSavedModel)) {
+              selectedModelId = rawSavedModel;
+            }
             renderModelOptions();
           } catch (e) { modelsLoaded = false; }
+        }
+
+        function clampModelPopover() {
+          if (!modelPopover) return;
+          const vw = (typeof window !== 'undefined' && window.innerWidth) ? window.innerWidth : 1024;
+          const vh = (typeof window !== 'undefined' && window.innerHeight) ? window.innerHeight : 768;
+          const clipBox = isSeamless
+            ? ((el.closest && el.closest('.tc-term-body, .mesh-window-body')) || el)
+            : el;
+          const btnRect = (modelBtn && typeof modelBtn.getBoundingClientRect === 'function') ? modelBtn.getBoundingClientRect() : null;
+          const clipRect = (clipBox && typeof clipBox.getBoundingClientRect === 'function') ? clipBox.getBoundingClientRect() : null;
+          const popRect = (typeof modelPopover.getBoundingClientRect === 'function') ? modelPopover.getBoundingClientRect() : null;
+          let maxH = 340;
+          if (btnRect && clipRect && clipRect.height > 60) {
+            const popTop = (popRect && popRect.top > 0) ? popRect.top : (btnRect.bottom + 6);
+            const bottomLimit = Math.min(vh - 4, clipRect.bottom - 2);
+            const availH = Math.floor(bottomLimit - popTop);
+            maxH = Math.max(72, Math.min(340, availH > 0 ? (availH - 2) : Math.floor(clipRect.height - 40)));
+          } else if (el && el.clientHeight > 0) {
+            maxH = Math.max(72, Math.min(340, el.clientHeight - 40));
+          }
+          const tight = maxH < 150;
+          modelPopover.classList.toggle('is-tight', tight);
+          modelPopover.style.maxHeight = maxH + 'px';
+          if (tbModelSelect) {
+            tbModelSelect.style.minHeight = '0px';
+            let chromeH = tight ? 72 : 96;
+            if (typeof modelPopover.getBoundingClientRect === 'function') {
+              const headEl = modelPopover.querySelector('.tcsh-model-popover-head');
+              const provEl = modelPopover.querySelector('.tcsh-model-provs');
+              const h1 = (headEl && headEl.getBoundingClientRect) ? headEl.getBoundingClientRect().height : 0;
+              const h2 = (provEl && provEl.getBoundingClientRect) ? provEl.getBoundingClientRect().height : 0;
+              const h3 = (tbModelSearch && tbModelSearch.getBoundingClientRect) ? tbModelSearch.getBoundingClientRect().height : 0;
+              const measured = h1 + h2 + h3;
+              if (measured > 0) {
+                chromeH = Math.ceil(measured + (tight ? 26 : 42));
+              }
+            }
+            const lbMax = Math.max(24, Math.min(190, maxH - chromeH));
+            tbModelSelect.style.maxHeight = lbMax + 'px';
+            tbModelSelect.style.height = lbMax + 'px';
+            tbModelSelect.setAttribute('size', String(Math.max(2, Math.min(8, Math.floor(lbMax / 18)))));
+          }
+          if (btnRect && clipRect && clipRect.width > 0) {
+            const rightLimit = Math.min(vw - 8, clipRect.right - 8);
+            const leftLimit = Math.max(8, clipRect.left + 8);
+            const maxW = Math.max(200, Math.min(340, Math.floor(rightLimit - leftLimit)));
+            modelPopover.style.maxWidth = maxW + 'px';
+            if (btnRect.left + maxW > rightLimit && (btnRect.right - leftLimit) >= maxW) {
+              modelPopover.style.left = 'auto';
+              modelPopover.style.right = '0';
+            } else {
+              modelPopover.style.left = '0';
+              modelPopover.style.right = 'auto';
+            }
+          } else {
+            modelPopover.style.maxWidth = Math.max(200, Math.min(340, vw - 24)) + 'px';
+          }
+        }
+
+        function restorePopoverFocus() {
+          if (el.classList.contains('is-tui') && tuiState && tuiState.term && typeof tuiState.term.focus === 'function') {
+            tuiState.term.focus();
+          } else if (modelBtn && typeof modelBtn.focus === 'function') {
+            modelBtn.focus();
+          }
+        }
+
+        function toggleModelPopover(force) {
+          if (!modelPopover || !modelBtn) return;
+          const open = typeof force === 'boolean' ? force : !modelPopover.classList.contains('is-open');
+          if (open) {
+            togglePalette(false);
+            loadHarnessModels();
+          }
+          modelPopover.classList.toggle('is-open', open);
+          modelBtn.classList.toggle('is-open', open);
+          modelBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+          if (open) {
+            clampModelPopover();
+            if (tbModelSearch && typeof tbModelSearch.focus === 'function') {
+              tbModelSearch.focus();
+            }
+          }
         }
         const syncBtn = el.querySelector('[data-act="sync"]');
         const shellBtn = el.querySelector('[data-act="shell"]');
@@ -1025,6 +1237,8 @@ SHELL_JS = r"""
         const history = [];
         let hIdx = 0;
         let tuiState = null;
+        let tuiLaunchSeq = 0;
+        let tuiPendingLaunch = null;
         let activeTab = 'ask';
 
         const refreshPrompt = () => { ps.textContent = termPrompt(); };
@@ -1093,7 +1307,8 @@ SHELL_JS = r"""
         }
 
         function setTuiActiveButtons(activeApp) {
-          el.querySelectorAll('[data-tui]').forEach(b => b.classList.toggle('is-active', !!activeApp && b.getAttribute('data-tui') === activeApp));
+          const normActive = activeApp ? normTuiApp(activeApp) : null;
+          el.querySelectorAll('[data-tui]').forEach(b => b.classList.toggle('is-active', !!normActive && normTuiApp(b.getAttribute('data-tui')) === normActive));
           const hasTui = !!tuiState;
           if (syncBtn) syncBtn.style.display = hasTui ? '' : 'none';
           if (shellBtn) shellBtn.style.display = el.classList.contains('is-tui') ? '' : 'none';
@@ -1115,7 +1330,7 @@ SHELL_JS = r"""
             return files;
           } catch (e) { return []; }
         }
-        async function stopTui() {
+        async function _stopActiveTui(shouldFocusInput) {
           if (!tuiState) { el.classList.remove('is-tui'); setTuiActiveButtons(null); updateView(); return; }
           const st = tuiState;
           tuiState = null;
@@ -1137,7 +1352,12 @@ SHELL_JS = r"""
           setPill('Ready');
           setTuiActiveButtons(null);
           updateView();
-          input.focus();
+          if (shouldFocusInput) input.focus();
+        }
+        async function stopTui() {
+          tuiLaunchSeq++;
+          tuiPendingLaunch = null;
+          return _stopActiveTui(true);
         }
         function showCommandShell() {
           el.classList.remove('is-tui');
@@ -1146,16 +1366,26 @@ SHELL_JS = r"""
           updateView();
           input.focus();
         }
-        async function openTui(appId) {
-          if (tuiState && tuiState.app === appId) {
-            el.classList.add('is-tui');
-            if (tuiState.fit) setTimeout(() => tuiState.fit.fit(), 30);
-            if (tuiState.term) tuiState.term.focus();
-            setPill('TUI: ' + appId);
-            setTuiActiveButtons(appId);
-            return tuiState;
+        async function openTui(appId, openOpts) {
+          const chosenModel = (selectedModelId || (modelSelect && modelSelect.value) || '').trim();
+          const forceRestart = Boolean(openOpts && openOpts.forceRestart);
+          if (tuiState && normTuiApp(tuiState.app) === normTuiApp(appId)) {
+            if (!forceRestart && (tuiState.model || '') === chosenModel) {
+              el.classList.add('is-tui');
+              if (tuiState.fit) setTimeout(() => tuiState.fit.fit(), 30);
+              if (tuiState.term) tuiState.term.focus();
+              setPill('TUI: ' + tuiState.app);
+              setTuiActiveButtons(tuiState.app);
+              return tuiState;
+            }
+            await syncTuiSpace(true);
           }
-          if (tuiState) await stopTui();
+          const mySeq = ++tuiLaunchSeq;
+          tuiPendingLaunch = { app: appId, model: chosenModel, seq: mySeq };
+          if (tuiState) {
+            await _stopActiveTui(false);
+            if (mySeq !== tuiLaunchSeq) return null;
+          }
           const c = termCtx(opts);
           el.classList.add('is-tui');
           tuiHost.innerHTML = '';
@@ -1186,7 +1416,6 @@ SHELL_JS = r"""
           const rows = (term && term.rows) || 30;
           let d;
           try {
-            const chosenModel = (modelSelect && modelSelect.value) ? modelSelect.value.trim() : '';
             const r = await fetch('/api/terminal/pty/start', {
               method: 'POST', headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
@@ -1204,6 +1433,11 @@ SHELL_JS = r"""
               throw new Error((d && d.error) || ('HTTP ' + r.status));
             }
           } catch (e) {
+            if (tuiPendingLaunch && tuiPendingLaunch.seq === mySeq) tuiPendingLaunch = null;
+            if (mySeq !== tuiLaunchSeq) {
+              if (term && term.dispose) term.dispose();
+              return null;
+            }
             const err = (e && e.message) ? e.message : String(e || 'TUI error');
             if (term) term.writeln('\x1b[31m[-] ' + err + '\x1b[0m');
             else tuiHost.innerHTML = '<pre style="color:#f5f5f5;margin:0;padding:8px">[-] ' + termEsc(err) + '</pre>';
@@ -1211,8 +1445,29 @@ SHELL_JS = r"""
             setTuiActiveButtons(null);
             throw (e instanceof Error ? e : new Error(err));
           }
+          if (tuiPendingLaunch && tuiPendingLaunch.seq === mySeq) tuiPendingLaunch = null;
+          if (mySeq !== tuiLaunchSeq) {
+            if (d && d.session_id && typeof fetch === 'function') {
+              fetch('/api/terminal/pty/stop', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ session_id: d.session_id })
+              }).catch(() => {});
+            }
+            if (term && term.dispose) term.dispose();
+            return null;
+          }
+          if ((selectedModelId || '') !== (chosenModel || '') && el.classList.contains('is-tui')) {
+            if (d && d.session_id && typeof fetch === 'function') {
+              await fetch('/api/terminal/pty/stop', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ session_id: d.session_id })
+              }).catch(() => {});
+            }
+            if (term && term.dispose) term.dispose();
+            return openTui(appId, { forceRestart: true });
+          }
           const sid = d.session_id;
-          const st = { sid, app: d.app_id || appId, ctx: c, term, fit, ws: null, es: null, ro: null, syncTimer: null };
+          const st = { sid, app: d.app_id || appId, requestedApp: appId, model: chosenModel, ctx: c, term, fit, ws: null, es: null, ro: null, syncTimer: null };
           tuiState = st;
           setPill('TUI: ' + st.app + ' · ' + c.scope + ':' + c.owner);
           setTuiActiveButtons(appId);
@@ -1365,6 +1620,7 @@ SHELL_JS = r"""
           setPill('Running');
           toBottom();
           const o = Object.assign({}, opts, {
+            model: selectedModelId || (opts && opts.model) || '',
             progress: (t) => { out.textContent = t; toBottom(); },
             openTui: (appId) => openTui(appId),
           });
@@ -1400,9 +1656,11 @@ SHELL_JS = r"""
         }));
         if (isSeamless && typeof document !== 'undefined' && typeof document.getElementById === 'function') {
           const tabsSlot = document.getElementById('termTopTabsSlot');
+          const modelSlot = document.getElementById('termTopModelSlot');
           const tuiSlot = document.getElementById('termTopTuiSlot');
           const rightSlot = document.getElementById('termTopRightSlot');
           if (tabsSlot && tabsWrap) { tabsSlot.innerHTML = ''; tabsSlot.appendChild(tabsWrap); }
+          if (modelSlot && modelWrap) { modelSlot.innerHTML = ''; modelSlot.appendChild(modelWrap); }
           if (tuiSlot) {
             tuiSlot.innerHTML = '';
             if (syncBtn) tuiSlot.appendChild(syncBtn);
@@ -1432,17 +1690,115 @@ SHELL_JS = r"""
         el.querySelectorAll('[data-tui]').forEach(btn => btn.addEventListener('click', () => {
           openTui(btn.getAttribute('data-tui')).catch(() => {});
         }));
-        modelProvBtns.forEach((btn) => btn.addEventListener('click', () => {
-          modelProvFilter = btn.getAttribute('data-mprov') || 'all';
-          modelProvBtns.forEach((b) => b.classList.toggle('is-active', b === btn));
+        function setModelProvFilter(prov) {
+          modelProvFilter = prov || 'all';
+          allModelProvBtns.forEach((b) => b.classList.toggle('is-active', (b.getAttribute('data-mprov') || 'all') === modelProvFilter));
           renderModelOptions();
+        }
+        function commitToolbarModelSelection(nextId) {
+          setSelectedModel(nextId);
+          toggleModelPopover(false);
+          if (el.classList.contains('is-tui') && ((tuiState && tuiState.sid) || tuiPendingLaunch)) {
+            const targetApp = (tuiState && (tuiState.requestedApp || tuiState.app)) || (tuiPendingLaunch && tuiPendingLaunch.app);
+            if (targetApp) {
+              if (tuiState && tuiState.sid) {
+                syncTuiSpace(true).then(() => openTui(targetApp, { forceRestart: true })).catch(() => {});
+              } else {
+                openTui(targetApp, { forceRestart: true }).catch(() => {});
+              }
+            }
+          }
+        }
+        allModelProvBtns.forEach((btn) => btn.addEventListener('click', () => {
+          setModelProvFilter(btn.getAttribute('data-mprov') || 'all');
         }));
-        if (modelSearch) modelSearch.addEventListener('input', renderModelOptions);
+        if (modelSearch) {
+          modelSearch.addEventListener('input', () => {
+            modelSearchQuery = modelSearch.value;
+            if (tbModelSearch && tbModelSearch.value !== modelSearchQuery) tbModelSearch.value = modelSearchQuery;
+            renderModelOptions();
+          });
+          modelSearch.addEventListener('keydown', (ev) => { ev.stopPropagation(); });
+        }
+        if (modelSelect) {
+          modelSelect.addEventListener('change', () => setSelectedModel(modelSelect.value));
+          modelSelect.addEventListener('keydown', (ev) => { ev.stopPropagation(); });
+        }
+        if (modelBtn) {
+          modelBtn.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            toggleModelPopover();
+          });
+        }
+        if (modelReset) {
+          modelReset.addEventListener('click', () => {
+            commitToolbarModelSelection('');
+            restorePopoverFocus();
+          });
+        }
+        if (tbModelSearch) {
+          tbModelSearch.addEventListener('input', () => {
+            modelSearchQuery = tbModelSearch.value;
+            if (modelSearch && modelSearch.value !== modelSearchQuery) modelSearch.value = modelSearchQuery;
+            renderModelOptions();
+          });
+          tbModelSearch.addEventListener('keydown', (ev) => {
+            if (ev.key === 'Escape') {
+              ev.preventDefault();
+              toggleModelPopover(false);
+              restorePopoverFocus();
+            } else if (ev.key === 'ArrowDown' && tbModelSelect && typeof tbModelSelect.focus === 'function') {
+              ev.preventDefault();
+              tbModelSelect.focus();
+            }
+            ev.stopPropagation();
+          });
+        }
+        if (tbModelSelect) {
+          const navKeys = new Set(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End']);
+          tbModelSelect.addEventListener('keydown', (ev) => {
+            if (ev.key === 'Escape') {
+              ev.preventDefault();
+              tbNavPending = false;
+              toggleModelPopover(false);
+              restorePopoverFocus();
+            } else if (ev.key === 'Enter') {
+              ev.preventDefault();
+              tbNavPending = false;
+              commitToolbarModelSelection(tbModelSelect.value);
+              restorePopoverFocus();
+            } else if (navKeys.has(ev.key)) {
+              tbNavPending = true;
+            }
+            ev.stopPropagation();
+          });
+          tbModelSelect.addEventListener('keyup', (ev) => {
+            if (navKeys.has(ev.key)) tbNavPending = false;
+          });
+          tbModelSelect.addEventListener('mousedown', () => { tbNavPending = false; });
+          tbModelSelect.addEventListener('blur', () => { tbNavPending = false; });
+          tbModelSelect.addEventListener('change', () => {
+            const wasKeyNav = tbNavPending;
+            tbNavPending = false;
+            if (wasKeyNav) {
+              setSelectedModel(tbModelSelect.value);
+              return;
+            }
+            commitToolbarModelSelection(tbModelSelect.value);
+          });
+          tbModelSelect.addEventListener('click', (ev) => {
+            if (tbNavPending) return;
+            if (!modelPopover || !modelPopover.classList.contains('is-open')) return;
+            if (!ev || !ev.target || !ev.target.tagName || ev.target.tagName.toUpperCase() !== 'OPTION') return;
+            commitToolbarModelSelection(tbModelSelect.value);
+          });
+        }
         if (syncBtn) syncBtn.addEventListener('click', () => syncTuiSpace(false));
         if (shellBtn) shellBtn.addEventListener('click', showCommandShell);
         if (stopBtn) stopBtn.addEventListener('click', () => stopTui());
         scroll.addEventListener('click', (ev) => {
-          if (ev.target && ev.target.closest && ev.target.closest('button, a')) return;
+          if (activeTab !== 'ask') return;
+          if (ev.target && ev.target.closest && ev.target.closest('button, a, input, select, option, textarea, label, [data-role="modelbar"], [data-role="agents"]')) return;
           if (!window.getSelection || window.getSelection().isCollapsed) input.focus();
         });
         input.addEventListener('input', () => {
@@ -1465,9 +1821,20 @@ SHELL_JS = r"""
           if (composer && typeof composer.contains === 'function' && !composer.contains(ev.target)) {
             togglePalette(false);
           }
+          if (modelWrap && typeof modelWrap.contains === 'function' && !modelWrap.contains(ev.target)) {
+            toggleModelPopover(false);
+          }
         };
         const onEscapeKey = (ev) => {
-          if (ev.key === 'Escape' && palette && palette.classList.contains('is-open')) {
+          if (ev.key !== 'Escape') return;
+          if (modelPopover && modelPopover.classList.contains('is-open')) {
+            ev.preventDefault();
+            ev.stopPropagation();
+            toggleModelPopover(false);
+            restorePopoverFocus();
+            return;
+          }
+          if (palette && palette.classList.contains('is-open')) {
             ev.preventDefault();
             ev.stopPropagation();
             togglePalette(false);
@@ -1484,6 +1851,8 @@ SHELL_JS = r"""
 
         refreshPrompt();
         updateView();
+        updateModelButton();
+        loadHarnessModels();
         const inst = {
           el,
           history,
@@ -1493,6 +1862,9 @@ SHELL_JS = r"""
           note,
           switchTab,
           togglePalette,
+          toggleModelPopover,
+          getModel: () => selectedModelId,
+          setModel: (id) => setSelectedModel(id),
           prefill: prefillInput,
           openTui,
           stopTui,
@@ -1507,6 +1879,9 @@ SHELL_JS = r"""
             if (typeof document.removeEventListener === 'function') {
               document.removeEventListener('click', onDocClick);
               document.removeEventListener('keydown', onEscapeKey);
+            }
+            if (isSeamless && modelWrap && modelWrap.parentNode && typeof modelWrap.parentNode.removeChild === 'function') {
+              modelWrap.parentNode.removeChild(modelWrap);
             }
             stopTui();
             const i = instances.indexOf(inst); if (i >= 0) instances.splice(i, 1);

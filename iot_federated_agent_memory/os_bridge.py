@@ -253,6 +253,10 @@ OS_BRIDGE_JS = r"""
         copilot: 'win-copilot',
         ai: 'win-ai-home', home: 'win-ai-home', aihub: 'win-ai-home', 'ai-home': 'win-ai-home',
         nodes: 'win-nodes', nodestudio: 'win-nodes', 'node-studio': 'win-nodes',
+        artcraft: 'win-artcraft', cadcraft: 'win-artcraft', deckcraft: 'win-artcraft', designcraft: 'win-artcraft',
+        effectcraft: 'win-artcraft', figcraft: 'win-artcraft', filmcraft: 'win-artcraft', gridcraft: 'win-artcraft',
+        lightcraft: 'win-artcraft', pdfcraft: 'win-artcraft', photocraft: 'win-artcraft', scriptcraft: 'win-artcraft',
+        soundcraft: 'win-artcraft', vectorcraft: 'win-artcraft', wordcraft: 'win-artcraft',
       };
 
       const CANONICAL_ALIAS = {
@@ -274,6 +278,7 @@ OS_BRIDGE_JS = r"""
         'win-copilot': 'copilot',
         'win-ai-home': 'ai',
         'win-nodes': 'nodes',
+        'win-artcraft': 'artcraft',
       };
 
       const inspectCache = new Map();
@@ -347,7 +352,18 @@ OS_BRIDGE_JS = r"""
         };
       }
 
+      const ARTCRAFT_SUB_APPS = new Set([
+        'artcraft', 'cadcraft', 'deckcraft', 'designcraft', 'effectcraft',
+        'figcraft', 'filmcraft', 'gridcraft', 'lightcraft', 'pdfcraft',
+        'photocraft', 'scriptcraft', 'soundcraft', 'vectorcraft', 'wordcraft',
+      ]);
+
       function openWindow(app) {
+        const cleanRaw = String(app || '').trim().toLowerCase().replace(/^#/, '');
+        if (ARTCRAFT_SUB_APPS.has(cleanRaw) && typeof window !== 'undefined' && typeof window.launchArtCraftWasmApp === 'function') {
+          window.launchArtCraftWasmApp(cleanRaw);
+          return { ok: true, text: 'Opened ' + cleanRaw + ' (win-artcraft).', data: { winId: 'win-artcraft', app: cleanRaw, open: true } };
+        }
         const { winId, el } = getWindowEl(app);
         if (!el) return { ok: false, text: 'Unknown TinCan window: ' + app };
         if (typeof document !== 'undefined' && document.documentElement.classList.contains('zen-boot')) {

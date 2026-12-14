@@ -22,7 +22,8 @@ ZEN_HEAD = r"""
       }
       var q = new URLSearchParams(location.search);
       var singleRoutes = ['/tv', '/call', '/comms', '/chat', '/copilot', '/ai', '/home', '/arena', '/terminal', '/billing', '/tokens', '/board', '/cyberspace',
-                          '/space', '/files', '/finder', '/agentspace', '/workstation', '/3dstudio', '/quests', '/rewards', '/network', '/browser', '/localhost', '/moderator'];
+                          '/space', '/files', '/finder', '/agentspace', '/workstation', '/3dstudio', '/quests', '/rewards', '/network', '/browser', '/localhost', '/moderator',
+                          '/artcraft', '/cadcraft', '/deckcraft', '/designcraft', '/effectcraft', '/figcraft', '/filmcraft', '/gridcraft', '/lightcraft', '/pdfcraft', '/photocraft', '/scriptcraft', '/soundcraft', '/vectorcraft', '/wordcraft'];
       if (q.get('classic') === '1' || q.get('window') || singleRoutes.indexOf(location.pathname) !== -1) return;
       document.documentElement.classList.add('zen-boot');
     })();
@@ -792,6 +793,21 @@ ZEN_BODY = r"""
         { id: 'win-billing', name: 'Tokens & Ads', desc: 'Watch Home Screen ads to earn AI deliverable credits (no subscriptions)', gate: 'earn AI credits' },
         { id: 'win-browser', name: 'Browser', desc: 'Built-in web browser pane inside Mesh OS', gate: 'open the browser' },
         { id: 'win-localhost', name: 'Localhost', desc: 'Preview local dev servers inside Mesh OS', gate: 'open localhost preview' },
+        { id: 'win-artcraft', artcraftApp: 'artcraft', name: 'ArtCraft', desc: '2D/3D multi-layer studio & Gaussian splat staging (WASM)', gate: 'open ArtCraft' },
+        { id: 'win-artcraft', artcraftApp: 'cadcraft', name: 'CadCraft', desc: '3D CAD drafting, DXF/DWG & NURBS modeling (WASM)', gate: 'open CadCraft' },
+        { id: 'win-artcraft', artcraftApp: 'deckcraft', name: 'DeckCraft', desc: 'Presentation & slide deck studio (WASM)', gate: 'open DeckCraft' },
+        { id: 'win-artcraft', artcraftApp: 'designcraft', name: 'DesignCraft', desc: 'Page layout, print & editorial design (WASM)', gate: 'open DesignCraft' },
+        { id: 'win-artcraft', artcraftApp: 'effectcraft', name: 'EffectCraft', desc: 'Motion graphics, compositing & visual effects (WASM)', gate: 'open EffectCraft' },
+        { id: 'win-artcraft', artcraftApp: 'figcraft', name: 'FigCraft', desc: 'UI/UX interface design & interactive prototyping (WASM)', gate: 'open FigCraft' },
+        { id: 'win-artcraft', artcraftApp: 'filmcraft', name: 'FilmCraft', desc: 'Nonlinear video editing & timeline studio (WASM)', gate: 'open FilmCraft' },
+        { id: 'win-artcraft', artcraftApp: 'gridcraft', name: 'GridCraft', desc: 'Spreadsheets, formulas & data tables (WASM)', gate: 'open GridCraft' },
+        { id: 'win-artcraft', artcraftApp: 'lightcraft', name: 'LightCraft', desc: 'RAW photo cataloging & color grading (WASM)', gate: 'open LightCraft' },
+        { id: 'win-artcraft', artcraftApp: 'pdfcraft', name: 'PdfCraft', desc: 'PDF viewer, annotation, forms & redaction (WASM)', gate: 'open PdfCraft' },
+        { id: 'win-artcraft', artcraftApp: 'photocraft', name: 'PhotoCraft', desc: 'Raster photo editing, layers & retouching (WASM)', gate: 'open PhotoCraft' },
+        { id: 'win-artcraft', artcraftApp: 'scriptcraft', name: 'ScriptCraft', desc: 'Screenplay & Fountain script editor (WASM)', gate: 'open ScriptCraft' },
+        { id: 'win-artcraft', artcraftApp: 'soundcraft', name: 'SoundCraft', desc: 'Digital audio workstation, stems & mixing (WASM)', gate: 'open SoundCraft' },
+        { id: 'win-artcraft', artcraftApp: 'vectorcraft', name: 'VectorCraft', desc: 'Vector illustration, paths & SVG design (WASM)', gate: 'open VectorCraft' },
+        { id: 'win-artcraft', artcraftApp: 'wordcraft', name: 'WordCraft', desc: 'Rich document & word processor (WASM)', gate: 'open WordCraft' },
         { id: 'win-moderator', name: 'Moderate & Treasury', desc: 'Admin controls & treasury governance', gate: 'moderate', admin: true },
       ];
       const isAdmin = () => {
@@ -891,6 +907,12 @@ ZEN_BODY = r"""
           return;
         }
         if (!requireIdentity(tool.gate)) return;
+        if (tool.artcraftApp && typeof window.launchArtCraftWasmApp === 'function') {
+          window.launchArtCraftWasmApp(tool.artcraftApp);
+          place('win-artcraft');
+          syncWorking();
+          return;
+        }
         if (tool.id === 'chat') {
           if (typeof focusChatWindow === 'function') focusChatWindow();
           place('win-comms');
@@ -1175,6 +1197,21 @@ ZEN_BODY = r"""
         { cmd: '/call', tool: 'win-call', desc: 'Live WebRTC video, voice & screenshare' },
         { cmd: '/browser', tool: 'win-browser', desc: 'Built-in web browser pane' },
         { cmd: '/localhost', tool: 'win-localhost', desc: 'Preview local dev servers' },
+        { cmd: '/artcraft', artcraftApp: 'artcraft', tool: 'win-artcraft', desc: 'ArtCraft 2D/3D studio (WASM)' },
+        { cmd: '/cadcraft', artcraftApp: 'cadcraft', tool: 'win-artcraft', desc: 'CadCraft 3D CAD & drafting (WASM)' },
+        { cmd: '/deckcraft', artcraftApp: 'deckcraft', tool: 'win-artcraft', desc: 'DeckCraft slides & presentations (WASM)' },
+        { cmd: '/designcraft', artcraftApp: 'designcraft', tool: 'win-artcraft', desc: 'DesignCraft page layout (WASM)' },
+        { cmd: '/effectcraft', artcraftApp: 'effectcraft', tool: 'win-artcraft', desc: 'EffectCraft motion graphics & VFX (WASM)' },
+        { cmd: '/figcraft', artcraftApp: 'figcraft', tool: 'win-artcraft', desc: 'FigCraft UI/UX design (WASM)' },
+        { cmd: '/filmcraft', artcraftApp: 'filmcraft', tool: 'win-artcraft', desc: 'FilmCraft video editor (WASM)' },
+        { cmd: '/gridcraft', artcraftApp: 'gridcraft', tool: 'win-artcraft', desc: 'GridCraft spreadsheets (WASM)' },
+        { cmd: '/lightcraft', artcraftApp: 'lightcraft', tool: 'win-artcraft', desc: 'LightCraft RAW photo grading (WASM)' },
+        { cmd: '/pdfcraft', artcraftApp: 'pdfcraft', tool: 'win-artcraft', desc: 'PdfCraft PDF editor (WASM)' },
+        { cmd: '/photocraft', artcraftApp: 'photocraft', tool: 'win-artcraft', desc: 'PhotoCraft raster photo editor (WASM)' },
+        { cmd: '/scriptcraft', artcraftApp: 'scriptcraft', tool: 'win-artcraft', desc: 'ScriptCraft screenplay editor (WASM)' },
+        { cmd: '/soundcraft', artcraftApp: 'soundcraft', tool: 'win-artcraft', desc: 'SoundCraft DAW & audio mixing (WASM)' },
+        { cmd: '/vectorcraft', artcraftApp: 'vectorcraft', tool: 'win-artcraft', desc: 'VectorCraft SVG & vector art (WASM)' },
+        { cmd: '/wordcraft', artcraftApp: 'wordcraft', tool: 'win-artcraft', desc: 'WordCraft document editor (WASM)' },
         { cmd: '/tokens', tool: 'win-billing', desc: 'Balance, store and sponsors' },
         { cmd: '/quests', tool: 'win-quests', desc: 'Quests, XP and rankings' },
         { cmd: '/theme', theme: true, desc: 'Toggle light (Celadon) / dark (Ink & Paper) or /theme system' },
@@ -1378,7 +1415,7 @@ ZEN_BODY = r"""
               closeLauncher();
               return;
             }
-            openTool(TOOLS.find((t) => t.id === c.tool));
+            openTool(c.artcraftApp ? TOOLS.find((t) => t.artcraftApp === c.artcraftApp) : TOOLS.find((t) => t.id === c.tool));
           }, { complete: c.cmd }));
         }
         if (first === '@') {

@@ -612,6 +612,135 @@ CELADON_HEAD = r"""
       color: #000000 !important;
       border-color: #ffffff !important;
     }
+    #win-terminal .tcsh-model-btn,
+    .tcsh .tcsh-model-btn {
+      background: #171717 !important;
+      color: #f5f5f5 !important;
+      border: 1px solid #333333 !important;
+      border-radius: 9999px !important;
+      padding: 2px 10px !important;
+      font-size: 11px !important;
+      max-width: 220px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    #win-terminal .tcsh-model-btn:hover,
+    #win-terminal .tcsh-model-btn.is-open,
+    .tcsh .tcsh-model-btn:hover,
+    .tcsh .tcsh-model-btn.is-open {
+      background: #ffffff !important;
+      color: #000000 !important;
+      border-color: #ffffff !important;
+    }
+    #win-terminal .tcsh-model-popover,
+    .tcsh .tcsh-model-popover {
+      background: #0c0c0c !important;
+      color: #f5f5f5 !important;
+      border: 1.5px solid #ffffff !important;
+      border-radius: 12px !important;
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.85);
+    }
+    #win-terminal .tcsh-model-popover button.tcsh-model-prov,
+    .mesh-window .tcsh .tcsh-model-popover button.tcsh-model-prov,
+    .tcsh .tcsh-model-popover .tcsh-model-prov,
+    #win-terminal .tcsh-model-prov,
+    .tcsh .tcsh-model-prov {
+      background: #141414 !important;
+      color: #cfcfcf !important;
+      border: 1px solid #2e2e2e !important;
+      border-radius: 9999px !important;
+      padding: 2px 8px !important;
+      font-size: 10px !important;
+    }
+    #win-terminal .tcsh-model-popover button.tcsh-model-prov.is-active,
+    #win-terminal .tcsh-model-popover button.tcsh-model-prov:hover,
+    .mesh-window .tcsh .tcsh-model-popover button.tcsh-model-prov.is-active,
+    .mesh-window .tcsh .tcsh-model-popover button.tcsh-model-prov:hover,
+    .tcsh .tcsh-model-popover .tcsh-model-prov.is-active,
+    .tcsh .tcsh-model-popover .tcsh-model-prov:hover,
+    #win-terminal .tcsh-model-prov.is-active,
+    #win-terminal .tcsh-model-prov:hover,
+    .tcsh .tcsh-model-prov.is-active,
+    .tcsh .tcsh-model-prov:hover {
+      background: #ffffff !important;
+      color: #000000 !important;
+      border-color: #ffffff !important;
+    }
+    #win-terminal .tcsh-model-popover button.tcsh-model-reset,
+    .mesh-window .tcsh .tcsh-model-popover button.tcsh-model-reset,
+    .tcsh .tcsh-model-popover .tcsh-model-reset,
+    #win-terminal .tcsh-model-reset,
+    .tcsh .tcsh-model-reset {
+      background: #141414 !important;
+      color: #f5f5f5 !important;
+      border: 1px solid #333333 !important;
+      border-radius: 9999px !important;
+      padding: 2px 8px !important;
+      font-size: 10px !important;
+    }
+    #win-terminal .tcsh-model-popover button.tcsh-model-reset:hover,
+    .mesh-window .tcsh .tcsh-model-popover button.tcsh-model-reset:hover,
+    .tcsh .tcsh-model-popover .tcsh-model-reset:hover,
+    #win-terminal .tcsh-model-reset:hover,
+    .tcsh .tcsh-model-reset:hover {
+      background: #ffffff !important;
+      color: #000000 !important;
+      border-color: #ffffff !important;
+    }
+    #win-terminal .tcsh-model-search,
+    html[data-theme="dark"] .mesh-window .tcsh .tcsh-model-search,
+    body.tc-dark .mesh-window .tcsh .tcsh-model-search,
+    .mesh-window .tcsh .tcsh-model-search,
+    .tcsh .tcsh-model-search,
+    #win-terminal .tcsh-model-select,
+    html[data-theme="dark"] .mesh-window .tcsh .tcsh-model-select,
+    body.tc-dark .mesh-window .tcsh .tcsh-model-select,
+    .mesh-window .tcsh .tcsh-model-select,
+    .tcsh .tcsh-model-select {
+      background: #000000 !important;
+      background-color: #000000 !important;
+      color: #f5f5f5 !important;
+      border: 1px solid #333333 !important;
+      border-radius: 7px !important;
+    }
+    #win-terminal .tcsh-model-search:focus,
+    html[data-theme="dark"] .mesh-window .tcsh .tcsh-model-search:focus,
+    body.tc-dark .mesh-window .tcsh .tcsh-model-search:focus,
+    .mesh-window .tcsh .tcsh-model-search:focus,
+    .tcsh .tcsh-model-search:focus,
+    #win-terminal .tcsh-model-select:focus,
+    html[data-theme="dark"] .mesh-window .tcsh .tcsh-model-select:focus,
+    body.tc-dark .mesh-window .tcsh .tcsh-model-select:focus,
+    .mesh-window .tcsh .tcsh-model-select:focus,
+    .tcsh .tcsh-model-select:focus {
+      border-color: #ffffff !important;
+      box-shadow: 0 0 0 1px #ffffff !important;
+      outline: none !important;
+    }
+    #win-terminal .tcsh-model-listbox,
+    html[data-theme="dark"] .mesh-window .tcsh .tcsh-model-listbox,
+    body.tc-dark .mesh-window .tcsh .tcsh-model-listbox,
+    .mesh-window .tcsh .tcsh-model-listbox,
+    .tcsh .tcsh-model-listbox {
+      background: #000000 !important;
+      background-color: #000000 !important;
+      color: #f5f5f5 !important;
+      border: 1px solid #333333 !important;
+      padding: 4px !important;
+      padding-right: 4px !important;
+    }
+    #win-terminal .tcsh-model-listbox option,
+    .tcsh .tcsh-model-listbox option {
+      background: #000000;
+      color: #f5f5f5;
+      padding: 3px 6px;
+    }
+    #win-terminal .tcsh-model-listbox option:checked,
+    .tcsh .tcsh-model-listbox option:checked {
+      background: #ffffff;
+      color: #000000;
+    }
     #aiHomeHub .tc-ai-prompt-prefix { color: #ffffff !important; }
     #aiHomeHub .tc-ai-prompt-input { color: #f5f5f5 !important; caret-color: #ffffff !important; }
     #aiHomeHub .tc-ai-prompt-input::placeholder { color: #737373 !important; }
