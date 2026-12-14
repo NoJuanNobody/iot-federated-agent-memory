@@ -21,3 +21,6 @@ tincan-desktop/target/
 .DS_Store
 .railway/
 .railway-config-pull-*/
+
+# Compiled ArtCraft WASM bundles (synced to Railway S3 under wasm/<app>/)
+wasm_dist/

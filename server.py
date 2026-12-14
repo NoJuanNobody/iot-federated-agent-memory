@@ -10031,6 +10031,68 @@ class MeshGatewayHandler(BaseHTTPRequestHandler):
                 "merkle_root": summary.get("merkle_root", ""),
                 "space_b64": b64_data,
             }, 200)
+        elif parsed.path.startswith("/wasm/"):
+            import mimetypes
+            from iot_federated_agent_memory.artcraft_window_ui import ARTCRAFT_APP_IDS
+            from iot_federated_agent_memory.s3_storage import s3_get_object
+
+            rel = parsed.path[len("/wasm/"):]
+            parts = [p for p in rel.split("/") if p]
+            if not parts or parts[0] not in ARTCRAFT_APP_IDS:
+                self._send_json({"error": "Unknown ArtCraft WASM app"}, 404)
+                return
+            app_id = parts[0]
+            if len(parts) == 1 and not parsed.path.endswith("/"):
+                q = ("?" + parsed.query) if parsed.query else ""
+                self.send_response(302)
+                self.send_header("Location", f"/wasm/{app_id}/{q}")
+                self.end_headers()
+                return
+            sub_parts = parts[1:] if len(parts) > 1 else ["index.html"]
+            if any(p in ("..", ".") or "\\" in p for p in sub_parts):
+                self._send_json({"error": "Invalid path"}, 400)
+                return
+            sub_rel = "/".join(sub_parts)
+
+            # Check local wasm_dist/ first, then /data/wasm/ cache, then pull on-demand from Railway S3
+            local_dist = os.path.join(os.path.dirname(os.path.abspath(__file__)), "wasm_dist", app_id, *sub_parts)
+            data_cache_root = "/data/wasm" if os.path.isdir("/data") else os.path.join(os.path.dirname(os.path.abspath(__file__)), "wasm_dist")
+            cache_path = os.path.join(data_cache_root, app_id, *sub_parts)
+            serve_path = local_dist if os.path.isfile(local_dist) else cache_path
+            if not os.path.isfile(serve_path):
+                try:
+                    os.makedirs(os.path.dirname(cache_path), exist_ok=True)
+                    if s3_get_object(f"wasm/{app_id}/{sub_rel}", cache_path):
+                        serve_path = cache_path
+                except Exception:
+                    pass
+            if not os.path.isfile(serve_path):
+                self._send_json({"error": f"WASM asset not built yet: /wasm/{app_id}/{sub_rel}"}, 404)
+                return
+
+            ext = os.path.splitext(serve_path)[1].lower()
+            ctype_map = {
+                ".wasm": "application/wasm",
+                ".js": "application/javascript; charset=utf-8",
+                ".mjs": "application/javascript; charset=utf-8",
+                ".html": "text/html; charset=utf-8",
+                ".css": "text/css; charset=utf-8",
+                ".json": "application/json; charset=utf-8",
+                ".svg": "image/svg+xml",
+                ".png": "image/png",
+                ".webp": "image/webp",
+                ".woff2": "font/woff2",
+                ".ttf": "font/ttf",
+            }
+            ctype = ctype_map.get(ext) or mimetypes.guess_type(serve_path)[0] or "application/octet-stream"
+            with open(serve_path, "rb") as wf:
+                body = wf.read()
+            self.send_response(200)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-cache" if ext == ".html" else "public, max-age=86400")
+            self.end_headers()
+            self.wfile.write(body)
         elif parsed.path == "/api/wasm/manifest":
             sm = _get_space_manager()
             manifest = sm.get_wasm_manifest() if hasattr(sm, "get_wasm_manifest") else {

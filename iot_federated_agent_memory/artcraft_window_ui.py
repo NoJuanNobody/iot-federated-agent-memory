@@ -1,14 +1,14 @@
 """TinCan Mesh OS: Plain Edge-to-Edge ArtCraft WASM Browser Window (#win-artcraft).
 
 Moves all 15 ArtCraft creative apps out of Workstation into first-class searchable
-TinCan OS apps that open in a clean, minimal, full-bleed WASM browser frame while
-preserving the `?host=parent` postMessage `.space` VFS open/save bridge.
+TinCan OS apps that open in a clean, minimal, full-bleed WASM browser frame served
+from `/wasm/<app>/index.html?host=parent` and wired directly to TinCan's `.space` VFS.
 """
 
 from __future__ import annotations
 
 import json
-from typing import Dict, List, Tuple
+from typing import Dict, Tuple
 
 # (id, display_name, short_desc, gate_phrase)
 ARTCRAFT_APPS: Tuple[Tuple[str, str, str, str], ...] = (
@@ -38,13 +38,13 @@ ARTCRAFT_APP_META: Dict[str, Dict[str, str]] = {
 
 
 def render_artcraft_window_html() -> str:
-    """Return the plain, edge-to-edge #win-artcraft WASM browser window markup + controller JS."""
+    """Return the plain, edge-to-edge #win-artcraft WASM browser window markup + VFS controller JS."""
     meta_json = json.dumps(ARTCRAFT_APP_META, ensure_ascii=True).replace("</", "<\\/")
     return f"""    <!-- ===================================================================== -->
     <!-- ArtCraft WASM App Browser Window (#win-artcraft — Plain Full-Bleed)    -->
     <!-- ===================================================================== -->
     <div id="win-artcraft" class="mesh-window hidden w-[1120px] max-w-[96vw]" data-zen-window="true" data-window-id="win-artcraft" style="top: 44px; left: 48px; z-index: 32; display: none;">
-      <!--TC_TITLEBAR {{"id": "win-artcraft", "title": "ArtCraft", "meta_html": "<span id=\\"artcraftStatusPill\\" class=\\"font-mono text-[10px]\\">READY</span>", "extra_controls_html": "<button type=\\"button\\" class=\\"tc-ctl\\" onclick=\\"reloadArtCraftWasmApp()\\" title=\\"Reload WASM app\\">Reload</button><a id=\\"artcraftExtLink\\" href=\\"https://getartcraft.com/apps/artcraft\\" target=\\"_blank\\" rel=\\"noopener\\" class=\\"tc-ctl\\" title=\\"Open in new browser tab\\">Open ↗</a>"}}-->
+      <!--TC_TITLEBAR {{"id": "win-artcraft", "title": "ArtCraft", "meta_html": "<span id=\\"artcraftStatusPill\\" class=\\"font-mono text-[10px]\\">READY</span>", "extra_controls_html": "<select id=\\"artcraftVfsSelect\\" class=\\"tc-ctl\\" style=\\"max-width:190px;\\" title=\\"Open a file from your TinCan .space VFS\\" aria-label=\\"Open file from .space VFS\\" onchange=\\"openVfsFileInArtCraft(this.value)\\"><option value=\\"\\">.space VFS…</option></select><button type=\\"button\\" class=\\"tc-ctl\\" onclick=\\"reloadArtCraftWasmApp()\\" title=\\"Reload WASM app\\">Reload</button><a id=\\"artcraftExtLink\\" href=\\"/wasm/artcraft/index.html?host=parent\\" target=\\"_blank\\" rel=\\"noopener\\" class=\\"tc-ctl\\" title=\\"Open in new browser tab\\">Open ↗</a>"}}-->
       <div class="window-body p-0 bg-black" style="display: flex; flex-direction: column; height: min(760px, calc(100vh - 104px)); overflow: hidden;">
         <iframe id="artcraftWasmFrame" src="about:blank" title="ArtCraft WASM App" class="w-full h-full border-0 bg-black" style="flex: 1 1 auto; width: 100%; height: 100%; border: 0;" allow="clipboard-read; clipboard-write; fullscreen; microphone; camera"></iframe>
       </div>
@@ -53,6 +53,50 @@ def render_artcraft_window_html() -> str:
       (function () {{
         const ARTCRAFT_META = {meta_json};
         let activeArtcraftApp = 'artcraft';
+
+        async function refreshArtCraftVfsList() {{
+          const sel = document.getElementById('artcraftVfsSelect');
+          if (!sel || typeof fetch !== 'function') return;
+          const scope = (typeof currentSpaceScope !== 'undefined' && currentSpaceScope) || 'user';
+          const owner = (typeof currentSpaceOwner !== 'undefined' && currentSpaceOwner) || (typeof myPeerId !== 'undefined' && myPeerId) || 'default';
+          try {{
+            const r = await fetch('/api/space/ls?scope=' + encodeURIComponent(scope) + '&owner_id=' + encodeURIComponent(owner), {{ cache: 'no-store' }});
+            if (!r.ok) return;
+            const d = await r.json();
+            const files = Array.isArray(d && d.files) ? d.files : [];
+            const opts = ['<option value="">.space VFS (' + files.length + ')</option>'];
+            files.forEach((f) => {{
+              const p = String((f && f.path) || f || '');
+              if (p) opts.push('<option value="' + p.replace(/"/g, '&quot;') + '">' + p.replace(/</g, '&lt;') + '</option>');
+            }});
+            sel.innerHTML = opts.join('');
+          }} catch (e) {{}}
+        }}
+
+        window.openVfsFileInArtCraft = async function openVfsFileInArtCraft(filePath) {{
+          if (!filePath) return;
+          const scope = (typeof currentSpaceScope !== 'undefined' && currentSpaceScope) || 'user';
+          const owner = (typeof currentSpaceOwner !== 'undefined' && currentSpaceOwner) || (typeof myPeerId !== 'undefined' && myPeerId) || 'default';
+          const statusPill = document.getElementById('artcraftStatusPill');
+          const frame = document.getElementById('artcraftWasmFrame');
+          if (typeof currentSpaceFile !== 'undefined') currentSpaceFile = filePath;
+          try {{
+            const r = await fetch('/api/space/file?scope=' + encodeURIComponent(scope) + '&owner_id=' + encodeURIComponent(owner) + '&path=' + encodeURIComponent(filePath), {{ cache: 'no-store' }});
+            if (!r.ok) return;
+            const d = await r.json();
+            if (frame && frame.contentWindow) {{
+              frame.contentWindow.postMessage({{
+                type: activeArtcraftApp + ':open',
+                name: filePath.split('/').pop(),
+                path: filePath,
+                content: d.content != null ? d.content : '',
+                is_base64: Boolean(d.is_base64),
+                format: (filePath.split('.').pop() || '').toLowerCase()
+              }}, '*');
+              if (statusPill) statusPill.textContent = 'VFS: ' + filePath.split('/').pop();
+            }}
+          }} catch (e) {{}}
+        }};
 
         window.launchArtCraftWasmApp = function launchArtCraftWasmApp(appId) {{
           const clean = String(appId || activeArtcraftApp || 'artcraft').trim().toLowerCase().replace(/^win-/, '').replace(/^artcraft-/, '');
@@ -80,14 +124,19 @@ def render_artcraft_window_html() -> str:
             }}
           }}
 
-          const appUrl = 'https://getartcraft.com/apps/' + encodeURIComponent(meta.id) + '?host=parent';
-          if (extLink) extLink.href = 'https://getartcraft.com/apps/' + encodeURIComponent(meta.id);
-          if (statusPill) statusPill.textContent = 'LOADING';
+          const appUrl = '/wasm/' + encodeURIComponent(meta.id) + '/index.html?host=parent';
+          if (extLink) extLink.href = appUrl;
+          if (statusPill) statusPill.textContent = 'LOADING WASM';
           if (frame) frame.src = appUrl;
+          refreshArtCraftVfsList();
         }};
 
         window.reloadArtCraftWasmApp = function reloadArtCraftWasmApp() {{
           window.launchArtCraftWasmApp(activeArtcraftApp);
         }};
+
+        if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {{
+          window.addEventListener('tincan:space-changed', refreshArtCraftVfsList);
+        }}
       }})();
     </script>"""
