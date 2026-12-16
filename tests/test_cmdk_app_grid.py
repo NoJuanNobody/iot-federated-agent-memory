@@ -106,7 +106,7 @@ def test_zen_launcher_js_syntax_and_2d_keyboard_navigation():
 
 
 def test_http_app_icons_endpoint_serves_all_artcraft_and_core_icons():
-    import test_adversarial_ui_usability as ux_mod
+    import tests.test_tincan_ux_updates as ux_mod
 
     with ux_mod._live_server() as (host, port):
         base = f"http://{host}:{port}"

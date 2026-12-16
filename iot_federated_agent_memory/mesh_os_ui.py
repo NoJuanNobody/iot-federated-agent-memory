@@ -3626,6 +3626,8 @@ MESH_OS_HTML_UI = r"""<!DOCTYPE html>
       else if (window.location.pathname === '/network') singleWindowParam = 'win-network';
       else if (window.location.pathname === '/moderator') singleWindowParam = 'win-moderator';
       else if (window.location.pathname === '/nodes' || window.location.pathname.startsWith('/nodes/') || window.location.pathname === '/gemini-node-studio') singleWindowParam = 'win-nodes';
+      else if (window.location.pathname === '/docs') singleWindowParam = 'win-docs';
+      else if (window.location.pathname === '/perf') singleWindowParam = 'win-perf';
       else if (['/artcraft', '/cadcraft', '/deckcraft', '/designcraft', '/effectcraft', '/figcraft', '/filmcraft', '/gridcraft', '/lightcraft', '/pdfcraft', '/photocraft', '/scriptcraft', '/soundcraft', '/vectorcraft', '/wordcraft'].includes(window.location.pathname)) {
         singleWindowParam = 'win-artcraft';
         const _artcraftPathApp = window.location.pathname.slice(1);
@@ -14301,7 +14303,13 @@ MESH_OS_HTML_UI = MESH_OS_HTML_UI.replace("<!--TC_BROWSER_WINDOW-->", render_bro
 MESH_OS_HTML_UI = MESH_OS_HTML_UI.replace("<!--TC_LOCALHOST_WINDOW-->", render_localhost_window_html(), 1)
 MESH_OS_HTML_UI = MESH_OS_HTML_UI.replace("<!--TC_NODES_WINDOW-->", render_node_studio_window_html(), 1)
 from .artcraft_window_ui import render_artcraft_window_html  # noqa: E402
-MESH_OS_HTML_UI = MESH_OS_HTML_UI.replace("<!--TC_ARTCRAFT_WINDOW-->", render_artcraft_window_html(), 1)
+from .docs_ui import render_docs_window_html  # noqa: E402
+from .perf_graph_ui import render_perf_graph_window_html  # noqa: E402
+MESH_OS_HTML_UI = MESH_OS_HTML_UI.replace(
+    "<!--TC_ARTCRAFT_WINDOW-->",
+    render_artcraft_window_html() + "\n" + render_docs_window_html() + "\n" + render_perf_graph_window_html(),
+    1,
+)
 
 # TinCan Terminal AI components: Home AI Command Hub, Copilot Router, and Token Vault Store.
 from .ai_home_shell import apply_ai_home_shell  # noqa: E402

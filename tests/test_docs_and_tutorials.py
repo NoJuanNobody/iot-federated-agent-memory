@@ -90,7 +90,7 @@ def test_tutorials_engine_all_4_tracks_and_live_verification(tmp_path):
 
 
 def test_http_docs_and_tutorials_routes():
-    import test_adversarial_ui_usability as ux_mod
+    import tests.test_tincan_ux_updates as ux_mod
 
     with ux_mod._live_server() as (host, port):
         base = f"http://{host}:{port}"

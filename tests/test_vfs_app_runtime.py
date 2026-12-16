@@ -139,7 +139,7 @@ def test_agent_runner_vfs_app_actions(tmp_path):
 
 def test_http_vfs_apps_api_and_localhost_proxy_end_to_end(tmp_path, monkeypatch):
     import server as srv
-    import test_adversarial_ui_usability as ux_mod
+    import tests.test_tincan_ux_updates as ux_mod
 
     temp_vfs = VFSAppManager(root_dir=tmp_path / "http_vfs_apps", port_min=4180, port_max=4209)
     monkeypatch.setattr(srv, "_vfs_app_manager", temp_vfs)

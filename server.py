@@ -4038,10 +4038,47 @@ HTML_UI = MESH_OS_HTML_UI
 SINGLE_WINDOW_ROUTES = frozenset({
     "/tv", "/call", "/comms", "/chat", "/copilot", "/ai", "/home", "/arena", "/terminal", "/billing", "/tokens",
     "/board", "/cyberspace", "/space", "/files", "/finder", "/agentspace",
-    "/quests", "/rewards", "/network", "/workstation", "/3dstudio", "/browser", "/localhost", "/moderator",
+    "/quests", "/rewards", "/network", "/workstation", "/3dstudio", "/browser", "/localhost", "/docs", "/perf", "/moderator",
     "/artcraft", "/cadcraft", "/deckcraft", "/designcraft", "/effectcraft", "/figcraft", "/filmcraft",
     "/gridcraft", "/lightcraft", "/pdfcraft", "/photocraft", "/scriptcraft", "/soundcraft", "/vectorcraft", "/wordcraft",
 })
+
+_vfs_app_manager = None
+_tutorials_engine = None
+_perf_graph_engine = None
+_compute_router = None
+
+
+def _get_vfs_app_manager():
+    global _vfs_app_manager
+    if _vfs_app_manager is None:
+        from iot_federated_agent_memory.vfs_app_runtime import VFSAppManager
+        _vfs_app_manager = VFSAppManager()
+    return _vfs_app_manager
+
+
+def _get_tutorials_engine():
+    global _tutorials_engine
+    if _tutorials_engine is None:
+        from iot_federated_agent_memory.tutorials_engine import TutorialsEngine
+        _tutorials_engine = TutorialsEngine()
+    return _tutorials_engine
+
+
+def _get_perf_graph_engine():
+    global _perf_graph_engine
+    if _perf_graph_engine is None:
+        from iot_federated_agent_memory.perf_graph_engine import PerfGraphEngine
+        _perf_graph_engine = PerfGraphEngine()
+    return _perf_graph_engine
+
+
+def _get_compute_router():
+    global _compute_router
+    if _compute_router is None:
+        from iot_federated_agent_memory.langgraph_router import ComputeRouterGraph
+        _compute_router = ComputeRouterGraph(perf_engine=_get_perf_graph_engine())
+    return _compute_router
 
 
 def _get_html_Entry(html_str: str):
@@ -8009,6 +8046,109 @@ class MeshGatewayHandler(BaseHTTPRequestHandler):
                 self._send_json({"ok": False, "error": str(me)}, 403)
             except Exception as e:
                 self._send_json({"ok": False, "error": str(e)}, 500)
+        elif parsed.path == "/api/vfs-apps/scaffold":
+            content_length = int(self.headers.get("Content-Length", 0))
+            post_data = self.rfile.read(content_length)
+            try:
+                data = json.loads(post_data.decode("utf-8")) if post_data else {}
+                mgr = _get_vfs_app_manager()
+                res = mgr.scaffold_app(
+                    owner_id=str(data.get("owner_id") or "default"),
+                    app_name=str(data.get("app_name") or data.get("name") or ""),
+                    template=str(data.get("template") or "static-html"),
+                )
+                self._send_json(res, 200)
+            except Exception as exc:
+                self._send_json({"ok": False, "error": str(exc)}, 400)
+            return
+        elif parsed.path.startswith("/api/vfs-apps/") and parsed.path.count("/") == 4:
+            content_length = int(self.headers.get("Content-Length", 0))
+            post_data = self.rfile.read(content_length)
+            parts = parsed.path.strip("/").split("/")
+            app_name, action = parts[2], parts[3]
+            try:
+                data = json.loads(post_data.decode("utf-8")) if post_data else {}
+                owner_id = str(data.get("owner_id") or "default")
+                mgr = _get_vfs_app_manager()
+                if action == "start":
+                    res = mgr.start_app(owner_id=owner_id, app_name=app_name)
+                elif action == "stop":
+                    res = mgr.stop_app(owner_id=owner_id, app_name=app_name)
+                elif action == "restart":
+                    res = mgr.restart_app(owner_id=owner_id, app_name=app_name)
+                elif action == "write":
+                    res = mgr.write_app_file(
+                        owner_id=owner_id,
+                        app_name=app_name,
+                        rel_path=str(data.get("rel_path") or "index.html"),
+                        content=str(data.get("content") or ""),
+                    )
+                else:
+                    self._send_json({"ok": False, "error": f"Unknown action: {action}"}, 404)
+                    return
+                self._send_json(res, 200)
+            except Exception as exc:
+                self._send_json({"ok": False, "error": str(exc)}, 400)
+            return
+        elif parsed.path == "/api/tutorials/verify":
+            content_length = int(self.headers.get("Content-Length", 0))
+            post_data = self.rfile.read(content_length)
+            try:
+                data = json.loads(post_data.decode("utf-8")) if post_data else {}
+                eng = _get_tutorials_engine()
+                res = eng.verify_step(
+                    peer_id=str(data.get("peer_id") or "anonymous"),
+                    track_id=str(data.get("track_id") or ""),
+                    step_id=str(data.get("step_id") or ""),
+                )
+                self._send_json(res, 200)
+            except Exception as exc:
+                self._send_json({"ok": False, "error": str(exc)}, 400)
+            return
+        elif parsed.path == "/api/perf/ingest":
+            content_length = int(self.headers.get("Content-Length", 0))
+            post_data = self.rfile.read(content_length)
+            try:
+                data = json.loads(post_data.decode("utf-8")) if post_data else {}
+                pe = _get_perf_graph_engine()
+                if data.get("node_id"):
+                    pe.ingest_metric(
+                        node_id=str(data["node_id"]),
+                        latency_ms=float(data.get("latency_ms", 0.0)),
+                        fps=float(data["fps"]) if data.get("fps") is not None else None,
+                        heap_mb=float(data["heap_mb"]) if data.get("heap_mb") is not None else None,
+                        meta=data.get("meta") if isinstance(data.get("meta"), dict) else None,
+                    )
+                if any(k in data for k in ("lcp_ms", "cls", "inp_ms", "ttfb_ms", "dom_nodes", "fps", "heap_mb")):
+                    pe.ingest_vitals(
+                        lcp_ms=float(data["lcp_ms"]) if data.get("lcp_ms") is not None else None,
+                        cls=float(data["cls"]) if data.get("cls") is not None else None,
+                        inp_ms=float(data["inp_ms"]) if data.get("inp_ms") is not None else None,
+                        ttfb_ms=float(data["ttfb_ms"]) if data.get("ttfb_ms") is not None else None,
+                        fps=float(data["fps"]) if data.get("fps") is not None else None,
+                        heap_mb=float(data["heap_mb"]) if data.get("heap_mb") is not None else None,
+                        dom_nodes=int(data["dom_nodes"]) if data.get("dom_nodes") is not None else None,
+                    )
+                self._send_json({"ok": True}, 200)
+            except Exception as exc:
+                self._send_json({"ok": False, "error": str(exc)}, 400)
+            return
+        elif parsed.path == "/api/compute/route":
+            content_length = int(self.headers.get("Content-Length", 0))
+            post_data = self.rfile.read(content_length)
+            try:
+                data = json.loads(post_data.decode("utf-8")) if post_data else {}
+                rt = _get_compute_router()
+                res = rt.invoke(
+                    prompt=str(data.get("prompt") or ""),
+                    prefer_local=bool(data.get("prefer_local", True)),
+                    dry_run=bool(data.get("dry_run", False)),
+                    model=data.get("model"),
+                )
+                self._send_json(res, 200)
+            except Exception as exc:
+                self._send_json({"ok": False, "error": str(exc)}, 400)
+            return
         elif parsed.path == "/api/browser/navigate":
             content_length = int(self.headers.get("Content-Length", 0))
             post_data = self.rfile.read(content_length)
@@ -8987,8 +9127,15 @@ class MeshGatewayHandler(BaseHTTPRequestHandler):
                 self._send_html("<h1>Aeonik Fono Mobile UI</h1>", 200)
             return
         elif clean_path.startswith("/docs/") or clean_path.startswith("/assets/"):
-            safe_rel = clean_path.lstrip("/").replace("..", "")
-            fpath = os.path.join(os.path.dirname(__file__), safe_rel)
+            raw_unquoted = urllib.parse.unquote(clean_path)
+            if ".." in raw_unquoted or "\x00" in raw_unquoted:
+                self._send_empty(403)
+                return
+            base_root = os.path.realpath(os.path.dirname(__file__))
+            fpath = os.path.realpath(os.path.join(base_root, raw_unquoted.lstrip("/")))
+            if not (fpath == base_root or fpath.startswith(base_root + os.sep)):
+                self._send_empty(403)
+                return
             if os.path.isfile(fpath):
                 self._send_file(fpath)
             else:
@@ -9672,6 +9819,44 @@ class MeshGatewayHandler(BaseHTTPRequestHandler):
         elif parsed.path == "/api/3d/balance":
             billing = _get_hyper3d_billing(router)
             self._send_json(billing, 200)
+        elif parsed.path == "/api/vfs-apps":
+            query = parse_qs(parsed.query)
+            owner_id = query.get("owner_id", ["default"])[0].strip() or "default"
+            self._send_json(_get_vfs_app_manager().list_apps(owner_id=owner_id), 200)
+            return
+        elif parsed.path.startswith("/api/vfs-apps/") and parsed.path.endswith("/logs"):
+            query = parse_qs(parsed.query)
+            owner_id = query.get("owner_id", ["default"])[0].strip() or "default"
+            parts = parsed.path.strip("/").split("/")
+            app_name = parts[2] if len(parts) >= 4 else ""
+            try:
+                self._send_json(_get_vfs_app_manager().get_logs(owner_id=owner_id, app_name=app_name), 200)
+            except Exception as exc:
+                self._send_json({"ok": False, "error": str(exc)}, 404)
+            return
+        elif parsed.path == "/api/docs":
+            from iot_federated_agent_memory.docs_ui import list_workflow_docs
+            self._send_json({"ok": True, "docs": list_workflow_docs()}, 200)
+            return
+        elif parsed.path == "/api/tutorials":
+            eng = _get_tutorials_engine()
+            self._send_json({"ok": True, "tracks": eng.list_tracks()}, 200)
+            return
+        elif parsed.path == "/api/tutorials/progress":
+            query = parse_qs(parsed.query)
+            peer_id = query.get("peer_id", ["anonymous"])[0].strip() or "anonymous"
+            self._send_json(_get_tutorials_engine().get_progress(peer_id=peer_id), 200)
+            return
+        elif parsed.path == "/api/perf/snapshot":
+            self._send_json(_get_perf_graph_engine().snapshot(), 200)
+            return
+        elif parsed.path == "/api/perf/trace":
+            self._send_json(_get_perf_graph_engine().export_trace(), 200)
+            return
+        elif parsed.path == "/api/compute/profile":
+            from iot_federated_agent_memory.langgraph_router import detect_compute_profile
+            self._send_json(detect_compute_profile().to_dict(), 200)
+            return
         elif parsed.path == "/api/browser/state":
             query = parse_qs(parsed.query)
             sid = query.get("session_id", [""])[0].strip()

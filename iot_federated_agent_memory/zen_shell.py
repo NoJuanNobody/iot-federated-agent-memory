@@ -22,7 +22,7 @@ ZEN_HEAD = r"""
       }
       var q = new URLSearchParams(location.search);
       var singleRoutes = ['/tv', '/call', '/comms', '/chat', '/copilot', '/ai', '/home', '/arena', '/terminal', '/billing', '/tokens', '/board', '/cyberspace',
-                          '/space', '/files', '/finder', '/agentspace', '/workstation', '/3dstudio', '/quests', '/rewards', '/network', '/browser', '/localhost', '/moderator',
+                          '/space', '/files', '/finder', '/agentspace', '/workstation', '/3dstudio', '/quests', '/rewards', '/network', '/browser', '/localhost', '/docs', '/perf', '/moderator',
                           '/artcraft', '/cadcraft', '/deckcraft', '/designcraft', '/effectcraft', '/figcraft', '/filmcraft', '/gridcraft', '/lightcraft', '/pdfcraft', '/photocraft', '/scriptcraft', '/soundcraft', '/vectorcraft', '/wordcraft'];
       if (q.get('classic') === '1' || q.get('window') || singleRoutes.indexOf(location.pathname) !== -1) return;
       document.documentElement.classList.add('zen-boot');

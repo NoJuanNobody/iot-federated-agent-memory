@@ -62,9 +62,9 @@ def _run_cdp_audit_node(base_url: str, report_path: pathlib.Path) -> dict:
         assert ws_url, "Chrome CDP endpoint did not start in time"
 
         js_driver = r"""
-const wsUrl = process.argv[2];
-const baseUrl = process.argv[3];
-const reportPath = process.argv[4];
+const wsUrl = process.argv[1];
+const baseUrl = process.argv[2];
+const reportPath = process.argv[3];
 const fs = require('fs');
 
 let seq = 0;
@@ -188,7 +188,7 @@ ws.onopen = async () => {
 
 
 def test_five_pillars_live_chrome_cdp_e2e_and_performance(tmp_path):
-    import test_adversarial_ui_usability as ux_mod
+    import tests.test_tincan_ux_updates as ux_mod
 
     report_path = tmp_path / "perf_cdp_report.json"
     with ux_mod._live_server() as (host, port):

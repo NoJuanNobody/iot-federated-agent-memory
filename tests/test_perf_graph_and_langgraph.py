@@ -145,7 +145,7 @@ def test_real_detect_compute_profile_fast_and_well_formed():
 
 
 def test_http_perf_and_compute_endpoints():
-    import test_adversarial_ui_usability as ux_mod
+    import tests.test_tincan_ux_updates as ux_mod
 
     with ux_mod._live_server() as (host, port):
         base = f"http://{host}:{port}"
