@@ -386,58 +386,169 @@ ZEN_HEAD = r"""
     #zenTicks button[aria-current="true"] { background: var(--zen-kaki); height: 30px; }
 
 
-    /* ---------- launcher ---------- */
+    /* ---------- launcher (Apple-Style Cmd+K App Grid & Command Bar) ---------- */
     #zenLauncher {
       position: fixed; inset: 0; z-index: 60;
-      display: flex; align-items: center;
-      padding: 6vh max(1.5rem, 9vw);
+      display: flex; align-items: center; justify-content: center;
+      padding: 5vh max(1.5rem, 6vw);
       background: rgba(236, 241, 230, 0.94);
-      backdrop-filter: blur(16px);
+      backdrop-filter: blur(18px) saturate(1.1);
+      -webkit-backdrop-filter: blur(18px) saturate(1.1);
       opacity: 0; visibility: hidden;
-      transition: opacity 520ms var(--zen-ease), visibility 0s linear 520ms;
+      transition: opacity 420ms var(--zen-ease), visibility 0s linear 420ms;
     }
-    body.zen-launcher #zenLauncher { opacity: 1; visibility: visible; transition: opacity 520ms var(--zen-ease), visibility 0s; }
-    #zenLauncher .zl-inner { width: min(42rem, 100%); max-height: 100%; display: flex; flex-direction: column; }
-    #zenLauncher label { display: flex; align-items: center; gap: 0.75rem; border-bottom: 1px solid var(--zen-line); padding-bottom: 0.8rem; margin-bottom: 1.4rem; }
+    body.zen-launcher #zenLauncher { opacity: 1; visibility: visible; transition: opacity 420ms var(--zen-ease), visibility 0s; }
+    #zenLauncher .zl-inner { width: min(56rem, 100%); max-height: 100%; display: flex; flex-direction: column; }
+    #zenLauncher label { display: flex; align-items: center; gap: 0.75rem; border-bottom: 1px solid var(--zen-line); padding-bottom: 0.8rem; margin-bottom: 0.9rem; }
     #zenSearch {
       flex: 1; background: transparent; border: 0; color: var(--zen-washi); caret-color: var(--zen-kaki);
-      font-family: var(--zen-gothic); font-size: 0.95rem; letter-spacing: 0.02em;
+      font-family: var(--zen-gothic); font-size: 1rem; letter-spacing: 0.02em;
     }
     #zenSearch::placeholder { color: #5c5c5c; }
     #zenSearch:focus { outline: none; }
-    #zenLauncher label:focus-within { border-bottom-width: 2px; }
+    #zenLauncher label:focus-within { border-bottom-width: 2px; border-bottom-color: var(--zen-kaki); }
     #zenLauncher kbd { font-family: var(--zen-gothic); font-size: 0.72rem; color: #4a4a4a; border: 1px solid var(--zen-line); border-radius: 5px; padding: 0.1rem 0.4rem; }
-    #zenTools { list-style: none; margin: 0; padding: 0; overflow-y: auto; }
-    #zenTools button {
-      position: relative; width: 100%; text-align: left; display: grid; grid-template-columns: minmax(0, 19rem) minmax(0, 1fr) auto; align-items: baseline; gap: 1.5rem;
-      padding: 0.5rem 0 0.5rem 1.5rem; color: var(--zen-washi-2);
-      transition: color 260ms var(--zen-ease);
+    .zl-toolbar {
+      display: flex; align-items: center; justify-content: space-between; gap: 0.75rem;
+      margin-bottom: 1rem; flex-wrap: wrap;
     }
-    #zenTools button.zl-cmd { grid-template-columns: minmax(0, 1fr) auto; gap: 1rem; }
+    #zenCategories.zl-cats {
+      display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap;
+    }
+    #zenCategories.zl-cats button {
+      appearance: none; cursor: pointer;
+      font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 0.72rem; font-weight: 500;
+      padding: 0.34rem 0.78rem; border-radius: 9999px;
+      background: rgba(255, 255, 255, 0.72); color: #2b2b2b;
+      border: 1px solid rgba(17, 17, 17, 0.18);
+      transition: background 180ms var(--zen-ease), color 180ms var(--zen-ease), border-color 180ms var(--zen-ease), transform 180ms var(--zen-ease);
+    }
+    #zenCategories.zl-cats button:hover {
+      background: #ffffff; border-color: #111111; color: #111111;
+    }
+    #zenCategories.zl-cats button[aria-pressed="true"] {
+      background: #111111; color: #ecf1e6; border-color: #111111;
+    }
+    #zenViewToggle.zl-view-toggle {
+      appearance: none; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 0.38rem;
+      font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 0.72rem; font-weight: 500;
+      padding: 0.34rem 0.72rem; border-radius: 9999px;
+      background: rgba(255, 255, 255, 0.72); color: #111111;
+      border: 1px solid rgba(17, 17, 17, 0.22);
+      transition: background 180ms var(--zen-ease), color 180ms var(--zen-ease), border-color 180ms var(--zen-ease);
+    }
+    #zenViewToggle.zl-view-toggle:hover {
+      background: #111111; color: #ecf1e6; border-color: #111111;
+    }
+    #zenTools { list-style: none; margin: 0; padding: 0.25rem; overflow-y: auto; flex: 1; min-height: 0; }
+    #zenTools.zl-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+      gap: 0.75rem;
+      align-content: start;
+    }
+    #zenTools.zl-grid li { min-width: 0; }
+    #zenTools.zl-grid li.zl-cmd-row,
+    #zenTools.zl-grid li.zl-empty { grid-column: 1 / -1; }
+    #zenTools.zl-grid button.zl-tile {
+      position: relative; width: 100%; height: 100%;
+      display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 0.5rem;
+      padding: 0.75rem 0.45rem 0.65rem;
+      border-radius: 18px;
+      background: rgba(255, 255, 255, 0.66);
+      border: 1.5px solid rgba(17, 17, 17, 0.12);
+      color: var(--zen-washi);
+      text-align: center; cursor: pointer;
+      transition: transform 180ms var(--zen-ease), background 180ms var(--zen-ease), border-color 180ms var(--zen-ease), box-shadow 180ms var(--zen-ease);
+    }
+    #zenTools.zl-grid button.zl-tile::before { display: none; }
+    #zenTools.zl-grid button.zl-tile:hover {
+      background: rgba(255, 255, 255, 0.96);
+      border-color: rgba(17, 17, 17, 0.34);
+      transform: translateY(-2px);
+      box-shadow: 0 10px 22px rgba(17, 17, 17, 0.08);
+    }
+    #zenTools.zl-grid button.zl-tile[aria-selected="true"] {
+      background: #ffffff;
+      border-color: #d0703f;
+      box-shadow: 0 0 0 2px #d0703f, 0 10px 24px rgba(208, 112, 63, 0.22);
+      transform: translateY(-2px);
+    }
+    #zenTools.zl-grid .zl-icon {
+      width: 56px; height: 56px; border-radius: 14px; object-fit: cover; flex-shrink: 0;
+      box-shadow: 0 4px 12px rgba(17, 17, 17, 0.12);
+      pointer-events: none;
+    }
+    #zenTools.zl-grid .zl-tile .zl-name {
+      font-family: var(--zen-gothic); font-weight: 500; font-size: 0.78rem; line-height: 1.25;
+      letter-spacing: 0.01em; color: var(--zen-washi);
+      display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+      overflow: hidden; white-space: normal; width: 100%;
+    }
+    #zenTools.zl-grid .zl-tile .zl-desc,
+    #zenTools.zl-grid .zl-tile .zl-act { display: none; }
+
+    /* List mode & command rows */
+    #zenTools.zl-list { display: flex; flex-direction: column; gap: 0.15rem; }
+    #zenTools.zl-list button.zl-tile {
+      position: relative; width: 100%; text-align: left;
+      display: grid; grid-template-columns: 36px minmax(0, 14rem) minmax(0, 1fr) auto; align-items: center; gap: 0.9rem;
+      padding: 0.5rem 0.75rem 0.5rem 1.35rem; border-radius: 12px;
+      border: 1.5px solid transparent; background: transparent;
+      color: var(--zen-washi-2); cursor: pointer;
+      transition: color 200ms var(--zen-ease), background 200ms var(--zen-ease), border-color 200ms var(--zen-ease);
+    }
+    #zenTools.zl-list button.zl-tile:hover,
+    #zenTools.zl-list button.zl-tile[aria-selected="true"] {
+      background: rgba(255, 255, 255, 0.85);
+      border-color: #d0703f;
+      color: var(--zen-washi);
+    }
+    #zenTools.zl-list .zl-icon {
+      width: 34px; height: 34px; border-radius: 9px; object-fit: cover; flex-shrink: 0;
+      box-shadow: 0 2px 6px rgba(17, 17, 17, 0.12);
+    }
+    #zenTools button.zl-cmd {
+      position: relative; width: 100%; text-align: left;
+      display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 0.35rem 1rem;
+      padding: 0.55rem 0.85rem 0.55rem 1.5rem; border-radius: 12px;
+      border: 1.5px solid transparent; background: transparent;
+      color: var(--zen-washi-2); cursor: pointer;
+      transition: color 200ms var(--zen-ease), background 200ms var(--zen-ease), border-color 200ms var(--zen-ease);
+    }
+    #zenTools button.zl-cmd[aria-selected="true"],
+    #zenTools button.zl-cmd:hover {
+      background: rgba(255, 255, 255, 0.82);
+      border-color: #d0703f;
+      color: var(--zen-washi);
+    }
     #zenTools .zl-act { font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 0.68rem; font-weight: 500; letter-spacing: 0.04em; text-transform: uppercase; color: #4a4a4a; border: 1px solid var(--zen-line); border-radius: 999px; padding: 0.1rem 0.55rem; white-space: nowrap; justify-self: end; }
-    #zenTools button[aria-selected="true"] .zl-act { background: #111111; color: #ecf1e6; }
-    #zenTools .zl-cmd .zl-name { font-size: clamp(1.05rem, 1.7vw, 1.35rem); }
-    #zenHint { margin: 0 0 1rem; font-family: var(--zen-gothic); font-size: 0.82rem; color: #4a4a4a; letter-spacing: 0.02em; }
+    #zenTools button[aria-selected="true"] .zl-act { background: #111111; color: #ecf1e6; border-color: #111111; }
+    #zenTools .zl-cmd .zl-name { font-size: clamp(1.02rem, 1.5vw, 1.25rem); }
+    #zenHint { margin: 0 0 0.75rem; font-family: var(--zen-gothic); font-size: 0.8rem; color: #4a4a4a; letter-spacing: 0.02em; }
     #zenHint:empty, #zenHint[hidden] { display: none; }
     #zenStatus { margin: 0.6rem 0 0; min-height: 1.1rem; font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 0.74rem; color: #4a4a4a; }
     #zenOut {
-      margin: 1rem 0 0; padding: 0.7rem 0.9rem; max-height: 34vh; overflow: auto; white-space: pre-wrap; word-break: break-word;
+      margin: 0.9rem 0 0; padding: 0.7rem 0.9rem; max-height: 30vh; overflow: auto; white-space: pre-wrap; word-break: break-word;
       font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 0.78rem; line-height: 1.45; color: #f5f5f5;
       border: 1.5px solid #ffffff; border-radius: 8px; background: #000000;
     }
     #zenOut[hidden] { display: none; }
-    #zenTools button::before {
-      content: ""; position: absolute; left: 0.2rem; top: 50%; width: 7px; height: 7px; margin-top: -3px;
+    #zenTools.zl-list button::before,
+    #zenTools button.zl-cmd::before {
+      content: ""; position: absolute; left: 0.45rem; top: 50%; width: 7px; height: 7px; margin-top: -3.5px;
       border-radius: 50%; background: var(--zen-kaki); opacity: 0; transform: scale(0.4);
-      transition: opacity 260ms var(--zen-ease), transform 420ms var(--zen-ease);
+      transition: opacity 220ms var(--zen-ease), transform 320ms var(--zen-ease);
     }
-    #zenTools button[aria-selected="true"]::before { opacity: 1; transform: none; }
-    #zenTools .zl-name { font-family: var(--zen-mincho); font-weight: 500; font-size: clamp(1.4rem, 2.4vw, 2rem); line-height: 1.2; letter-spacing: -0.015em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-    #zenTools .zl-desc { font-family: var(--zen-gothic); font-size: 0.85rem; color: #4a4a4a; line-height: 1.35; transition: color 260ms; min-width: 0; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+    #zenTools.zl-list button[aria-selected="true"]::before,
+    #zenTools button.zl-cmd[aria-selected="true"]::before { opacity: 1; transform: none; }
+    #zenTools .zl-name { font-family: var(--zen-mincho); font-weight: 500; font-size: clamp(1.1rem, 1.8vw, 1.35rem); line-height: 1.2; letter-spacing: -0.015em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+    #zenTools .zl-desc { font-family: var(--zen-gothic); font-size: 0.84rem; color: #4a4a4a; line-height: 1.35; transition: color 220ms; min-width: 0; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
     #zenTools button:hover, #zenTools button[aria-selected="true"] { color: var(--zen-washi); }
     #zenTools button:hover .zl-desc, #zenTools button[aria-selected="true"] .zl-desc { color: #111111; }
     #zenTools .zl-empty { font-family: var(--zen-gothic); font-size: 0.85rem; color: #4a4a4a; padding: 0.5rem 0; }
-    #zenLauncher .zl-foot { margin-top: 1.6rem; font-family: var(--zen-gothic); font-size: 0.78rem; color: #4a4a4a; letter-spacing: 0.02em; }
+    #zenLauncher .zl-foot { margin-top: 1.1rem; font-family: var(--zen-gothic); font-size: 0.76rem; color: #4a4a4a; letter-spacing: 0.02em; }
 
     /* ---------- classic windows and the identity gate, re-dressed ---------- */
     body.zen .mesh-window {
@@ -504,7 +615,11 @@ ZEN_HEAD = r"""
       #zenQuick button svg { width: 17px; height: 17px; }
       #zenQuick .zd-sep { height: 22px; margin: 0 0.05rem; }
       #zenTicks { right: 0.9rem; }
-      #zenTools button { grid-template-columns: 1fr; gap: 0.15rem; padding: 0.55rem 0 0.55rem 1.4rem; }
+      #zenTools.zl-grid { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 0.55rem; }
+      #zenTools.zl-grid .zl-icon { width: 46px; height: 46px; border-radius: 12px; }
+      #zenTools.zl-list button.zl-tile { grid-template-columns: 32px 1fr; gap: 0.5rem; padding: 0.55rem 0.6rem 0.55rem 1.35rem; }
+      #zenTools.zl-list button.zl-tile .zl-desc,
+      #zenTools.zl-list button.zl-tile .zl-act { display: none; }
       body.zen .mesh-window { left: 0.75rem !important; right: 0.75rem !important; width: auto !important; max-width: none; top: 4rem !important; }
     }
 
@@ -619,6 +734,58 @@ ZEN_HEAD = r"""
     }
     html[data-theme="dark"] #zenSearch,
     body.tc-dark #zenSearch { color: #ece6da; caret-color: #d0703f; }
+    html[data-theme="dark"] #zenCategories.zl-cats button,
+    body.tc-dark #zenCategories.zl-cats button,
+    html[data-theme="dark"] #zenViewToggle.zl-view-toggle,
+    body.tc-dark #zenViewToggle.zl-view-toggle {
+      background: rgba(23, 21, 15, 0.85);
+      color: rgba(236, 230, 218, 0.85);
+      border-color: rgba(236, 230, 218, 0.2);
+    }
+    html[data-theme="dark"] #zenCategories.zl-cats button:hover,
+    body.tc-dark #zenCategories.zl-cats button:hover,
+    html[data-theme="dark"] #zenViewToggle.zl-view-toggle:hover,
+    body.tc-dark #zenViewToggle.zl-view-toggle:hover {
+      background: #242118;
+      color: #ece6da;
+      border-color: rgba(236, 230, 218, 0.45);
+    }
+    html[data-theme="dark"] #zenCategories.zl-cats button[aria-pressed="true"],
+    body.tc-dark #zenCategories.zl-cats button[aria-pressed="true"] {
+      background: #ece6da;
+      color: #0e0d0b;
+      border-color: #ece6da;
+    }
+    html[data-theme="dark"] #zenTools.zl-grid button.zl-tile,
+    body.tc-dark #zenTools.zl-grid button.zl-tile {
+      background: rgba(26, 24, 18, 0.82);
+      border-color: rgba(236, 230, 218, 0.14);
+      color: #ece6da;
+    }
+    html[data-theme="dark"] #zenTools.zl-grid button.zl-tile:hover,
+    body.tc-dark #zenTools.zl-grid button.zl-tile:hover {
+      background: rgba(36, 33, 24, 0.96);
+      border-color: rgba(236, 230, 218, 0.34);
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
+    }
+    html[data-theme="dark"] #zenTools.zl-grid button.zl-tile[aria-selected="true"],
+    body.tc-dark #zenTools.zl-grid button.zl-tile[aria-selected="true"] {
+      background: #232018;
+      border-color: #d0703f;
+      box-shadow: 0 0 0 2px #d0703f, 0 12px 26px rgba(208, 112, 63, 0.28);
+    }
+    html[data-theme="dark"] #zenTools.zl-list button.zl-tile:hover,
+    body.tc-dark #zenTools.zl-list button.zl-tile:hover,
+    html[data-theme="dark"] #zenTools.zl-list button.zl-tile[aria-selected="true"],
+    body.tc-dark #zenTools.zl-list button.zl-tile[aria-selected="true"],
+    html[data-theme="dark"] #zenTools button.zl-cmd:hover,
+    body.tc-dark #zenTools button.zl-cmd:hover,
+    html[data-theme="dark"] #zenTools button.zl-cmd[aria-selected="true"],
+    body.tc-dark #zenTools button.zl-cmd[aria-selected="true"] {
+      background: rgba(36, 33, 24, 0.9);
+      border-color: #d0703f;
+      color: #ece6da;
+    }
     html[data-theme="dark"] #zenTools .zl-desc,
     body.tc-dark #zenTools .zl-desc,
     html[data-theme="dark"] #zenHint,
@@ -756,11 +923,21 @@ ZEN_BODY = r"""
         <input id="zenSearch" type="text" placeholder="Search, @message, > run…" autocomplete="off" spellcheck="false" aria-controls="zenTools" aria-autocomplete="list">
         <kbd>esc</kbd>
       </label>
+      <div class="zl-toolbar">
+        <div id="zenCategories" class="zl-cats" role="group" aria-label="App categories">
+          <button type="button" data-cat="All" aria-pressed="true">All</button>
+          <button type="button" data-cat="Core OS" aria-pressed="false">Core OS</button>
+          <button type="button" data-cat="ArtCraft Suite" aria-pressed="false">ArtCraft Suite</button>
+          <button type="button" data-cat="Dev &amp; Perf" aria-pressed="false">Dev &amp; Perf</button>
+          <button type="button" data-cat="Docs" aria-pressed="false">Docs</button>
+        </div>
+        <button id="zenViewToggle" class="zl-view-toggle" type="button" aria-label="Toggle grid or list view" title="Switch between Apple App Grid and List view">⊞ Grid</button>
+      </div>
       <p id="zenHint">Search tools · @ message someone · > run a command · / commands</p>
-      <ul id="zenTools" role="listbox" aria-label="Results"></ul>
+      <ul id="zenTools" class="zl-grid" role="listbox" aria-label="Results"></ul>
       <pre id="zenOut" hidden tabindex="0" aria-label="Output"></pre>
       <p id="zenStatus" role="status" aria-live="polite"></p>
-      <p class="zl-foot">↑ ↓ to move · enter to run · esc to return to the feed</p>
+      <p class="zl-foot">← ↑ ↓ → to move · enter to run · esc to return to the feed</p>
     </div>
   </div>
 
@@ -777,38 +954,40 @@ ZEN_BODY = r"""
 
       // ---- Tools ---------------------------------------------------------------
       const TOOLS = [
-        { id: 'win-tv', name: 'Watch party', desc: 'The collection together, with reactions', gate: 'join a watch party' },
-        { id: 'chat', name: 'Talk', desc: 'Room chat, channels, people & encrypted comms', gate: 'talk in the room' },
-        { id: 'win-call', name: 'Call', desc: 'Sub-80ms WebRTC video, voice & 60fps desktop screenshare', gate: 'start a call' },
-        { id: 'win-board', name: 'Board', desc: 'Omni-bar, AI suggestions, curated feed & activity threads', gate: 'open the board' },
-        { id: 'win-agentspace', name: 'Workstation', desc: 'User, Topic & Sandbox VFS workspace, code runs & 3D Studio', gate: 'open your workstation' },
-        { id: 'win-copilot', name: 'AI Copilot', desc: 'Multi-gateway router, Context Palace & .space diffs', gate: 'use the AI copilot' },
-        { id: 'win-ai-home', name: 'AI Hub', desc: 'Unified tincan ask command bar, ad credits & workflow overview', gate: 'open the AI hub' },
-        { id: 'win-workstation', name: '3D Studio', desc: 'Hyper3D Rodin 3D meshes, TEE audits & Workstation bridge', gate: 'open 3D studio' },
-        { id: 'win-nodes', name: 'Node Studio', desc: 'Nano Banana Gemini Node Studio · infinite canvas, Prompt Island & Lumina Library', gate: 'open Node Studio' },
-        { id: 'win-terminal', name: 'Terminal', desc: 'Quickstart and coding agent harnesses (agy, claude, opencode, dsx)', gate: 'open the terminal' },
-        { id: 'win-arena', name: 'Arena', desc: 'Run Arena, vote A/B & Context Palace universal inventory', gate: 'use the AI arena' },
-        { id: 'win-network', name: 'Network', desc: "Who's here, peers and the leaderboard", gate: 'see the network' },
-        { id: 'win-quests', name: 'Quests', desc: 'Quests, XP and rankings', gate: 'start quests' },
-        { id: 'win-billing', name: 'Tokens & Ads', desc: 'Watch Home Screen ads to earn AI deliverable credits (no subscriptions)', gate: 'earn AI credits' },
-        { id: 'win-browser', name: 'Browser', desc: 'Built-in web browser pane inside Mesh OS', gate: 'open the browser' },
-        { id: 'win-localhost', name: 'Localhost', desc: 'Preview local dev servers inside Mesh OS', gate: 'open localhost preview' },
-        { id: 'win-artcraft', artcraftApp: 'artcraft', name: 'ArtCraft', desc: '2D/3D multi-layer studio & Gaussian splat staging (WASM)', gate: 'open ArtCraft' },
-        { id: 'win-artcraft', artcraftApp: 'cadcraft', name: 'CadCraft', desc: '3D CAD drafting, DXF/DWG & NURBS modeling (WASM)', gate: 'open CadCraft' },
-        { id: 'win-artcraft', artcraftApp: 'deckcraft', name: 'DeckCraft', desc: 'Presentation & slide deck studio (WASM)', gate: 'open DeckCraft' },
-        { id: 'win-artcraft', artcraftApp: 'designcraft', name: 'DesignCraft', desc: 'Page layout, print & editorial design (WASM)', gate: 'open DesignCraft' },
-        { id: 'win-artcraft', artcraftApp: 'effectcraft', name: 'EffectCraft', desc: 'Motion graphics, compositing & visual effects (WASM)', gate: 'open EffectCraft' },
-        { id: 'win-artcraft', artcraftApp: 'figcraft', name: 'FigCraft', desc: 'UI/UX interface design & interactive prototyping (WASM)', gate: 'open FigCraft' },
-        { id: 'win-artcraft', artcraftApp: 'filmcraft', name: 'FilmCraft', desc: 'Nonlinear video editing & timeline studio (WASM)', gate: 'open FilmCraft' },
-        { id: 'win-artcraft', artcraftApp: 'gridcraft', name: 'GridCraft', desc: 'Spreadsheets, formulas & data tables (WASM)', gate: 'open GridCraft' },
-        { id: 'win-artcraft', artcraftApp: 'lightcraft', name: 'LightCraft', desc: 'RAW photo cataloging & color grading (WASM)', gate: 'open LightCraft' },
-        { id: 'win-artcraft', artcraftApp: 'pdfcraft', name: 'PdfCraft', desc: 'PDF viewer, annotation, forms & redaction (WASM)', gate: 'open PdfCraft' },
-        { id: 'win-artcraft', artcraftApp: 'photocraft', name: 'PhotoCraft', desc: 'Raster photo editing, layers & retouching (WASM)', gate: 'open PhotoCraft' },
-        { id: 'win-artcraft', artcraftApp: 'scriptcraft', name: 'ScriptCraft', desc: 'Screenplay & Fountain script editor (WASM)', gate: 'open ScriptCraft' },
-        { id: 'win-artcraft', artcraftApp: 'soundcraft', name: 'SoundCraft', desc: 'Digital audio workstation, stems & mixing (WASM)', gate: 'open SoundCraft' },
-        { id: 'win-artcraft', artcraftApp: 'vectorcraft', name: 'VectorCraft', desc: 'Vector illustration, paths & SVG design (WASM)', gate: 'open VectorCraft' },
-        { id: 'win-artcraft', artcraftApp: 'wordcraft', name: 'WordCraft', desc: 'Rich document & word processor (WASM)', gate: 'open WordCraft' },
-        { id: 'win-moderator', name: 'Moderate & Treasury', desc: 'Admin controls & treasury governance', gate: 'moderate', admin: true },
+        { id: 'win-tv', name: 'Watch party', desc: 'The collection together, with reactions', gate: 'join a watch party', cat: 'Core OS', icon: '/assets/app-icons/tv.svg' },
+        { id: 'chat', name: 'Talk', desc: 'Room chat, channels, people & encrypted comms', gate: 'talk in the room', cat: 'Core OS', icon: '/assets/app-icons/talk.svg' },
+        { id: 'win-call', name: 'Call', desc: 'Sub-80ms WebRTC video, voice & 60fps desktop screenshare', gate: 'start a call', cat: 'Core OS', icon: '/assets/app-icons/call.svg' },
+        { id: 'win-board', name: 'Board', desc: 'Omni-bar, AI suggestions, curated feed & activity threads', gate: 'open the board', cat: 'Core OS', icon: '/assets/app-icons/board.svg' },
+        { id: 'win-agentspace', name: 'Workstation', desc: 'User, Topic & Sandbox VFS workspace, code runs & 3D Studio', gate: 'open your workstation', cat: 'Dev & Perf', icon: '/assets/app-icons/workstation.svg' },
+        { id: 'win-copilot', name: 'AI Copilot', desc: 'Multi-gateway router, Context Palace & .space diffs', gate: 'use the AI copilot', cat: 'Core OS', icon: '/assets/app-icons/copilot.svg' },
+        { id: 'win-ai-home', name: 'AI Hub', desc: 'Unified tincan ask command bar, ad credits & workflow overview', gate: 'open the AI hub', cat: 'Core OS', icon: '/assets/app-icons/ai-hub.svg' },
+        { id: 'win-workstation', name: '3D Studio', desc: 'Hyper3D Rodin 3D meshes, TEE audits & Workstation bridge', gate: 'open 3D studio', cat: 'Core OS', icon: '/assets/app-icons/3dstudio.svg' },
+        { id: 'win-nodes', name: 'Node Studio', desc: 'Nano Banana Gemini Node Studio · infinite canvas, Prompt Island & Lumina Library', gate: 'open Node Studio', cat: 'Core OS', icon: '/assets/app-icons/node-studio.svg' },
+        { id: 'win-terminal', name: 'Terminal', desc: 'Quickstart and coding agent harnesses (agy, claude, opencode, dsx)', gate: 'open the terminal', cat: 'Dev & Perf', icon: '/assets/app-icons/terminal.svg' },
+        { id: 'win-arena', name: 'Arena', desc: 'Run Arena, vote A/B & Context Palace universal inventory', gate: 'use the AI arena', cat: 'Core OS', icon: '/assets/app-icons/arena.svg' },
+        { id: 'win-network', name: 'Network', desc: "Who's here, peers and the leaderboard", gate: 'see the network', cat: 'Core OS', icon: '/assets/app-icons/network.svg' },
+        { id: 'win-quests', name: 'Quests', desc: 'Quests, XP and rankings', gate: 'start quests', cat: 'Core OS', icon: '/assets/app-icons/quests.svg' },
+        { id: 'win-billing', name: 'Tokens & Ads', desc: 'Watch Home Screen ads to earn AI deliverable credits (no subscriptions)', gate: 'earn AI credits', cat: 'Core OS', icon: '/assets/app-icons/billing.svg' },
+        { id: 'win-browser', name: 'Browser', desc: 'Built-in web browser pane inside Mesh OS', gate: 'open the browser', cat: 'Core OS', icon: '/assets/app-icons/browser.svg' },
+        { id: 'win-localhost', name: 'Localhost', desc: 'Preview local dev servers inside Mesh OS', gate: 'open localhost preview', cat: 'Dev & Perf', icon: '/assets/app-icons/localhost.svg' },
+        { id: 'win-docs', name: 'Docs & Tutorials', desc: 'Guides, keyboard shortcuts, architecture & tutorials', gate: 'open docs and tutorials', cat: 'Docs', icon: '/assets/app-icons/docs.svg' },
+        { id: 'win-perf', name: 'Performance Graph', desc: 'Real-time FPS, latency, LangGraph & system telemetry', gate: 'open performance graph', cat: 'Dev & Perf', icon: '/assets/app-icons/perf.svg' },
+        { id: 'win-artcraft', artcraftApp: 'artcraft', name: 'ArtCraft', desc: '2D/3D multi-layer studio & Gaussian splat staging (WASM)', gate: 'open ArtCraft', cat: 'ArtCraft Suite', icon: '/assets/app-icons/artcraft.png' },
+        { id: 'win-artcraft', artcraftApp: 'cadcraft', name: 'CadCraft', desc: '3D CAD drafting, DXF/DWG & NURBS modeling (WASM)', gate: 'open CadCraft', cat: 'ArtCraft Suite', icon: '/assets/app-icons/cadcraft.png' },
+        { id: 'win-artcraft', artcraftApp: 'deckcraft', name: 'DeckCraft', desc: 'Presentation & slide deck studio (WASM)', gate: 'open DeckCraft', cat: 'ArtCraft Suite', icon: '/assets/app-icons/deckcraft.png' },
+        { id: 'win-artcraft', artcraftApp: 'designcraft', name: 'DesignCraft', desc: 'Page layout, print & editorial design (WASM)', gate: 'open DesignCraft', cat: 'ArtCraft Suite', icon: '/assets/app-icons/designcraft.png' },
+        { id: 'win-artcraft', artcraftApp: 'effectcraft', name: 'EffectCraft', desc: 'Motion graphics, compositing & visual effects (WASM)', gate: 'open EffectCraft', cat: 'ArtCraft Suite', icon: '/assets/app-icons/effectcraft.png' },
+        { id: 'win-artcraft', artcraftApp: 'figcraft', name: 'FigCraft', desc: 'UI/UX interface design & interactive prototyping (WASM)', gate: 'open FigCraft', cat: 'ArtCraft Suite', icon: '/assets/app-icons/figcraft.png' },
+        { id: 'win-artcraft', artcraftApp: 'filmcraft', name: 'FilmCraft', desc: 'Nonlinear video editing & timeline studio (WASM)', gate: 'open FilmCraft', cat: 'ArtCraft Suite', icon: '/assets/app-icons/filmcraft.png' },
+        { id: 'win-artcraft', artcraftApp: 'gridcraft', name: 'GridCraft', desc: 'Spreadsheets, formulas & data tables (WASM)', gate: 'open GridCraft', cat: 'ArtCraft Suite', icon: '/assets/app-icons/gridcraft.png' },
+        { id: 'win-artcraft', artcraftApp: 'lightcraft', name: 'LightCraft', desc: 'RAW photo cataloging & color grading (WASM)', gate: 'open LightCraft', cat: 'ArtCraft Suite', icon: '/assets/app-icons/lightcraft.png' },
+        { id: 'win-artcraft', artcraftApp: 'pdfcraft', name: 'PdfCraft', desc: 'PDF viewer, annotation, forms & redaction (WASM)', gate: 'open PdfCraft', cat: 'ArtCraft Suite', icon: '/assets/app-icons/pdfcraft.png' },
+        { id: 'win-artcraft', artcraftApp: 'photocraft', name: 'PhotoCraft', desc: 'Raster photo editing, layers & retouching (WASM)', gate: 'open PhotoCraft', cat: 'ArtCraft Suite', icon: '/assets/app-icons/photocraft.png' },
+        { id: 'win-artcraft', artcraftApp: 'scriptcraft', name: 'ScriptCraft', desc: 'Screenplay & Fountain script editor (WASM)', gate: 'open ScriptCraft', cat: 'ArtCraft Suite', icon: '/assets/app-icons/scriptcraft.svg' },
+        { id: 'win-artcraft', artcraftApp: 'soundcraft', name: 'SoundCraft', desc: 'Digital audio workstation, stems & mixing (WASM)', gate: 'open SoundCraft', cat: 'ArtCraft Suite', icon: '/assets/app-icons/soundcraft.png' },
+        { id: 'win-artcraft', artcraftApp: 'vectorcraft', name: 'VectorCraft', desc: 'Vector illustration, paths & SVG design (WASM)', gate: 'open VectorCraft', cat: 'ArtCraft Suite', icon: '/assets/app-icons/vectorcraft.png' },
+        { id: 'win-artcraft', artcraftApp: 'wordcraft', name: 'WordCraft', desc: 'Rich document & word processor (WASM)', gate: 'open WordCraft', cat: 'ArtCraft Suite', icon: '/assets/app-icons/wordcraft.png' },
+        { id: 'win-moderator', name: 'Moderate & Treasury', desc: 'Admin controls & treasury governance', gate: 'moderate', admin: true, cat: 'Core OS', icon: '/assets/app-icons/moderator.svg' },
       ];
       const isAdmin = () => {
         const b = $('dockModBtn');
@@ -1181,6 +1360,8 @@ ZEN_BODY = r"""
       let filtered = [];
       let sel = 0;
       let busy = false;
+      let activeCat = 'All';
+      let viewMode = 'grid';
       const SLASH = [
         { cmd: '/terminal', tool: 'win-terminal', desc: 'Quickstart and commands' },
         { cmd: '/copilot', tool: 'win-copilot', desc: 'Multi-gateway router, .space diffs and cost preview' },
@@ -1197,6 +1378,8 @@ ZEN_BODY = r"""
         { cmd: '/call', tool: 'win-call', desc: 'Live WebRTC video, voice & screenshare' },
         { cmd: '/browser', tool: 'win-browser', desc: 'Built-in web browser pane' },
         { cmd: '/localhost', tool: 'win-localhost', desc: 'Preview local dev servers' },
+        { cmd: '/docs', tool: 'win-docs', desc: 'Docs & Tutorials: guides, shortcuts & architecture' },
+        { cmd: '/perf', tool: 'win-perf', desc: 'Performance Graph: FPS, latency & LangGraph telemetry' },
         { cmd: '/artcraft', artcraftApp: 'artcraft', tool: 'win-artcraft', desc: 'ArtCraft 2D/3D studio (WASM)' },
         { cmd: '/cadcraft', artcraftApp: 'cadcraft', tool: 'win-artcraft', desc: 'CadCraft 3D CAD & drafting (WASM)' },
         { cmd: '/deckcraft', artcraftApp: 'deckcraft', tool: 'win-artcraft', desc: 'DeckCraft slides & presentations (WASM)' },
@@ -1333,7 +1516,7 @@ ZEN_BODY = r"""
       // ---- Result building -----------------------------------------------------------
       const subseq = (text, q) => { let i = 0; for (const c of text) { if (c === q[i]) i++; if (i === q.length) return true; } return !q.length; };
       function toolItem(t) {
-        return { act: 'Open', name: t.name, desc: t.desc, run: () => openTool(t) };
+        return { act: 'Open', name: t.name, desc: t.desc, icon: t.icon || '', cat: t.cat || 'Core OS', run: () => openTool(t) };
       }
       function cmdItem(act, name, desc, run, extra) {
         return Object.assign({ act: act, name: name, desc: desc, cmd: true, run: run }, extra || {});
@@ -1436,6 +1619,7 @@ ZEN_BODY = r"""
           return [cmdItem('Send', 'Tag @' + handle + ' in the room', msg, gated('send messages in the room chat', () => doSend(text, '@' + handle)))];
         }
         const items = TOOLS.filter((t) => (!t.admin || isAdmin()) &&
+          (activeCat === 'All' || t.cat === activeCat) &&
           (!ql || t.name.toLowerCase().includes(ql) || t.desc.toLowerCase().includes(ql) || (ql.length >= 4 && subseq(t.name.toLowerCase(), ql)))).map(toolItem);
         if (q) {
           items.push(cmdItem('Send', 'Send to room', q, gated('send messages in the room chat', () => doSend(q, ''))));
@@ -1449,12 +1633,42 @@ ZEN_BODY = r"""
         if (!it || it.idle) return;
         it.run();
       }
+      function getGridColumns() {
+        const ul = $('zenTools');
+        if (!ul || !ul.classList.contains('zl-grid')) return 1;
+        const tiles = Array.from(ul.querySelectorAll('li:not(.zl-cmd-row):not(.zl-empty)'));
+        if (tiles.length < 2) return 1;
+        const firstTop = Math.round(tiles[0].getBoundingClientRect().top);
+        let cols = 0;
+        for (let i = 0; i < tiles.length; i++) {
+          if (Math.round(tiles[i].getBoundingClientRect().top) !== firstTop) break;
+          cols++;
+        }
+        if (cols > 0) return cols;
+        const tpl = window.getComputedStyle ? window.getComputedStyle(ul).gridTemplateColumns : '';
+        const parsed = tpl ? tpl.trim().split(/\s+/).filter(Boolean).length : 1;
+        return Math.max(1, parsed);
+      }
+      function syncViewModeUI() {
+        const ul = $('zenTools');
+        const toggle = $('zenViewToggle');
+        const isGrid = viewMode === 'grid';
+        if (ul) {
+          ul.classList.toggle('zl-grid', isGrid);
+          ul.classList.toggle('zl-list', !isGrid);
+        }
+        if (toggle) {
+          toggle.textContent = isGrid ? '⊞ Grid' : '☰ List';
+          toggle.setAttribute('aria-pressed', isGrid ? 'true' : 'false');
+        }
+      }
       function renderTools() {
         const raw = $('zenSearch').value;
         $('zenHint').hidden = !!raw.trim();
         filtered = buildItems(raw);
         sel = Math.min(sel, Math.max(0, filtered.length - 1));
         const ul = $('zenTools');
+        syncViewModeUI();
         ul.innerHTML = '';
         if (!filtered.length) {
           const li = document.createElement('li');
@@ -1465,16 +1679,41 @@ ZEN_BODY = r"""
         }
         filtered.forEach((t, i) => {
           const li = document.createElement('li');
+          if (t.cmd) li.className = 'zl-cmd-row';
           const b = document.createElement('button');
           b.type = 'button';
-          b.className = t.cmd ? 'zl-cmd' : '';
+          b.className = t.cmd ? 'zl-cmd' : 'zl-tile';
           b.setAttribute('role', 'option');
           b.setAttribute('aria-selected', i === sel ? 'true' : 'false');
-          b.innerHTML = '<span class="zl-name"></span><span class="zl-desc"></span><span class="zl-act"></span>';
-          b.children[0].textContent = t.name;
-          b.children[1].textContent = t.desc;
-          b.children[2].textContent = t.act;
-          if (t.cmd) { b.children[1].style.gridColumn = '1'; b.children[2].style.gridRow = '1 / span 2'; b.children[2].style.gridColumn = '2'; }
+          if (!t.cmd) {
+            b.title = t.desc || t.name;
+            const img = document.createElement('img');
+            img.className = 'zl-icon';
+            img.src = t.icon || '/assets/app-icons/workstation.svg';
+            img.alt = '';
+            img.loading = 'lazy';
+            const nameEl = document.createElement('span');
+            nameEl.className = 'zl-name';
+            nameEl.textContent = t.name;
+            const descEl = document.createElement('span');
+            descEl.className = 'zl-desc';
+            descEl.textContent = t.desc;
+            const actEl = document.createElement('span');
+            actEl.className = 'zl-act';
+            actEl.textContent = t.act;
+            b.appendChild(img);
+            b.appendChild(nameEl);
+            b.appendChild(descEl);
+            b.appendChild(actEl);
+          } else {
+            b.innerHTML = '<span class="zl-name"></span><span class="zl-desc"></span><span class="zl-act"></span>';
+            b.children[0].textContent = t.name;
+            b.children[1].textContent = t.desc;
+            b.children[2].textContent = t.act;
+            b.children[1].style.gridColumn = '1';
+            b.children[2].style.gridRow = '1 / span 2';
+            b.children[2].style.gridColumn = '2';
+          }
           b.addEventListener('click', () => { sel = i; runSelected(); });
           b.addEventListener('mousemove', () => { if (sel !== i) { sel = i; mark(); } });
           li.appendChild(b);
@@ -1482,7 +1721,14 @@ ZEN_BODY = r"""
         });
       }
       function mark() {
-        document.querySelectorAll('#zenTools button').forEach((b, i) => b.setAttribute('aria-selected', i === sel ? 'true' : 'false'));
+        const btns = document.querySelectorAll('#zenTools button');
+        btns.forEach((b, i) => {
+          const active = i === sel;
+          b.setAttribute('aria-selected', active ? 'true' : 'false');
+          if (active && typeof b.scrollIntoView === 'function') {
+            b.scrollIntoView({ block: 'nearest' });
+          }
+        });
       }
       let lastFocus = null;
       function openLauncher() {
@@ -1670,6 +1916,26 @@ ZEN_BODY = r"""
         if (tool) openTool(tool);
       }));
       $('zenSearch').addEventListener('input', () => { sel = 0; setStatus(''); renderTools(); });
+      if ($('zenCategories')) {
+        $('zenCategories').querySelectorAll('button[data-cat]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            activeCat = btn.dataset.cat || 'All';
+            $('zenCategories').querySelectorAll('button[data-cat]').forEach((b) => {
+              b.setAttribute('aria-pressed', b === btn ? 'true' : 'false');
+            });
+            sel = 0;
+            renderTools();
+            $('zenSearch').focus();
+          });
+        });
+      }
+      if ($('zenViewToggle')) {
+        $('zenViewToggle').addEventListener('click', () => {
+          viewMode = viewMode === 'grid' ? 'list' : 'grid';
+          renderTools();
+          $('zenSearch').focus();
+        });
+      }
 
       function refreshJoin() {
         const u = (localStorage.getItem('tincan_username') || '').trim().replace(/^@+/, '');
@@ -1702,9 +1968,55 @@ ZEN_BODY = r"""
           return;
         }
         if (body.classList.contains('zen-launcher')) {
+          const inp = $('zenSearch');
+          const inGrid = viewMode === 'grid' && filtered.length > 0 && !filtered[sel]?.cmd;
+          const cols = inGrid ? getGridColumns() : 1;
           if (e.key === 'Escape') { e.preventDefault(); closeLauncher(); }
-          else if (e.key === 'ArrowDown') { e.preventDefault(); if (filtered.length) { sel = (sel + 1) % filtered.length; mark(); } }
-          else if (e.key === 'ArrowUp') { e.preventDefault(); if (filtered.length) { sel = (sel - 1 + filtered.length) % filtered.length; mark(); } }
+          else if (e.key === 'ArrowRight') {
+            if (!filtered.length) return;
+            if (inp && document.activeElement === inp && inp.value.length > 0 && inp.selectionStart < inp.value.length) return;
+            e.preventDefault();
+            sel = (sel + 1) % filtered.length;
+            mark();
+          }
+          else if (e.key === 'ArrowLeft') {
+            if (!filtered.length) return;
+            if (inp && document.activeElement === inp && inp.value.length > 0 && inp.selectionStart > 0) return;
+            e.preventDefault();
+            sel = (sel - 1 + filtered.length) % filtered.length;
+            mark();
+          }
+          else if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            if (filtered.length) {
+              if (cols > 1) {
+                const next = sel + cols;
+                sel = next < filtered.length ? next : (sel % cols);
+                if (sel >= filtered.length) sel = filtered.length - 1;
+              } else {
+                sel = (sel + 1) % filtered.length;
+              }
+              mark();
+            }
+          }
+          else if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            if (filtered.length) {
+              if (cols > 1) {
+                const prev = sel - cols;
+                if (prev >= 0) {
+                  sel = prev;
+                } else {
+                  const col = sel % cols;
+                  const lastRowStart = Math.floor((filtered.length - 1) / cols) * cols;
+                  sel = Math.min(filtered.length - 1, lastRowStart + col);
+                }
+              } else {
+                sel = (sel - 1 + filtered.length) % filtered.length;
+              }
+              mark();
+            }
+          }
           else if (e.key === 'Enter') { e.preventDefault(); runSelected(); }
           else if (e.key === 'Tab' && filtered[sel] && filtered[sel].complete) { e.preventDefault(); $('zenSearch').value = filtered[sel].complete; sel = 0; renderTools(); }
           return;
