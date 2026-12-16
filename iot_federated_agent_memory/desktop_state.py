@@ -34,6 +34,8 @@ WINDOW_IDS = (
     "win-ai-home",
     "win-nodes",
     "win-artcraft",
+    "win-docs",
+    "win-perf",
 )
 _PX = re.compile(r"^\d{1,5}(?:\.\d+)?px$")
 _PEER = re.compile(r"^[A-Za-z0-9_.:-]{1,80}$")
