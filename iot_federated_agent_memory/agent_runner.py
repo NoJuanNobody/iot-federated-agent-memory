@@ -33,6 +33,7 @@ from .thread_fs import (
     thread_exists,
     write_file,
 )
+from .vfs_app_runtime import VFSAppError, VFSAppManager
 
 SYSTEM_PROMPT = """You are a TinCan Mesh agent runner. You work only with the
 current thread's files/ workspace through tools. Reply with a single JSON
@@ -113,11 +114,62 @@ class AgentRunner:
         root: Optional[Any] = None,
         registry: Optional[Any] = None,
         billing_peer_id: Optional[str] = None,
+        relay_url: Optional[str] = None,
+        agent_id: Optional[str] = None,
+        vfs_app_manager: Optional[VFSAppManager] = None,
     ) -> None:
         self.router = router or DynamicAIGatewayRouter()
         self.root = root
         self.registry = registry
         self.billing_peer_id = billing_peer_id
+        self.relay_url = relay_url
+        self.agent_id = agent_id
+        self._vfs_app_manager = vfs_app_manager
+
+    @property
+    def vfs_app_manager(self) -> VFSAppManager:
+        if self._vfs_app_manager is None:
+            self._vfs_app_manager = VFSAppManager()
+        return self._vfs_app_manager
+
+    def execute_vfs_app_action(self, payload: Dict[str, Any]) -> Dict[str, Any]:
+        """Dispatch a VFS app lifecycle or file action against ``vfs_app_manager``."""
+        if not isinstance(payload, dict):
+            raise VFSAppError("VFS app action payload must be a dict")
+        action = str(payload.get("action") or "").strip()
+        owner_id = str(
+            payload.get("owner_id")
+            or self.agent_id
+            or self.billing_peer_id
+            or "default"
+        )
+        app_name = str(payload.get("app_name") or payload.get("name") or "")
+        mgr = self.vfs_app_manager
+
+        if action == "list_apps":
+            return mgr.list_apps(owner_id)
+        if action == "scaffold_app":
+            template = str(payload.get("template") or "static-html")
+            return mgr.scaffold_app(owner_id, app_name, template=template)
+        if action == "write_app_file":
+            rel_path = str(payload.get("rel_path") or payload.get("path") or "")
+            content = payload.get("content")
+            if content is None:
+                raise VFSAppError("write_app_file requires content")
+            return mgr.write_app_file(owner_id, app_name, rel_path, str(content))
+        if action == "read_app_file":
+            rel_path = str(payload.get("rel_path") or payload.get("path") or "")
+            return mgr.read_app_file(owner_id, app_name, rel_path)
+        if action == "start_app":
+            return mgr.start_app(owner_id, app_name)
+        if action == "restart_app":
+            return mgr.restart_app(owner_id, app_name)
+        if action == "stop_app":
+            return mgr.stop_app(owner_id, app_name)
+        if action == "get_logs":
+            tail = int(payload.get("tail", 200))
+            return mgr.get_logs(owner_id, app_name, tail=tail)
+        raise VFSAppError(f"Unsupported VFS app action: {action!r}")
 
     def workspace_dir(self, task: AgentTask):
         return thread_dir(task.peer_id, task.thread_id, root=self.root) / "files"
